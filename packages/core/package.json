@@ -1,0 +1,26 @@
+{
+  "name": "@repokeel/core",
+  "version": "0.1.0",
+  "description": "RepoKeel Core — Evidence detection, repository audit engine, scoring, and plan assembly",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./detector": "./src/detector.js",
+    "./auditor": "./src/auditor.js",
+    "./scorer": "./src/scorer.js",
+    "./planner": "./src/planner.js",
+    "./applier": "./src/applier.js",
+    "./types": "./src/types.js"
+  },
+  "dependencies": {
+    "@repokeel/content": "workspace:*",
+    "@repokeel/governance": "workspace:*",
+    "@repokeel/identity": "workspace:*",
+    "@repokeel/lifecycle": "workspace:*",
+    "@repokeel/presets": "workspace:*"
+  },
+  "license": "MIT",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro"
+}

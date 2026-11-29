@@ -1,0 +1,92 @@
+/**
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ */
+import test from 'node:test';
+import assert from 'node:assert';
+import {
+  getCIWorkflow,
+  getRepoKeelAuditWorkflow,
+  getAgentApprovalWorkflow,
+  getWorkflowPublishPath,
+  getAgentWorkflowInstructions
+} from '../src/workflows.js';
+import { getRenovateConfig, getDependabotConfig } from '../src/renovate.js';
+import { getChangesetsConfig } from '../src/changesets.js';
+
+test('packages/lifecycle: CI workflows generate appropriate setup by runtime', () => {
+  const nodeCI = getCIWorkflow('node', false);
+  assert.ok(nodeCI.includes('setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0'));
+  assert.ok(nodeCI.includes('npm test'));
+
+  const pnpmMonorepoCI = getCIWorkflow('node', true);
+  assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup'));
+  assert.ok(pnpmMonorepoCI.includes('pnpm install'));
+
+  const pythonCI = getCIWorkflow('python', false);
+  assert.ok(pythonCI.includes('setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0'));
+  assert.ok(pythonCI.includes('pytest'));
+
+  const goCI = getCIWorkflow('go', false);
+  assert.ok(goCI.includes('setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0'));
+  assert.ok(goCI.includes('go test'));
+});
+
+test('packages/lifecycle: audit workflow executes repokeel audit', () => {
+  const auditWF = getRepoKeelAuditWorkflow();
+  assert.ok(auditWF.includes('npx repokeel audit'));
+});
+
+test('packages/lifecycle: getAgentApprovalWorkflow generates secure base-branch gated workflow', () => {
+  const defaultWF = getAgentApprovalWorkflow();
+  assert.ok(defaultWF.includes('pull_request_target:'));
+  assert.ok(defaultWF.includes('issue_comment:'));
+  assert.ok(defaultWF.includes('pull-requests: write'));
+  assert.ok(defaultWF.includes('statuses: write'));
+  assert.ok(defaultWF.includes('anthropics/claude-code-action/agent-approval-check@4411a9e9b0283becf4b924f7bce360fd7756c78c'));
+  assert.ok(defaultWF.includes('required_approvals: 1'));
+  assert.ok(defaultWF.includes('claude[bot]'));
+
+  const customWF = getAgentApprovalWorkflow({
+    requiredApprovals: 2,
+    agentLogins: ['my-bot[bot]'],
+    agentEmails: ['bot@myorg.com'],
+    protectedBases: ['main', 'production'],
+    workflowName: 'custom-agent-gate'
+  });
+  assert.ok(customWF.includes('name: custom-agent-gate'));
+  assert.ok(customWF.includes('required_approvals: 2'));
+  assert.ok(customWF.includes('agent_logins: my-bot[bot]'));
+  assert.ok(customWF.includes('agent_emails: bot@myorg.com'));
+  assert.ok(customWF.includes('protected_bases: main,production'));
+});
+
+test('packages/lifecycle: renovate and changesets configs are valid JSON', () => {
+  const renovate = JSON.parse(getRenovateConfig());
+  assert.strictEqual(renovate.extends[0], 'config:recommended');
+
+  const changesets = JSON.parse(getChangesetsConfig());
+  assert.strictEqual(changesets.access, 'public');
+
+  const dependabot = getDependabotConfig('node');
+  assert.ok(dependabot.includes('package-ecosystem: "npm"'));
+});
+
+test('packages/lifecycle: getWorkflowPublishPath and getAgentWorkflowInstructions enforce agent safe staging', () => {
+  // Normal human or workflow-scoped environment writes directly to .github/workflows/
+  const normalPath = getWorkflowPublishPath('ci.yml', { isAgent: false });
+  assert.strictEqual(normalPath, '.github/workflows/ci.yml');
+
+  // Agent environment or safe staging routes to docs/workflows/*.example
+  const agentPath = getWorkflowPublishPath('ci.yml', { isAgent: true });
+  assert.strictEqual(agentPath, 'docs/workflows/ci.yml.example');
+
+  const stagedPath = getWorkflowPublishPath('audit.yml', { safeStaging: true });
+  assert.strictEqual(stagedPath, 'docs/workflows/audit.yml.example');
+
+  const instructions = getAgentWorkflowInstructions('ci.yml');
+  assert.ok(instructions.includes('docs/workflows/ci.yml.example'));
+  assert.ok(instructions.includes('.github/workflows/ci.yml'));
+  assert.ok(instructions.includes('workflow'));
+});

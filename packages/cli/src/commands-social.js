@@ -1,0 +1,69 @@
+/**
+ * CLI Command: repokeel identity social
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ *
+ * Writes assets/social-preview.svg (1280x640) and, when a local rasterizer exists, a PNG that it
+ * checks against GitHub's limits. Upload stays manual: GitHub has no API for the social preview.
+ * Exit 0 card written (PNG checked or rasterizer missing), 1 PNG failed the check.
+ */
+
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { detectProject } from '@repokeel/core';
+import { extractTheme, renderSocialPreviewSvg, checkSocialPreviewPng, rasterizerCandidates, deriveProofSignals } from '@repokeel/identity';
+import { c } from './colors.js';
+
+function ownerOf(remote) {
+  const m = /github\.com[:/]([^/]+)\/[^/]+?(?:\.git)?$/.exec(remote || '');
+  return m ? m[1] : '';
+}
+
+export async function cmdIdentitySocial(parsed, targetDir) {
+  const outDir = parsed.options.out ? path.resolve(parsed.options.out) : path.join(targetDir, 'assets');
+  const evidence = await detectProject(targetDir);
+  const name = evidence.name || path.basename(targetDir);
+  const facts = deriveProofSignals(evidence).map((s) => s.value).slice(0, 3);
+  const svg = renderSocialPreviewSvg({
+    title: name,
+    tagline: evidence.description || '',
+    owner: ownerOf(evidence.gitRemote),
+    facts,
+    theme: extractTheme(evidence)
+  });
+  await fs.mkdir(outDir, { recursive: true });
+  const svgPath = path.join(outDir, 'social-preview.svg');
+  const pngPath = path.join(outDir, 'social-preview.png');
+  await fs.writeFile(svgPath, svg, 'utf8');
+  console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, svgPath) || svgPath} (1280x640)`);
+  if (!evidence.description) console.log(`  ${c.yellow}no description found:${c.reset} the card shows only the name; add one to the manifest or README`);
+
+  if (parsed.flags['no-png']) return 0;
+  for (const cand of rasterizerCandidates(svgPath, pngPath, outDir)) {
+    try {
+      execFileSync(cand.argv[0], cand.argv.slice(1), { stdio: 'pipe', timeout: 30000 });
+    } catch {
+      continue;
+    }
+    if (cand.producesSuffix) {
+      const produced = svgPath + cand.producesSuffix;
+      try { await fs.rename(produced, pngPath); } catch { continue; }
+    }
+    let buf;
+    try { buf = await fs.readFile(pngPath); } catch { continue; }
+    const res = checkSocialPreviewPng(buf);
+    const dims = res.info ? `${res.info.width}x${res.info.height}, ${res.info.bytes} bytes` : 'unreadable';
+    if (res.ok) {
+      console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, pngPath)} via ${cand.tool} (${dims})`);
+      console.log(`  Next (manual): GitHub > Settings > General > Social preview > Edit > Upload an image.`);
+      return 0;
+    }
+    console.log(`${c.red}PNG from ${cand.tool} failed the check${c.reset} (${dims}): ${res.problems.join('; ')}`);
+    return 1;
+  }
+  console.log(`  ${c.yellow}no rasterizer found${c.reset} (rsvg-convert, magick, inkscape or qlmanage).`);
+  console.log(`  Convert ${path.relative(targetDir, svgPath)} to a 1280x640 PNG under 1 MB, then upload it in Settings > Social preview.`);
+  return 0;
+}

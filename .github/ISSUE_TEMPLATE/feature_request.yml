@@ -1,0 +1,20 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: Feature Request
+description: Propose a new capability for RepoKeel
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Friction / Problem
+      description: What challenge does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: How should RepoKeel solve this?
+    validations:
+      required: true

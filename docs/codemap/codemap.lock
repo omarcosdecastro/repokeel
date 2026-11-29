@@ -1,0 +1,23 @@
+{
+  "commit": "99fc271723e6cc68a413170c27b45aedb9143914",
+  "dirty": true,
+  "generated_at": "2026-11-29T19:55:51.465Z",
+  "ignored": [
+    "docs/codemap"
+  ],
+  "codemap": {
+    "json_sha256": "48fc7a02124a84b517a718606516684b7a7bdc12051766dd8fbe2b81c7faf0a5",
+    "html_sha256": "f1c8c7b1ec555c72e96bdef2591c3ba13cd12c384a874d861925cfcb4d0ab265",
+    "node_fingerprints": {
+      "cli": "4c3f5c005b1115d211a67fdb3d4f609d69726036cf4b90a69c4269c9c989e1cc",
+      "content": "1ebbf7111bc8337b5c1fa2a4821926c5fb51fbce8d06b72c0d68f95620d1e44b",
+      "core": "e1dce63fed04f041fe8055b95b9b772fe3bab911a151a4c418f4b9b60293722f",
+      "governance": "4d856cd9b3f2a4112ce3d7517adcc7efe4b650d85198bcfcd0aba0fd8a737f74",
+      "identity": "5979faae6d7dd7b9b32a4f096b5691b18a1a59087ef0b1f9e169edfc477076c0",
+      "lifecycle": "bcc7c20078181b8ffdd1cf9f6e734afd3111ec7d1771b96104d6c07826eb7026",
+      "presets": "a223c83e05d867264d46c4862f5cf91231980abc561b1f3009e29664e4b416b2",
+      "skill": "21c0dc6800c430de31d4c37e5b82d077236e76205aa9c05dc5be620e88f82af6"
+    },
+    "generator": "repokeel codemap; the three files are written together"
+  }
+}

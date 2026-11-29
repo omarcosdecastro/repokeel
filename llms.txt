@@ -1,0 +1,36 @@
+# RepoKeel
+
+> RepoKeel is a Node.js CLI and agent skill that audits, scaffolds and guards GitHub repositories so the README, badges, agent files and CI state only what the code proves.
+
+Keywords: repository-management, developer-tools, github-actions, governance, cli, agent-skills, supply-chain, llms-txt
+
+### What it does
+
+- Scores a repository across 6 layers (Identity, Content, Signal, Governance, Architecture, Lifecycle) and lists findings with fixes.
+- Stages every change in `.repokeel/preview/` before writing; keeps existing governance files and never picks a license.
+- Checks a repository before the first push: lean `AGENTS.md`, `llms.txt`, actions pinned to commit SHAs, no private files, home-folder paths or secrets.
+- Reads GitHub state without writing: settings, contribution rules of other projects, a daily brief, a pull-request loop that never merges.
+
+### Quick start
+
+```bash
+git clone https://github.com/omarcosdecastro/repokeel.git
+cd repokeel
+corepack enable && pnpm install
+node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
+```
+
+## Docs
+
+- [README](README.md): overview, quick start and command list
+- [Architecture](docs/architecture.md): packages and boundaries
+- [Pre-flight gate](docs/preflight-gate.md): the hard gates checked before a release
+- [Section contract](docs/section-contract.md): the README section order
+- [Scoring](docs/scoring.md): how findings lower each layer's score
+- [Governance matrix](docs/governance-matrix.md): files required at each maturity stage
+- [Agent skill](packages/repokeel/SKILL.md): lanes and recipes for coding agents
+- [CLI reference](packages/repokeel/references/cli-commands.md): every command, whether it writes, exit codes
+
+## Optional
+
+- [Full context](llms-full.txt): package list and operating contracts in one file

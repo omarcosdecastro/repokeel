@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 420" width="680" height="420" role="img" aria-label="@REPOKEEL/DEMO-LIB ENGINE // VERIFICATION BENCH">
+  <style>
+    .card-bg { fill: #ffffff; }
+    .card-border { stroke: #cbd5e1; stroke-width: 1; fill: none; }
+    .header-rule { stroke: #cbd5e1; stroke-width: 1; }
+    .mono-meta { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; }
+    .fig-badge { fill: #334155; }
+    .fig-text { fill: #ffffff; font-family: ui-monospace, monospace; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; }
+    .title-text { fill: #334155; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; }
+    .readout-text { fill: #94a3b8; }
+    .footer-text { fill: #94a3b8; font-size: 9px; }
+    .grid-line { stroke: #e2e8f0; stroke-width: 0.5; stroke-dasharray: 2 4; }
+  </style>
+
+  <!-- Card Enclosure -->
+  <rect class="card-bg" x="0" y="0" width="680" height="420" rx="8" />
+  <rect class="card-border" x="0.5" y="0.5" width="679" height="419" rx="8" />
+
+  <!-- Subtle Technical Background Grid -->
+  <g class="grid-layer">
+    <line class="grid-line" x1="24" y1="56" x2="656" y2="56" />
+    <line class="grid-line" x1="24" y1="380" x2="656" y2="380" />
+    <line class="grid-line" x1="24" y1="56" x2="24" y2="380" />
+    <line class="grid-line" x1="656" y1="56" x2="656" y2="380" />
+  </g>
+
+  <!-- Technical Header Bar -->
+  <g class="card-header">
+    <!-- FIG. Badge -->
+    <rect class="fig-badge" x="24" y="20" width="56" height="18" rx="3" />
+    <text class="fig-text" x="52" y="32.5" text-anchor="middle">FIG. 01</text>
+
+    <!-- Technical Title -->
+    <text class="title-text" x="90" y="33">@REPOKEEL/DEMO-LIB ENGINE // VERIFICATION BENCH</text>
+
+    <!-- Real-time Readout -->
+    <text class="mono-meta readout-text" x="656" y="33" text-anchor="end">AZIMUTH: 45° ELEV: 30° | STATE: ARMED</text>
+
+    <!-- Header Divider -->
+    <line class="header-rule" x1="24" y1="46" x2="656" y2="46" />
+  </g>
+
+  <!-- Illustration Viewport -->
+  <g class="machine-viewport" transform="translate(0, 10)">
+  <polygon points="283.4,154.1 509.7,267.3 396.6,323.9 170.3,210.7" fill="rgba(15, 23, 42, 0.08)" filter="blur(3px)" />
+  <!-- Shaded Isometric Slab (lo) -->
+  <polygon points="170.3,206.7 170.3,194.1 396.6,307.3 396.6,319.9" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="509.7,263.3 509.7,250.7 396.6,307.3 396.6,319.9" fill="#cbd5e1" stroke="#cbd5e1" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="283.4,137.5 509.7,250.7 396.6,307.3 170.3,194.1" fill="#f8fafc" stroke="#cbd5e1" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M170.3 194.1L396.6 307.3L509.7 250.7" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (hi) -->
+  <polygon points="214.5,190.5 214.5,177.9 220.7,181 220.7,193.6" fill="#e2e8f0" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="282.4,162.7 282.4,150.1 220.7,181 220.7,193.6" fill="#cbd5e1" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="276.2,147.1 282.4,150.1 220.7,181 214.5,177.9" fill="#ffffff" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M214.5 177.9L220.7 181L282.4 150.1" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (mid) -->
+  <polygon points="264.9,167.4 264.9,159.8 450.1,252.4 450.1,259.9" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="458.3,255.8 458.3,248.3 450.1,252.4 450.1,259.9" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="273.1,155.7 458.3,248.3 450.1,252.4 264.9,159.8" fill="#ffffff" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M264.9 159.8L450.1 252.4L458.3 248.3" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (mid) -->
+  <polygon points="271.1,213.3 271.1,203.2 343.1,239.2 343.1,249.3" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="408.9,216.4 408.9,206.3 343.1,239.2 343.1,249.3" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="336.9,170.3 408.9,206.3 343.1,239.2 271.1,203.2" fill="#ffffff" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M271.1 203.2L343.1 239.2L408.9 206.3" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (lit) -->
+  <polygon points="306.1,206.3 306.1,191.2 336.9,206.6 336.9,221.7" fill="#0284c7" stroke="#0284c7" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="373.9,203.2 373.9,188.1 336.9,206.6 336.9,221.7" fill="#0369a1" stroke="#0284c7" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="343.1,172.7 373.9,188.1 336.9,206.6 306.1,191.2" fill="#0284c7" stroke="#0284c7" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M306.1 191.2L336.9 206.6L373.9 188.1" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (mid) -->
+  <polygon points="221.7,189 221.7,181.4 406.9,274 406.9,281.5" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="415.1,277.4 415.1,269.9 406.9,274 406.9,281.5" fill="#cbd5e1" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="229.9,177.3 415.1,269.9 406.9,274 221.7,181.4" fill="#ffffff" stroke="#94a3b8" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M221.7 181.4L406.9 274L415.1 269.9" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+    <!-- Shaded Isometric Slab (hi) -->
+  <polygon points="397.6,282.1 397.6,269.5 403.8,272.5 403.8,285.1" fill="#e2e8f0" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="465.5,254.3 465.5,241.7 403.8,272.5 403.8,285.1" fill="#cbd5e1" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <polygon points="459.3,238.6 465.5,241.7 403.8,272.5 397.6,269.5" fill="#ffffff" stroke="#334155" stroke-width="0.8" stroke-linejoin="round" />
+  <path d="M397.6 269.5L403.8 272.5L465.5 241.7" fill="none" stroke="#ffffff" stroke-width="0.6" stroke-linecap="round" opacity="0.85" />
+  </g>
+
+  <!-- Technical Footer Bar -->
+  <g class="card-footer">
+    <line class="header-rule" x1="24" y1="392" x2="656" y2="392" />
+    <text class="mono-meta footer-text" x="24" y="404">ISOMETRIC DUAL-RAIL MACHINE // 4-TONE SHADING</text>
+    <text class="mono-meta footer-text" x="656" y="404" text-anchor="end">RepoKeel IDENTITY // PHYSICAL MACHINE METAPHOR</text>
+  </g>
+</svg>

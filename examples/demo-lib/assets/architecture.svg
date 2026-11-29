@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 228" width="100%" height="auto">
+  <style>
+    text { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', system-ui, sans-serif; }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#3b82f6"/>
+    </marker>
+    <marker id="arrow-orange" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrow-green" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#22c55e"/>
+    </marker>
+    <marker id="arrow-purple" markerWidth="8" markerHeight="8" refX="2" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0,0 L8,4 L0,8 L2,4 z" fill="#a855f7"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas card fallback -->
+  <rect width="920" height="228" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+
+  <!-- Title -->
+  <text x="460" y="36" text-anchor="middle" font-size="16" font-weight="bold" fill="#1e293b">@repokeel/demo-lib Architecture</text>
+
+  <!-- Connectors -->
+  <path d="M285,107 L329,107" stroke="#3b82f6" stroke-width="1.5" fill="none" marker-end="url(#arrow-blue)"/>
+  <path d="M585,107 L629,107" stroke="#f59e0b" stroke-width="1.5" fill="none" marker-end="url(#arrow-orange)"/>
+
+  <!-- Boxes & Typography -->
+  <g id="node-client">
+    <rect x="40" y="80" width="240" height="108" rx="8" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+    <text x="56" y="100" font-size="13" font-weight="bold" fill="#1e40af">Client / Agent Surfaces</text>
+    <line x1="56" y1="110" x2="264" y2="110" stroke="#3b82f6" stroke-width="0.75" opacity="0.4"/>
+    <circle cx="62" cy="127" r="2" fill="#1e40af"/>
+    <text x="70" y="130" font-size="11" fill="#334155">CLI</text>
+    <circle cx="62" cy="145" r="2" fill="#1e40af"/>
+    <text x="70" y="148" font-size="11" fill="#334155">Claude Code</text>
+    <circle cx="62" cy="163" r="2" fill="#1e40af"/>
+    <text x="70" y="166" font-size="11" fill="#334155">Codex</text>
+  </g>
+  <g id="node-engine">
+    <rect x="340" y="80" width="240" height="108" rx="8" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="356" y="100" font-size="13" font-weight="bold" fill="#b45309">@repokeel/demo-lib Core Engine</text>
+    <line x1="356" y1="110" x2="564" y2="110" stroke="#f59e0b" stroke-width="0.75" opacity="0.4"/>
+    <circle cx="362" cy="127" r="2" fill="#b45309"/>
+    <text x="370" y="130" font-size="11" fill="#334155">Auditor</text>
+    <circle cx="362" cy="145" r="2" fill="#b45309"/>
+    <text x="370" y="148" font-size="11" fill="#334155">Planner</text>
+    <circle cx="362" cy="163" r="2" fill="#b45309"/>
+    <text x="370" y="166" font-size="11" fill="#334155">Verifier</text>
+  </g>
+  <g id="node-artifacts">
+    <rect x="640" y="80" width="240" height="108" rx="8" fill="#d1fae5" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="656" y="100" font-size="13" font-weight="bold" fill="#166534">Verified Deliverables</text>
+    <line x1="656" y1="110" x2="864" y2="110" stroke="#22c55e" stroke-width="0.75" opacity="0.4"/>
+    <circle cx="662" cy="127" r="2" fill="#166534"/>
+    <text x="670" y="130" font-size="11" fill="#334155">Clean Code</text>
+    <circle cx="662" cy="145" r="2" fill="#166534"/>
+    <text x="670" y="148" font-size="11" fill="#334155">Identity SVGs</text>
+    <circle cx="662" cy="163" r="2" fill="#166534"/>
+    <text x="670" y="166" font-size="11" fill="#334155">CI Gates</text>
+  </g>
+</svg>

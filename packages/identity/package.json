@@ -1,0 +1,13 @@
+{
+  "name": "@repokeel/identity",
+  "version": "0.1.0",
+  "description": "RepoKeel Identity — Deterministic SVG generators (hero, proof-strip, section-rule) and theme extractor",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "license": "MIT",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro"
+}

@@ -1,0 +1,39 @@
+{
+  "name": "repokeel",
+  "version": "0.1.0",
+  "description": "Audit, scaffold and guard GitHub repositories so the README, badges, agent files and CI state only what the code proves.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omarcosdecastro/repokeel.git"
+  },
+  "homepage": "https://github.com/omarcosdecastro/repokeel#readme",
+  "bugs": {
+    "url": "https://github.com/omarcosdecastro/repokeel/issues"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test packages/*/test/*.test.js",
+    "repokeel": "node ./packages/cli/bin/repokeel.js"
+  },
+  "keywords": [
+    "agents-md",
+    "audit",
+    "cli",
+    "github",
+    "governance",
+    "llms-txt",
+    "monorepo",
+    "readme",
+    "repository",
+    "scaffolding",
+    "supply-chain"
+  ],
+  "author": "Marcos de Castro",
+  "license": "MIT",
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "x_twitter": "@oMarcosdeCastro"
+}

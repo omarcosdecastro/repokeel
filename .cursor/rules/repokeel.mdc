@@ -1,0 +1,17 @@
+---
+description: "Repository Operating System guidelines for auditing, scaffolding, preflighting, and governing repositories with RepoKeel"
+globs: ["*"]
+---
+<!--
+Author: Marcos de Castro
+X/Twitter: @oMarcosdeCastro
+-->
+
+# RepoKeel Repository Operating System — Cursor Rules
+
+When working on repository structure, governance, documentation, or releases:
+1. Always run `repokeel audit` to check repository health across the 6 layers (Identity, Content, Signal, Governance, Architecture, Lifecycle).
+2. Before publishing or releasing code to GitHub, always run `repokeel preflight` to enforce the 5 Universal Hard Gates (zero secret leaks, clean git tree, valid license, zero orphan badges, zero broken links).
+3. Ensure README files follow the 12-section hub contract with a frictionless Quick Start (<= 5 commands) and explicit Status & Limitations.
+4. Maintain `llms.txt` and `.github/topics.json` for Generative Engine Optimization (GEO).
+5. Never commit or push to remote Git repositories without explicit user instruction.

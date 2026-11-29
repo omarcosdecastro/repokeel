@@ -1,0 +1,13 @@
+{
+  "name": "@repokeel/skill",
+  "version": "0.1.0",
+  "description": "RepoKeel Skill \u2014 Agent skill contracts, prompts, and recipes for AI pair programmers",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "license": "MIT"
+}

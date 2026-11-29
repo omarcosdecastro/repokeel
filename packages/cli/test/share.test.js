@@ -1,0 +1,131 @@
+/**
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ */
+import test from 'node:test';
+import assert from 'node:assert';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../bin/repokeel.js');
+const HOME_PATH = ['', 'Users', 'someone', 'proj'].join('/');
+// Built at run time so the repository never holds a key-shaped string.
+const FAKE_KEY = 'AKIA' + 'ABCDEFGHIJKLMNOP';
+// An empty config home keeps the user's own private-terms list out of the test.
+const CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-config-'));
+const run = (args, cwd) => spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', timeout: 60000, env: { ...process.env, XDG_CONFIG_HOME: CONFIG_HOME } });
+const json = (res) => JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
+
+function repo(files) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-share-'));
+  for (const [rel, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  }
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  return dir;
+}
+
+test('share check: blocks private files, home paths and unpinned actions in what git would push', () => {
+  const dir = repo({
+    'README.md': '# Demo\n\nDemo turns CSV files into charts for analysts.\n',
+    'LICENSE': 'MIT',
+    'AGENTS.md': `# Demo\n\n\`\`\`bash\nnpm test\n\`\`\`\nRoot: ${HOME_PATH}\n`,
+    '.env': 'TOKEN=x',
+    'src/config.js': `export const key = '${FAKE_KEY}';\n`,
+    'ignored/key.js': `const k = '${FAKE_KEY}';\n`,
+    '.github/workflows/ci.yml': 'jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v4\n',
+    'ignored/notes.md': `${HOME_PATH}/secret`,
+    '.gitignore': 'ignored/\n'
+  });
+  try {
+    const res = run(['share', 'check', '--path', dir, '--json'], dir);
+    assert.strictEqual(res.status, 1, res.stdout + res.stderr);
+    const ids = json(res).findings.map((f) => f.id);
+    for (const id of ['SHARE_PRIVATE_FILE', 'SHARE_LOCAL_PATH', 'SHARE_SECRET', 'AGENTS_LOCAL_PATH', 'SC_ACTION_UNPINNED']) assert.ok(ids.includes(id), `${id} in ${ids}`);
+    const local = json(res).findings.find((f) => f.id === 'SHARE_LOCAL_PATH');
+    assert.ok(!/ignored\//.test(local.message), 'ignored files are not pushed, so not reported');
+    const secret = json(res).findings.find((f) => f.id === 'SHARE_SECRET');
+    assert.match(secret.message, /^2 match/, 'the env file and src/config.js, not ignored/key.js');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('share check: a clean repository passes; outside git it says so; bad subcommand exits 2', () => {
+  const dir = repo({
+    'README.md': '# Demo\n\nDemo turns CSV files into charts for analysts.\n',
+    'LICENSE': 'MIT',
+    'AGENTS.md': '# Demo\n\n```bash\nnpm test\n```\n',
+    '.github/workflows/ci.yml': `jobs:\n  t:\n    steps:\n      - uses: actions/checkout@${'1'.repeat(40)} # v4\n`
+  });
+  const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-share-plain-'));
+  try {
+    const ok = run(['share', 'check', '--path', dir, '--json', '--strict'], dir);
+    assert.strictEqual(ok.status, 0, ok.stdout + ok.stderr);
+    assert.deepStrictEqual(json(ok).findings, []);
+    const nogit = json(run(['share', 'check', '--path', plain, '--json'], plain)).findings.map((f) => f.id);
+    assert.ok(nogit.includes('SHARE_NO_GIT') && nogit.includes('SHARE_NO_README'), nogit.join(','));
+    assert.strictEqual(run(['share', 'bogus', '--path', dir], dir).status, 2);
+    assert.strictEqual(run(['agents', 'check', '--path', dir], dir).status, 0);
+    assert.strictEqual(run(['supply', 'check', '--path', dir, '--strict'], dir).status, 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(plain, { recursive: true, force: true });
+  }
+});
+
+const CLEAN = {
+  'README.md': `# Demo\n\n${'Demo turns the rows of your file into a chart, and it is fast for you to use with the data from your team. '.repeat(8)}\n`,
+  'LICENSE': 'MIT',
+  'AGENTS.md': '# Demo\n\n```bash\nnpm test\n```\n'
+};
+
+test('share check: private terms from .git/info or --private-terms block the push; the list itself must stay unpushed', () => {
+  const dir = repo({ ...CLEAN, 'docs/setup.md': 'Clone it next to the Acme-Internal-Hub checkout.\n', 'docs/table.md': 'A table of results.\n' });
+  try {
+    fs.mkdirSync(path.join(dir, '.git', 'info'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.git', 'info', 'repokeel-private-terms'), '# local names\nacme-internal-hub\nab\n');
+    const res = run(['share', 'check', '--path', dir, '--json'], dir);
+    assert.strictEqual(res.status, 1, res.stdout + res.stderr);
+    const hit = json(res).findings.find((f) => f.id === 'SHARE_PRIVATE_TERM');
+    assert.ok(hit, res.stdout);
+    assert.strictEqual(hit.evidencePath, 'docs/setup.md');
+    assert.match(hit.message, /^1 file\(s\)/, 'the two-letter term "ab" (inside "table") is ignored');
+
+    fs.writeFileSync(path.join(dir, 'terms.txt'), 'nothing-here\n');
+    const tracked = json(run(['share', 'check', '--path', dir, '--json', '--private-terms', 'terms.txt'], dir)).findings.map((f) => f.id);
+    assert.ok(tracked.includes('SHARE_PRIVATE_TERMS_TRACKED'), tracked.join(','));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('i18n: add scaffolds an honest pending file that blocks share check; stamp refuses it; sync links all', () => {
+  const dir = repo({ ...CLEAN });
+  try {
+    assert.strictEqual(run(['i18n', 'add', 'pt-BR', 'ko', '--path', dir], dir).status, 0);
+    const pt = fs.readFileSync(path.join(dir, 'README.pt-BR.md'), 'utf8');
+    assert.match(pt, /source-sha256=pending/);
+    assert.match(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), /<a href="README\.ko\.md">한국어<\/a>/);
+    const share = json(run(['share', 'check', '--path', dir, '--json'], dir)).findings.map((f) => f.id);
+    assert.ok(share.includes('I18N_PENDING'), share.join(','));
+    assert.strictEqual(run(['i18n', 'stamp', 'pt-BR', '--path', dir], dir).status, 1, 'pending text is not stamped');
+
+    const translated = `# Demo\n\n${'Demo transforma as linhas do seu arquivo em um gráfico, e você pode usar com os dados do seu time também. '.repeat(8)}\n`;
+    fs.writeFileSync(path.join(dir, 'README.pt-BR.md'), translated);
+    fs.rmSync(path.join(dir, 'README.ko.md'));
+    assert.strictEqual(run(['i18n', 'sync', '--path', dir], dir).status, 0);
+    assert.strictEqual(run(['i18n', 'stamp', 'pt-BR', '--path', dir], dir).status, 0);
+    const check = run(['i18n', 'check', '--path', dir, '--json', '--strict'], dir);
+    assert.strictEqual(check.status, 0, check.stdout);
+    assert.ok(!fs.readFileSync(path.join(dir, 'README.md'), 'utf8').includes('README.ko.md'), 'sync dropped the deleted language');
+    assert.strictEqual(run(['i18n', 'add', 'xx', '--path', dir], dir).status, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

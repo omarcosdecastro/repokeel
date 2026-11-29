@@ -1,0 +1,29 @@
+# RepoKeel — Full Architectural & Technical Specification
+
+> Repository Operating System — Complete Reference for Generative AI Models & Agents
+
+## Packages
+
+- `@repokeel/cli`: Executable CLI command runner with build, maintain, contribute, ship and guard commands; the full list is in packages/repokeel/references/cli-commands.md.
+- `@repokeel/core`: Project evidence detection, 6-layer audit engine, non-theatrical scorer, secret scanner, and Pre-Flight Gate.
+- `@repokeel/content`: 12-section README contract, canonical hub assembler, jargon filter, and GEO/SEO generator.
+- `@repokeel/governance`: Progressive maturity file matrix (`seed` -> `public` -> `community` -> `governed`), and governance template renderer.
+- `@repokeel/identity`: Pure SVG hero, verified proof-strip, and section divider generator.
+- `@repokeel/lifecycle`: GitHub Actions CI workflows, Renovate grouping preset, Changesets configuration, and GitHub Bridge.
+- `@repokeel/presets`: 6 architectural presets (`seed`, `library`, `app`, `monorepo`, `profile`, `docs`).
+- `@repokeel/skill`: Multi-platform Agent Skill conforming to the Open Agent Skills specification with 11 recipes across the Build, Maintain, Ship, Guard, Contribute, Brief and Share lanes.
+
+## Operational Contracts
+
+1. **Pre-Flight Release Gate**:
+   - `HG_SECRETS`: Blocks release if any AWS, OpenAI, GitHub PAT, private key, or unignored `.env` is detected.
+   - `HG_CLEAN_TREE`: Blocks release if unignored `node_modules` or OS junk is present.
+   - `HG_LICENSE`: Blocks release if no OSI-approved license is found.
+   - `HG_EVIDENCE_TRUTH`: Blocks release if any badge lacks corroborating files.
+   - `HG_LINK_INTEGRITY`: Blocks release if any relative link is broken.
+2. **Deterministic CLI Execution**:
+   - All write operations support `--preview` to inspect staged files in `.repokeel/preview/` before mutating disk.
+3. **Never-Rules for AI Agents**:
+   - Never invent claims or badges.
+   - Never commit or push without explicit confirmation.
+   - Never dump deep technical encyclopedias into `README.md`; offload to `docs/`.

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 200" width="100%">
+  <rect width="800" height="200" fill="#0f172a" rx="12"/>
+  <text x="40" y="90" font-family="system-ui, sans-serif" font-size="36" font-weight="bold" fill="#f8fafc">good-repo</text>
+  <text x="40" y="130" font-family="system-ui, sans-serif" font-size="18" fill="#94a3b8">A well-governed repository following RepoKeel standards</text>
+</svg>

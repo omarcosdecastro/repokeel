@@ -1,0 +1,5 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+packages:
+  - 'packages/*'
+  - 'examples/*'

@@ -1,0 +1,10 @@
+{
+  "name": "good-repo",
+  "version": "1.0.0",
+  "description": "A well-governed repository following RepoKeel standards",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

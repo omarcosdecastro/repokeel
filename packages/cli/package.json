@@ -1,0 +1,24 @@
+{
+  "name": "@repokeel/cli",
+  "version": "0.1.0",
+  "description": "RepoKeel CLI — Command-line interface for the Repository Operating System",
+  "type": "module",
+  "bin": {
+    "repokeel": "./bin/repokeel.js"
+  },
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "dependencies": {
+    "@repokeel/core": "workspace:*",
+    "@repokeel/content": "workspace:*",
+    "@repokeel/governance": "workspace:*",
+    "@repokeel/identity": "workspace:*",
+    "@repokeel/lifecycle": "workspace:*",
+    "@repokeel/presets": "workspace:*"
+  },
+  "license": "MIT",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro"
+}

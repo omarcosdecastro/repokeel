@@ -1,0 +1,538 @@
+{
+ "metadata": {
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro",
+  "purpose": "Conformance cases shared by repokeel pr next (JS) and scripts/pr_next_step.py (Python)."
+ },
+ "base": {
+  "author": {
+   "login": "dev"
+  },
+  "state": "OPEN",
+  "isDraft": false,
+  "mergeable": "MERGEABLE",
+  "mergeStateStatus": "CLEAN",
+  "reviewDecision": "",
+  "statusCheckRollup": [],
+  "commits": [
+   {
+    "committedDate": "2026-11-28T10:00:00Z"
+   }
+  ],
+  "reviews": [],
+  "comments": []
+ },
+ "cases": [
+  {
+   "name": "merged stops",
+   "pr": {
+    "state": "MERGED"
+   },
+   "opts": {},
+   "expect": "stop"
+  },
+  {
+   "name": "closed stops",
+   "pr": {
+    "state": "CLOSED"
+   },
+   "opts": {},
+   "expect": "stop"
+  },
+  {
+   "name": "clean is ready",
+   "pr": {},
+   "opts": {},
+   "expect": "ready"
+  },
+  {
+   "name": "draft is ready",
+   "pr": {
+    "isDraft": true
+   },
+   "opts": {},
+   "expect": "ready"
+  },
+  {
+   "name": "behind updates branch",
+   "pr": {
+    "mergeStateStatus": "BEHIND"
+   },
+   "opts": {},
+   "expect": "update-branch"
+  },
+  {
+   "name": "running check waits",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "ci",
+      "status": "IN_PROGRESS",
+      "conclusion": ""
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "wait"
+  },
+  {
+   "name": "conflict beats ci and comments",
+   "pr": {
+    "mergeable": "CONFLICTING",
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "please rename"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "resolve-conflicts"
+  },
+  {
+   "name": "dirty merge state is a conflict",
+   "pr": {
+    "mergeStateStatus": "DIRTY"
+   },
+   "opts": {},
+   "expect": "resolve-conflicts"
+  },
+  {
+   "name": "ci beats comments",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "please rename"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "fix-ci"
+  },
+  {
+   "name": "legacy status error fails",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "context": "legacy",
+      "state": "ERROR"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "fix-ci"
+  },
+  {
+   "name": "fresh human comment",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "please rename"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "address-comments"
+  },
+  {
+   "name": "human auth concern escalates",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "This changes the auth flow"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "escalate"
+  },
+  {
+   "name": "human breaking change escalates",
+   "pr": {
+    "comments": [
+     {
+      "author": {
+       "login": "bob"
+      },
+      "createdAt": "2026-11-28T11:00:00Z",
+      "body": "Is this a breaking API change?"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "escalate"
+  },
+  {
+   "name": "the word author does not escalate",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "Ask the author for a test"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "address-comments"
+  },
+  {
+   "name": "bot security text does not escalate",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "copilot-pull-request-reviewer"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "<!-- x -->\nsecurity: changes recommended"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "address-comments"
+  },
+  {
+   "name": "pr author reply is not a review",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "dev"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "security note for myself"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "ready"
+  },
+  {
+   "name": "listed bot review needs an answer",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "ci-helper"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "security scan done"
+     }
+    ]
+   },
+   "opts": {
+    "bots": [
+     "ci-helper"
+    ]
+   },
+   "expect": "address-comments"
+  },
+  {
+   "name": "unlisted plain bot counts as human",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "ci-helper"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "security scan done"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "escalate"
+  },
+  {
+   "name": "bot latest approval wins",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "copilot-pull-request-reviewer"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "<!-- a -->\nChanges recommended"
+     },
+     {
+      "author": {
+       "login": "copilot-pull-request-reviewer"
+      },
+      "submittedAt": "2026-11-28T12:00:00Z",
+      "state": "COMMENTED",
+      "body": "<!-- a -->\nApproval recommended."
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "ready"
+  },
+  {
+   "name": "bot change request alone",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "copilot-pull-request-reviewer"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "<!-- a -->\nChanges recommended"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "address-comments"
+  },
+  {
+   "name": "old bot review is answered",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "copilot-pull-request-reviewer"
+      },
+      "submittedAt": "2026-11-28T09:00:00Z",
+      "state": "COMMENTED",
+      "body": "<!-- a -->\nChanges recommended"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "ready"
+  },
+  {
+   "name": "no human event means no cap",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "commits": [
+     {
+      "committedDate": "2026-11-28T10:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T11:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T12:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T13:00:00Z"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "fix-ci"
+  },
+  {
+   "name": "explicit push count caps",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "commits": [
+     {
+      "committedDate": "2026-11-28T10:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T11:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T12:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T13:00:00Z"
+     }
+    ]
+   },
+   "opts": {
+    "pushes": 3
+   },
+   "expect": "ask-human"
+  },
+  {
+   "name": "pushes after a human event cap",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "commits": [
+     {
+      "committedDate": "2026-11-28T10:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T11:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T12:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T13:00:00Z"
+     }
+    ],
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T09:00:00Z",
+      "state": "COMMENTED",
+      "body": "fix the test"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "ask-human"
+  },
+  {
+   "name": "higher cap keeps fixing",
+   "pr": {
+    "statusCheckRollup": [
+     {
+      "name": "test",
+      "status": "COMPLETED",
+      "conclusion": "FAILURE"
+     }
+    ],
+    "commits": [
+     {
+      "committedDate": "2026-11-28T10:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T11:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T12:00:00Z"
+     },
+     {
+      "committedDate": "2026-11-28T13:00:00Z"
+     }
+    ],
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T09:00:00Z",
+      "state": "COMMENTED",
+      "body": "fix the test"
+     }
+    ]
+   },
+   "opts": {
+    "cap": 5
+   },
+   "expect": "fix-ci"
+  },
+  {
+   "name": "stale change request waits for re-review",
+   "pr": {
+    "reviewDecision": "CHANGES_REQUESTED",
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T09:00:00Z",
+      "state": "CHANGES_REQUESTED",
+      "body": "rename x"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "wait"
+  },
+  {
+   "name": "fresh change request",
+   "pr": {
+    "reviewDecision": "CHANGES_REQUESTED",
+    "reviews": [
+     {
+      "author": {
+       "login": "alice"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "CHANGES_REQUESTED",
+      "body": "rename x"
+     }
+    ]
+   },
+   "opts": {},
+   "expect": "address-comments"
+  },
+  {
+   "name": "me option excludes the agent",
+   "pr": {
+    "reviews": [
+     {
+      "author": {
+       "login": "agent"
+      },
+      "submittedAt": "2026-11-28T11:00:00Z",
+      "state": "COMMENTED",
+      "body": "security fixed"
+     }
+    ]
+   },
+   "opts": {
+    "me": "agent"
+   },
+   "expect": "ready"
+  }
+ ]
+}

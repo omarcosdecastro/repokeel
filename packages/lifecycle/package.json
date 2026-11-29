@@ -1,0 +1,13 @@
+{
+  "name": "@repokeel/lifecycle",
+  "version": "0.1.0",
+  "description": "RepoKeel Lifecycle — GitHub Actions workflows, Renovate configuration, and Changesets integration",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "license": "MIT",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro"
+}

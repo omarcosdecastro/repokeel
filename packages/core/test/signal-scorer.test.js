@@ -1,0 +1,96 @@
+/**
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ */
+import test from 'node:test';
+import assert from 'node:assert';
+import { scoreFilePath, isNoisePath, pickHighSignalFiles } from '../src/signal-scorer.js';
+import { detectTechStack } from '../src/stack-detector.js';
+
+test('packages/core: isNoisePath detects noise and ignores essential files', () => {
+  assert.strictEqual(isNoisePath('assets/logo.png'), true);
+  assert.strictEqual(isNoisePath('dist/bundle.js'), true);
+  assert.strictEqual(isNoisePath('node_modules/express/index.js'), true);
+  assert.strictEqual(isNoisePath('pnpm-lock.yaml'), true);
+  assert.strictEqual(isNoisePath('package-lock.json'), true);
+  assert.strictEqual(isNoisePath('src/main.min.js'), true);
+
+  assert.strictEqual(isNoisePath('package.json'), false);
+  assert.strictEqual(isNoisePath('src/index.js'), false);
+  assert.strictEqual(isNoisePath('README.md'), false);
+  assert.strictEqual(isNoisePath('AGENTS.md'), false);
+});
+
+test('packages/core: scoreFilePath prioritizes manifests, entrypoints, and configs', () => {
+  assert.strictEqual(scoreFilePath('package.json'), 100);
+  assert.strictEqual(scoreFilePath('pyproject.toml'), 100);
+  assert.strictEqual(scoreFilePath('Cargo.toml'), 100);
+  assert.strictEqual(scoreFilePath('README.md'), 90);
+  assert.strictEqual(scoreFilePath('AGENTS.md'), 90);
+  assert.strictEqual(scoreFilePath('bin/repokeel.js'), 85);
+  assert.strictEqual(scoreFilePath('src/index.js'), 80);
+  assert.strictEqual(scoreFilePath('Dockerfile'), 75);
+  assert.strictEqual(scoreFilePath('.github/workflows/ci.yml'), 75);
+  assert.strictEqual(scoreFilePath('tsconfig.json'), 70);
+  assert.strictEqual(scoreFilePath('src/utils.js'), 60);
+  assert.strictEqual(scoreFilePath('test/app.test.js'), 40);
+  assert.strictEqual(scoreFilePath('assets/banner.png'), 0); // noise
+});
+
+test('packages/core: pickHighSignalFiles selects top files sorted by significance', () => {
+  const paths = [
+    'assets/hero.png',
+    'src/helper.js',
+    'README.md',
+    'package.json',
+    'node_modules/foo/bar.js',
+    'bin/cli.js',
+    'test/core.test.js',
+    'pnpm-lock.yaml'
+  ];
+
+  const top = pickHighSignalFiles(paths, 3);
+  assert.strictEqual(top.length, 3);
+  assert.strictEqual(top[0].path, 'package.json');
+  assert.strictEqual(top[0].score, 100);
+  assert.strictEqual(top[1].path, 'README.md');
+  assert.strictEqual(top[1].score, 90);
+  assert.strictEqual(top[2].path, 'bin/cli.js');
+  assert.strictEqual(top[2].score, 85);
+});
+
+test('packages/core: detectTechStack identifies languages, package managers, and tooling', () => {
+  const evidence = {
+    manifestType: 'node',
+    hasWorkflows: true,
+    workflowFiles: ['.github/workflows/ci.yml'],
+    packageJson: {
+      dependencies: {
+        'react': '^19.0.0',
+        'next': '^15.0.0',
+        '@prisma/client': '^6.0.0'
+      },
+      devDependencies: {
+        'typescript': '^5.0.0',
+        'vitest': '^2.0.0'
+      }
+    },
+    structure: {
+      rootFiles: ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'Dockerfile']
+    }
+  };
+
+  const stack = detectTechStack(evidence, ['package.json', 'pnpm-lock.yaml', 'tsconfig.json', 'Dockerfile', 'src/app.tsx']);
+
+  assert.ok(stack.languages.includes('JavaScript'));
+  assert.ok(stack.languages.includes('TypeScript'));
+  assert.ok(stack.packageManagers.includes('pnpm'));
+  assert.ok(stack.infrastructure.includes('Docker'));
+  assert.ok(stack.infrastructure.includes('GitHub Actions'));
+  assert.ok(stack.frameworks.includes('React'));
+  assert.ok(stack.frameworks.includes('Next.js'));
+  assert.ok(stack.databases.includes('Prisma'));
+  assert.ok(stack.tooling.includes('TypeScript'));
+  assert.ok(stack.tooling.includes('Vitest'));
+});

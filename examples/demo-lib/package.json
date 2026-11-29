@@ -1,0 +1,13 @@
+{
+  "name": "@repokeel/demo-lib",
+  "version": "1.0.0",
+  "description": "A demo library managed and governed by the RepoKeel Repository Operating System",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": ["repokeel", "demo", "governance"],
+  "author": "Marcos de Castro",
+  "license": "MIT"
+}

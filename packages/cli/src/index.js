@@ -1,0 +1,225 @@
+/**
+ * @fileoverview RepoKeel Command Line Interface
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ */
+
+import path from 'node:path';
+import { c } from './colors.js';
+import { cmdInit, cmdAudit, cmdScore, cmdPreflight, cmdPlan, cmdApply, cmdCompare, cmdMap } from './commands-project.js';
+import { cmdIdentity, cmdDocs, cmdGeo } from './commands-identity.js';
+import { cmdGithub, cmdSkill, cmdI18n, cmdLaunch } from './commands-lifecycle.js';
+import { cmdGate } from './commands-gate.js';
+import { cmdCodemap } from './commands-codemap.js';
+import { cmdPr } from './commands-pr.js';
+import { cmdDeps } from './commands-deps.js';
+import { cmdRelease } from './commands-release.js';
+import { cmdCommit, cmdReadme } from './commands-commit.js';
+import { cmdGithubCheck, cmdContrib } from './commands-github.js';
+import { cmdBrief } from './commands-brief.js';
+import { cmdAgents, cmdSupply, cmdShare } from './commands-share.js';
+
+/**
+ * Parses CLI arguments into an options object.
+ * @param {string[]} args 
+ */
+export function parseArgs(args) {
+  const result = {
+    command: args[0] || 'help',
+    subcommand: undefined,
+    positionals: [],
+    flags: {},
+    options: {}
+  };
+
+  let idx = 1;
+  if (args[1] && !args[1].startsWith('-')) {
+    result.subcommand = args[1];
+    idx = 2;
+  }
+
+  while (idx < args.length) {
+    const arg = args[idx];
+    if (arg.startsWith('--') && arg.indexOf('=') > 2) {
+      // --key=value carries values that start with "-" (e.g. --message=-x).
+      const eq = arg.indexOf('=');
+      result.options[arg.slice(2, eq)] = arg.slice(eq + 1);
+      idx += 1;
+    } else if (arg.startsWith('--')) {
+      const key = arg.slice(2);
+      const next = args[idx + 1];
+      if (next && !next.startsWith('-')) {
+        result.options[key] = next;
+        idx += 2;
+      } else {
+        result.flags[key] = true;
+        idx += 1;
+      }
+    } else if (arg.startsWith('-')) {
+      const key = arg.slice(1);
+      result.flags[key] = true;
+      idx += 1;
+    } else {
+      result.positionals.push(arg);
+      idx += 1;
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Main CLI dispatcher.
+ * @param {string[]} argv 
+ */
+export async function runCli(argv) {
+  const parsed = parseArgs(argv);
+  const targetDir = path.resolve(parsed.options.path || process.cwd());
+
+  // --help must never reach a command that writes (identity once wrote SVGs on --help). Only commands
+  // with their own help text receive it; every other one gets the global help.
+  const ownHelp = new Set(['pr', 'deps', 'dependencies', 'release']);
+  if ((parsed.flags.help || parsed.flags.h || parsed.subcommand === 'help') && !ownHelp.has(parsed.command)) {
+    parsed.command = 'help';
+  }
+  if (parsed.command === 'release' && (parsed.flags.help || parsed.flags.h)) parsed.subcommand = undefined;
+
+  switch (parsed.command) {
+    case 'init':
+      return cmdInit(parsed, targetDir);
+
+    case 'audit':
+      return cmdAudit(parsed, targetDir);
+
+    case 'score':
+      return cmdScore(parsed, targetDir);
+
+    case 'preflight':
+      return cmdPreflight(parsed, targetDir);
+
+    case 'plan':
+      return cmdPlan(parsed, targetDir);
+
+    case 'apply':
+      return cmdApply(parsed, targetDir);
+
+    case 'identity':
+      return cmdIdentity(parsed, targetDir);
+
+    case 'docs':
+      return cmdDocs(parsed, targetDir);
+
+    case 'geo':
+      return cmdGeo(parsed, targetDir);
+
+    case 'github':
+      return parsed.subcommand === 'check' ? cmdGithubCheck(parsed, targetDir) : cmdGithub(parsed, targetDir);
+
+    case 'commit':
+      return cmdCommit(parsed, targetDir);
+
+    case 'readme':
+      return cmdReadme(parsed, targetDir);
+
+    case 'contrib':
+    case 'contribute':
+      return cmdContrib(parsed, targetDir);
+
+    case 'brief':
+      return cmdBrief(parsed, targetDir);
+
+    case 'agents':
+      return cmdAgents(parsed, targetDir);
+
+    case 'supply':
+      return cmdSupply(parsed, targetDir);
+
+    case 'share':
+      return cmdShare(parsed, targetDir);
+
+    case 'skill':
+      return cmdSkill(parsed, targetDir);
+
+    case 'i18n':
+      return cmdI18n(parsed, targetDir);
+
+    case 'launch':
+      return cmdLaunch(parsed, targetDir);
+
+    case 'compare':
+      return cmdCompare(parsed, targetDir);
+
+    case 'map':
+      return cmdMap(parsed, targetDir);
+
+    case 'gate':
+      return cmdGate(parsed, targetDir);
+
+    case 'codemap':
+      return cmdCodemap(parsed, targetDir);
+
+    case 'pr':
+      return cmdPr(parsed, targetDir);
+
+    case 'deps':
+    case 'dependencies':
+      return cmdDeps(parsed, targetDir);
+
+    case 'release':
+      return cmdRelease(parsed, targetDir);
+
+    case 'help':
+    default: {
+      console.log(`
+${c.cyan}${c.bold}RepoKeel${c.reset} — Repository Operating System (v0.1.0)
+${c.gray}Architected from first principles. Zero unverified claims.${c.reset}
+
+${c.bold}USAGE:${c.reset}
+  repokeel <command> [options]
+
+${c.bold}COMMANDS:${c.reset}
+  ${c.cyan}init${c.reset} [--preset <p>] [--stage <s>]   Scaffold repository architecture (English default)
+  ${c.cyan}audit${c.reset} [--json] [--stage <s>]       Audit repository against 6 architectural layers
+  ${c.cyan}preflight${c.reset} [--json] [--stage <s>]   Run 5 Hard Gates + Star Conversion check before release
+  ${c.cyan}map${c.reset} [--write] [--out <file>]        Generate grounded Repo Map (Start Here, Main Flow, Ignore First)
+  ${c.cyan}compare arch <base> <head>${c.reset}         Compare architecture models for drift, topology & scope
+  ${c.cyan}launch${c.reset} [--write]                    Generate multi-channel launch playbook & distribution guide
+  ${c.cyan}plan${c.reset} [--preset <p>] [--stage <s>]   Inspect planned changes without writing to disk
+  ${c.cyan}apply${c.reset} --preview | --write           Apply planned changes (preview stages in .repokeel/preview)
+  ${c.cyan}identity${c.reset} [--out <dir>]              Generate deterministic SVG assets (hero, proof-strip)
+  ${c.cyan}docs sync${c.reset} [--write]                 Extract bloated sections from README to docs/
+  ${c.cyan}geo${c.reset} [--write]                       Generate llms.txt and recommended GitHub Topics
+  ${c.cyan}i18n list | add <lang...> | stamp | sync | check${c.reset}  English README.md as source; scaffold, link, stamp and check translations
+  ${c.cyan}github status${c.reset}                       Check GitHub CLI and token authentication
+  ${c.cyan}github check${c.reset} [--repo o/r] [--stage s] About box, social preview, security, rules, releases (read-only)
+  ${c.cyan}contrib check${c.reset} --repo o/r [--issue N]  Before contributing elsewhere: rules, AI policy, duplicates, fork sync, PR body
+  ${c.cyan}commit check${c.reset} [--range A..B] | hook      Commit messages: Git shape, Conventional Commits, DCO, trailers
+  ${c.cyan}readme check${c.reset} [--file F]              Plain language, alt text, first screen, code languages, alerts, anchors
+  ${c.cyan}agents check${c.reset}                       AGENTS.md short with real commands; Copilot file not repeating it; SKILL.md per the Agent Skills spec
+  ${c.cyan}supply check${c.reset}                       Actions pinned to SHAs, no curl | sh, no movable raw URLs, no unpinned npx, no invisible characters
+  ${c.cyan}geo check${c.reset}                          llms.txt follows llmstxt.org (H1, summary, link-only H2 sections)
+  ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
+  ${c.cyan}brief${c.reset} [--write] [--no-gh] | check      Daily brief: at most 3 priorities from git and GitHub state
+  ${c.cyan}skill install${c.reset}                       Link the RepoKeel skill into installed AI tools (--yes)
+  ${c.cyan}gate status | enable | disable | pass | check${c.reset}  Verification stop gate & comprehension gate
+  ${c.cyan}codemap status | build | validate | stale | infer${c.reset} Evidence-checked codemap & vocabulary drift
+  ${c.cyan}pr risk | format | approve | calibrate | next${c.reset}  Merge risk, PR anatomy, approval policy, follow-up loop
+  ${c.cyan}release check${c.reset} [--stage <s>] [--strict] Version vs CHANGELOG, migration notes, tags, changesets
+  ${c.cyan}deps check | config | status${c.reset}       Dependency pin safety, monorepo drift & bot configs
+  ${c.cyan}score${c.reset}                               Output quick score breakdown (0-100)
+
+${c.bold}PRESETS:${c.reset}
+  seed | library | app | monorepo | profile | docs
+
+${c.bold}STAGES:${c.reset}
+  seed | public | community | governed
+
+${c.bold}LANGUAGES:${c.reset}
+  en (default) | pt-BR | es | zh-CN | ja | de | fr
+`);
+      break;
+    }
+  }
+}
+

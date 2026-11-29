@@ -1,0 +1,62 @@
+lockfileVersion: '9.0'
+
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+
+importers:
+
+  .: {}
+
+  examples/demo-lib: {}
+
+  packages/cli:
+    dependencies:
+      '@repokeel/content':
+        specifier: workspace:*
+        version: link:../content
+      '@repokeel/core':
+        specifier: workspace:*
+        version: link:../core
+      '@repokeel/governance':
+        specifier: workspace:*
+        version: link:../governance
+      '@repokeel/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@repokeel/lifecycle':
+        specifier: workspace:*
+        version: link:../lifecycle
+      '@repokeel/presets':
+        specifier: workspace:*
+        version: link:../presets
+
+  packages/content: {}
+
+  packages/core:
+    dependencies:
+      '@repokeel/content':
+        specifier: workspace:*
+        version: link:../content
+      '@repokeel/governance':
+        specifier: workspace:*
+        version: link:../governance
+      '@repokeel/identity':
+        specifier: workspace:*
+        version: link:../identity
+      '@repokeel/lifecycle':
+        specifier: workspace:*
+        version: link:../lifecycle
+      '@repokeel/presets':
+        specifier: workspace:*
+        version: link:../presets
+
+  packages/governance: {}
+
+  packages/identity: {}
+
+  packages/lifecycle: {}
+
+  packages/presets: {}
+
+  packages/repokeel: {}

@@ -1,0 +1,6 @@
+{
+  "name": "bad-repo",
+  "version": "0.0.1",
+  "description": "An unorganized repository with broken links and fake badges",
+  "main": "index.js"
+}

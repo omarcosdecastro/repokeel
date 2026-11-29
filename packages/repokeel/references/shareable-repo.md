@@ -1,0 +1,142 @@
+<!--
+Author: Marcos de Castro
+X/Twitter: @oMarcosdeCastro
+-->
+
+# Shareable Repository: Layout, Agent Files and Supply Chain
+
+Author: Marcos de Castro
+
+X/Twitter: @oMarcosdeCastro
+
+Checked on 2026-11-29 against `github/docs` at commit `6dd875c27b0a1262bb71679e979059c80ff8de72` and the
+llmstxt.org spec. `repokeel share check` runs every rule below that a program can check.
+
+## Layout
+
+```text
+repo/
+├── README.md                        # first screen: title, one sentence, one visual, quick start
+├── README.<lang>.md                 # optional translations of README.md (pt-BR, fr, es, de, zh-CN, ja, ko)
+├── LICENSE                          # the author's choice; RepoKeel never picks one
+├── AGENTS.md                        # short: identity, commands, layout, a few rules
+├── llms.txt                         # optional map for AI readers (llmstxt.org)
+├── .github/
+│   ├── copilot-instructions.md      # Copilot-only notes; points to AGENTS.md
+│   ├── workflows/ci.yml             # every action pinned to a full commit SHA
+│   ├── ISSUE_TEMPLATE/ ...
+│   └── pull_request_template.md
+├── CODEOWNERS
+├── docs/                            # detail that README links to
+└── .gitignore                       # private files, machine state, local agent context
+```
+
+## Agent Files
+
+| File | Who reads it | Rule |
+|---|---|---|
+| `AGENTS.md` | Codex, Copilot, Cursor, Gemini CLI, OpenCode and others | Under 100 lines (RepoKeel's limit) and under 32 KiB (Codex stops reading there by default). Exact commands in a `bash` block. Repository-relative paths only. |
+| `.github/copilot-instructions.md` | Copilot | Copilot also loads `AGENTS.md`, so repeat nothing from it. Keep only Copilot-specific notes. |
+| `CLAUDE.md`, `GEMINI.md` | one host each | Prefer one line that points to `AGENTS.md`; never a second copy of the rules. |
+
+Copilot lists `.github/copilot-instructions.md` (repository-wide) and `AGENTS.md` (agent instructions)
+as separate sources that both apply: [custom instructions](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/copilot/concepts/prompting-and-context/custom-instructions.md),
+[customization cheat sheet](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/copilot/reference/customization-cheat-sheet.md).
+
+`repokeel apply` writes the short `AGENTS.md` from evidence: `package.json` scripts, the package manager,
+Makefile targets, top-level folders, and the standard commands of the manifests at the root
+(`Package.swift`, an Xcode project, `Cargo.toml`, `go.mod`, `uv.lock` with pytest, `Gemfile`). An Xcode
+project gets `xcodebuild -list`, never a guessed scheme. What it cannot know is a marked `TODO`.
+
+### Agent Skills (`SKILL.md`)
+
+From the [Agent Skills specification](https://agentskills.io/specification), checked 2026-11-29, which
+`agents check` applies to every pushed `SKILL.md`:
+
+- `name`: 1-64 characters, lowercase letters, digits and hyphens, no leading, trailing or double hyphen,
+  and equal to the folder name.
+- `description`: required, 1-1024 characters; say what the skill does and when to use it.
+- `compatibility`: optional, at most 500 characters.
+- Keep the body under 500 lines; move detail into `references/`, one level deep.
+- RepoKeel adds two portability rules: no tabs in the YAML, and quote any value that holds `: ` or ` #`,
+  because lenient hosts accept those values and strict YAML parsers drop the skill.
+
+## GitHub Markdown
+
+- **Alerts**: `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`. GitHub's guide: use them only
+  when crucial, "one or two per article", never back to back, never nested inside other elements
+  ([basic writing and formatting syntax](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax.md)).
+- **Code blocks**: name the language after the fence (`bash`, `json`, `yaml`, `text`).
+- **Table of contents**: GitHub already shows an outline menu for every rendered Markdown file. A hand
+  TOC helps only in long pages; when present, every `#anchor` must match a heading. GitHub keeps accents
+  (`## Início rápido` gives `#início-rápido`) and numbers repeats (`#usage-1`).
+- **Front matter**: GitHub renders a YAML block at the top of a Markdown file as a table. That suits
+  `SKILL.md`; in a README it puts metadata above the title, so RepoKeel flags it.
+- **HTML blocks**: Markdown directly inside `<div>` or `<p>` stays literal until a blank line, so
+  a `<div align="center">` line followed by bold text and a Markdown link shows the asterisks and
+  brackets (checked with GitHub's Markdown API on 2026-11-29). Write the inside in HTML, or leave
+  blank lines around it.
+
+## Languages
+
+- `README.md` is in English. It reaches the most readers, GitHub search and AI tools, and it is the
+  source every translation follows. `readme check` warns when README.md reads as another language.
+- Translations are optional files beside it: `README.pt-BR.md`, `README.fr.md`, `README.es.md`,
+  `README.de.md`, `README.zh-CN.md` (Simplified Chinese, the script of the largest Chinese-reading
+  developer community), `README.ja.md`, `README.ko.md`.
+- Each translation starts with a marker that records the SHA-256 of the English text it translates, and
+  a note in its own language: if the two differ, the English README is correct.
+- One HTML switcher, between `<!-- repokeel:langs -->` markers, links every README. `repokeel i18n sync`
+  rewrites it in all files; changing it never makes a translation look stale.
+- `repokeel i18n add` writes the English text under a "not translated yet" notice. `share check` fails on
+  it, and `i18n stamp` refuses it, so an English copy never ships labeled as a translation.
+- RepoKeel does not translate. A person or an agent does, keeping code, commands and links unchanged.
+
+## Invisible Characters
+
+`supply check` reads every pushed text file, code included, for characters a reviewer cannot see:
+
+| Characters | Risk | Severity |
+|---|---|---|
+| Bidirectional overrides (U+202A-202E, U+2066-2069) | code displays one way and runs another (Trojan Source, CVE-2021-42574) | error |
+| Tag characters (U+E0000-E007F) | hidden text an AI agent reads in `AGENTS.md` or a skill | error |
+| Supplementary variation selectors (U+E0100-E01EF) | hidden payloads; legitimate after a CJK ideograph | error |
+| Zero-width and direction marks, mid-file BOM, Hangul fillers | look-alike names, hidden splits | warning |
+
+Legitimate uses pass: a leading BOM, joiners inside emoji or non-Latin words, subdivision flags, and
+ideographic variation sequences.
+
+## Supply Chain
+
+- Pin every action to a full-length commit SHA and keep the version as a comment:
+  `uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`. GitHub calls this the only
+  way to use an action as an immutable release ([secure use reference](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/actions/reference/security/secure-use.md)).
+  Let Dependabot or Renovate bump the SHA.
+- Pin remote code the same way: a `raw.githubusercontent.com/<owner>/<repo>/<sha>/...` URL, never `main`.
+- No `curl ... | sh` in install steps: download, read, verify a checksum, then run.
+- No unpinned `npx <package>` in docs. A name nobody has published yet can be registered by anyone.
+
+## llms.txt
+
+Order from [llmstxt.org](https://llmstxt.org/): an H1 (the only required part), a `>` summary, free
+detail (paragraphs, lists, code, H3 and below), then H2 sections that hold only link lists: each item
+is a dash, a Markdown link, then optional `: notes`. A section named `Optional` holds what a short context may skip.
+`repokeel geo` lists only files that exist and adds `llms-full.txt` only when it exists.
+
+## Before the First Push
+
+1. `repokeel share check` reports no errors and no warnings.
+2. `.gitignore` covers tool state (`.repokeel/`, `.claude/settings.local.json`, `.aider*`), editor
+   folders, `.env` files and build output. Patterns only your machine needs (a local launcher, a private
+   notes folder) go in `.git/info/exclude`, which git reads but never pushes.
+3. Names that exist only on your machine (private tools, folders, hostnames) go one per line in
+   `.git/info/repokeel-private-terms`, or in `$XDG_CONFIG_HOME/repokeel/private-terms.txt` for all your
+   repositories. `share check` fails when a pushed file names one.
+4. Commits use the GitHub no-reply e-mail when the author's address is private.
+5. The user runs, or approves, `gh repo create` and `git push`.
+
+## Limits
+
+- Pattern checks read text. They do not prove an action is safe, only that it cannot change silently.
+- `share check` sees the files git would push in the current work tree, not earlier commits. Rewrite
+  history before publishing if a secret was ever committed, and rotate it.

@@ -1,0 +1,20 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: Bug Report
+description: File a reproducible bug report for RepoKeel
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: Clear summary of the defect.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      description: Exact commands and output.
+    validations:
+      required: true

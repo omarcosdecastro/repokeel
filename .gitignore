@@ -1,0 +1,47 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build artifacts
+dist/
+build/
+*.tsbuildinfo
+
+# RepoKeel preview directory (temporary staging)
+.repokeel/preview/
+.repokeel/cache/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Environment & local settings
+.env
+.env.local
+.env.*.local
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE & Editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Test & Coverage
+coverage/
+.nyc_output/
+
+# RepoKeel working state (previews, backups, caches)
+.repokeel/
+# Local agent settings
+.claude/settings.local.json
