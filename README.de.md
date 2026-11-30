@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -57,7 +57,7 @@ Die CLI liest Projektdateien. Das Audit meldet Befunde in sechs Bereichen. Der P
 
 ## Status und Grenzen
 
-Eine Workflow-Datei zeigt, dass CI konfiguriert ist. Prüfen Sie den Workflow-Lauf für den Commit, den Sie verifizieren müssen. [Version](package.json) · [CI-Workflow](.github/workflows/ci.yml) · [Tests](packages/core/test/)
+Eine Workflow-Datei zeigt, dass CI konfiguriert ist. Prüfen Sie den Workflow-Lauf für den Commit, den Sie verifizieren müssen. [Version](package.json) · [CI-Ergebnisse](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
 
 ## Dokumentation
 

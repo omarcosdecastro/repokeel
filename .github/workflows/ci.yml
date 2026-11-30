@@ -24,10 +24,15 @@ jobs:
           path: examples/demo-lib
       - name: Verify the pinned action a consumer installs
         id: consumer
-        uses: omarcosdecastro/repokeel@1484d1007b5ae71f66c2f548a390c80ec7d859b9
+        uses: omarcosdecastro/repokeel@19c89d9cf222983f5a659a603594631033d68240
         with:
           path: examples/demo-lib
           mode: enforce
+      - name: Show the README script mismatch from the quick start
+        uses: omarcosdecastro/repokeel@19c89d9cf222983f5a659a603594631033d68240
+        with:
+          path: examples/quick-start-drift
+          mode: report
       - name: Check the consumer outputs
         env:
           AUDIT_SCORE: ${{ steps.consumer.outputs.score }}

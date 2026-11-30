@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -57,7 +57,7 @@ CLI 读取项目文件。审计报告涵盖六个方面的问题。规划器准�
 
 ## 状态与限制
 
-工作流文件说明项目配置了 CI。请查看需要验证的提交所对应的工作流运行结果。[版本](package.json) · [CI 工作流](.github/workflows/ci.yml) · [测试](packages/core/test/)
+工作流文件说明项目配置了 CI。请查看需要验证的提交所对应的工作流运行结果。[版本](package.json) · [CI 运行结果](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [测试](packages/core/test/)
 
 ## 文档
 

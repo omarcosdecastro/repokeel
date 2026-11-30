@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -57,7 +57,7 @@ CLI はプロジェクトのファイルを読み取ります。監査は六つ�
 
 ## 現状と制約
 
-ワークフローファイルは CI が設定されていることを示します。検証したいコミットのワークフロー実行結果を確認してください。[バージョン](package.json) · [CI ワークフロー](.github/workflows/ci.yml) · [テスト](packages/core/test/)
+ワークフローファイルは CI が設定されていることを示します。検証したいコミットのワークフロー実行結果を確認してください。[バージョン](package.json) · [CI の実行結果](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [テスト](packages/core/test/)
 
 ## ドキュメント
 

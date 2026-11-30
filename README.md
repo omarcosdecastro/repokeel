@@ -57,7 +57,7 @@ The CLI reads project files. The audit reports findings across six areas. The pl
 
 ## Status & Limitations
 
-A workflow file shows that CI is configured. Check the workflow run for the commit you need to verify. [Version](package.json) · [CI workflow](.github/workflows/ci.yml) · [Tests](packages/core/test/)
+A workflow file shows that CI is configured. Check the workflow run for the commit you need to verify. [Version](package.json) · [CI results](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
 
 ## Documentation
 

@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -57,7 +57,7 @@ CLI는 프로젝트 파일을 읽습니다. 감사는 여섯 영역의 발견 �
 
 ## 상태 및 제한 사항
 
-워크플로 파일은 CI가 설정되어 있음을 보여 줍니다. 검증하려는 커밋의 워크플로 실행 결과를 확인하세요. [버전](package.json) · [CI 워크플로](.github/workflows/ci.yml) · [테스트](packages/core/test/)
+워크플로 파일은 CI가 설정되어 있음을 보여 줍니다. 검증하려는 커밋의 워크플로 실행 결과를 확인하세요. [버전](package.json) · [CI 실행 결과](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [테스트](packages/core/test/)
 
 ## 문서
 

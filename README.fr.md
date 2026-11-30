@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -57,7 +57,7 @@ La CLI lit les fichiers du projet. L’audit présente les constats dans six dom
 
 ## État et limites
 
-Un fichier de workflow montre que la CI est configurée. Consultez l’exécution du workflow pour le commit à vérifier. [Version](package.json) · [Workflow de CI](.github/workflows/ci.yml) · [Tests](packages/core/test/)
+Un fichier de workflow montre que la CI est configurée. Consultez l’exécution du workflow pour le commit à vérifier. [Version](package.json) · [Résultats de la CI](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
 
 ## Documentation
 
