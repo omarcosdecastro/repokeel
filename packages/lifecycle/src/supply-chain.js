@@ -1,7 +1,7 @@
 /**
  * @fileoverview Supply-chain check for a repository you are about to share: actions and remote
  * code pinned to an immutable commit, no pipe-to-shell installers, no unpinned npx in the docs,
- * no invisible characters in any text file.
+ * no invisible characters in any text file, no pnpm version set in two places.
  * Read-only; it never runs what it finds.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
@@ -117,6 +117,54 @@ export function scanText(rel, text) {
 }
 
 /**
+ * Finds pnpm/action-setup steps that set `with: version` while package.json `packageManager` already
+ * pins pnpm. pnpm/action-setup v4 stops the job with "Multiple versions of pnpm specified" when they
+ * differ, so the CI fails on its first run. Exported for tests.
+ * @param {string} rel repository-relative workflow path
+ * @param {string} text workflow text
+ * @param {string} [packageManager] package.json `packageManager`
+ * @returns {object[]}
+ */
+export function scanPnpmVersionConflict(rel, text, packageManager) {
+  const pinned = /^pnpm@(\d[^+\s]*)/.exec(String(packageManager || ''));
+  if (!pinned) return [];
+  const out = [];
+  const lines = String(text).split(/\r?\n/);
+  lines.forEach((line, i) => {
+    const step = /^(\s*)-\s*uses:\s*["']?pnpm\/action-setup@/.exec(line);
+    if (!step) return;
+    const stepIndent = step[1].length;
+    let customFile = false;
+    let versionLine = 0;
+    let version = '';
+    for (let j = i + 1; j < lines.length; j++) {
+      const next = lines[j];
+      if (!next.trim() || /^\s*#/.test(next)) continue;
+      const indent = next.length - next.trimStart().length;
+      if (indent <= stepIndent) break;
+      const v = /^\s*version:\s*["']?([^"'\s#]+)/.exec(next);
+      if (v) { versionLine = j + 1; version = v[1]; }
+      if (/^\s*package_json_file:/.test(next)) customFile = true;
+    }
+    if (!versionLine || customFile) return;
+    const same = version === pinned[1];
+    out.push(finding('SC_PNPM_VERSION_DUP', same ? 'warning' : 'error',
+      'pnpm version set twice',
+      `pnpm/action-setup has version: ${version} and package.json pins ${packageManager}.` +
+        (same ? ' They match today and will drift apart.' : ' pnpm/action-setup v4 stops the job when they differ.'),
+      'Delete the with: version input; the action reads packageManager from package.json.', rel, versionLine));
+  });
+  return out;
+}
+
+function readPackageManager(base) {
+  try {
+    const pm = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8')).packageManager;
+    return typeof pm === 'string' ? pm : undefined;
+  } catch { return undefined; }
+}
+
+/**
  * @param {string} root
  * @param {{files?: string[]}} [opts] repository-relative files to scan, for example what git would push
  * @returns {{findings: object[], scanned: number, truncated: boolean}}
@@ -130,6 +178,7 @@ export function scanSupplyChain(root, opts = {}) {
     }
     : listScanFiles(base);
   const findings = [];
+  const packageManager = readPackageManager(base);
   for (const abs of files) {
     let text;
     try {
@@ -139,6 +188,7 @@ export function scanSupplyChain(root, opts = {}) {
     if (text.slice(0, 8192).includes('\0')) continue;
     const rel = path.relative(base, abs).split(path.sep).join('/');
     if (TEXT_EXT.test(rel) || TEXT_NAMES.has(path.basename(rel))) findings.push(...scanText(rel, text));
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/i.test(rel)) findings.push(...scanPnpmVersionConflict(rel, text, packageManager));
     findings.push(...scanHiddenUnicode(rel, text));
   }
   return { findings, scanned: files.length, truncated };

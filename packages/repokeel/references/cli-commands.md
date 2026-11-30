@@ -69,7 +69,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `preflight [--json] [--stage S]` | no | 5 Universal Hard Gates plus the Conversion Psychology Index |
 | `share check [--strict] [--json]` | no | Before the first push: README, translations, agent files and SKILL.md, `llms.txt`, supply chain and invisible characters, private files, home-folder paths, secrets and private terms (`--private-terms FILE`, `.git/info/repokeel-private-terms`, `$XDG_CONFIG_HOME/repokeel/private-terms.txt`) in the files git would push |
 | `agents check [--strict]` | no | `AGENTS.md` under 100 lines and 32 KiB, with commands, no machine paths; Copilot file does not repeat it; every `SKILL.md` follows the Agent Skills specification |
-| `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned `npx` in docs, no invisible characters (bidi overrides, tag characters) in any text file |
+| `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned `npx` in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
 

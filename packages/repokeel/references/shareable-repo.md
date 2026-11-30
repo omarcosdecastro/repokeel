@@ -115,6 +115,9 @@ ideographic variation sequences.
 - Pin remote code the same way: a `raw.githubusercontent.com/<owner>/<repo>/<sha>/...` URL, never `main`.
 - No `curl ... | sh` in install steps: download, read, verify a checksum, then run.
 - No unpinned `npx <package>` in docs. A name nobody has published yet can be registered by anyone.
+- Name the pnpm version in one place. When `package.json` has `"packageManager": "pnpm@x.y.z"`, leave
+  out the `with: version` input of `pnpm/action-setup`: v4 stops the job when the two differ
+  (`SC_PNPM_VERSION_DUP`). Local tests never see this; only the first CI run does.
 
 ## llms.txt
 
