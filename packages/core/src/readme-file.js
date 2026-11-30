@@ -1,5 +1,5 @@
 /**
- * @fileoverview Bounded local file reads for README and package-script evidence.
+ * @fileoverview Bounded local file reads for repository evidence.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -20,7 +20,7 @@ function sameVersion(a, b) {
 }
 
 /** With internalOnly, the caller selects the checkout and its contents cannot redirect the read outside it. */
-export function readCheckedText(rootDir, name, limit, internalOnly) {
+export function readCheckedBytes(rootDir, name, limit, internalOnly) {
   const root = path.resolve(rootDir);
   const requested = path.resolve(root, name);
   const realRoot = internalOnly ? fs.realpathSync(root) : null;
@@ -51,10 +51,14 @@ export function readCheckedText(rootDir, name, limit, internalOnly) {
     }
     if (used !== size || !sameVersion(start, fs.fstatSync(fd, BIGINT)) ||
         !sameVersion(start, fs.lstatSync(resolveFile(), BIGINT))) throw new Error('file changed while reading');
-    return bytes.toString('utf8', 0, used);
+    return bytes.subarray(0, used);
   } finally {
     fs.closeSync(fd);
   }
+}
+
+export function readCheckedText(rootDir, name, limit, internalOnly) {
+  return readCheckedBytes(rootDir, name, limit, internalOnly).toString('utf8');
 }
 
 export function readReadmeText(rootDir, name, internalOnly) {

@@ -13,6 +13,20 @@ import { asText, readRegular, visitSnapshots, workingFile } from './share-snapsh
 const LOCAL_PATH = /(?:\/Users|\/home)\/[^\s/\\`"'<>]+|[A-Za-z]:[\\/]Users[\\/][^\s\\/`"'<>]+/i;
 const PRIVATE_STATE = /(?:^|\/)\.repokeel\/(?:preview|preview-history|backup|briefs|\.preview-[^/]+)(?:\/|$)/i;
 const PRIVATE_FILE = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|.*\.key|credentials\.json|\.npmrc|\.netrc)$/i;
+// Claude Security documents timestamped result folders, including diagnostics and patches.
+// Match components, not generic report/patch names or mentions in file contents.
+const SCAN_DIRECTORY = /^CLAUDE-SECURITY-(?:\d{8}(?:[-_T]?\d{6})?|\d{4}-\d{2}-\d{2}(?:[T_-]\d{2}[-_:]?\d{2}[-_:]?\d{2})?)(?:\.\d+)?Z?$/i;
+const COMMON_COMPONENT = /^(?:docs?|reports?|fixtures?|tests?|examples?|artifacts?|results?|patches?|diagnostics?)$/i;
+function rawSecurityArtifact(rel) {
+  return /\.sarif(?:\.json)?(?:\.gz)?$/i.test(rel) || rel.split('/').slice(0, -1).some(part => SCAN_DIRECTORY.test(part));
+}
+
+function concealArtifactPath(rel, redactions) {
+  redactions.add(rel);
+  for (const part of rel.split('/')) {
+    if (part.length >= 3 && !COMMON_COMPONENT.test(part) && !/^\d+$/.test(part)) redactions.add(part);
+  }
+}
 // A signature identifies the coverage class. It does not validate or decode the media.
 function binaryFormat(rel, bytes) {
   if (!bytes) return null;
@@ -109,6 +123,8 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
   const canonicalRoot = fs.realpathSync(root);
   const privateFiles = new Set(used.map(f => path.relative(canonicalRoot, f).split(path.sep).join('/')));
   const groups = new Map();
+  const rawPaths = new Set();
+  const rawSources = new Set();
   function hit(id, rel, source, line, detail) {
     const inventoryItem = ['SHARE_BINARY_CONTENT', 'SHARE_SCAN_INCOMPLETE', 'SHARE_CONTENT_UNREADABLE'].includes(id);
     const key = inventoryItem ? [id, rel, detail].join('\0') : id;
@@ -118,6 +134,14 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
   }
   try {
     visitSnapshots(root, snapshots, (rel, source, file) => {
+      if (rawSecurityArtifact(rel)) {
+        concealArtifactPath(rel, redactions);
+        // Content scans deduplicate identical blobs. Source membership comes from the inventory.
+        const stored = snapshots.get(rel).snapshots;
+        if (stored.length || file.present) rawPaths.add(rel);
+        for (const snapshot of stored) rawSources.add(snapshot.source);
+        if (source === 'working tree' && file.present) rawSources.add(source);
+      }
       if (privateFiles.has(rel)) { hit('SHARE_PRIVATE_TERMS_TRACKED', rel, source); return; }
       if (PRIVATE_STATE.test(rel) || (PRIVATE_FILE.test(rel) && !/\.env\.example$/i.test(rel))) hit('SHARE_PRIVATE_FILE', rel, source);
       const privateName = hasTerm(rel);
@@ -153,7 +177,7 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
   } catch {
     return [inventoryError()];
   }
-  return [...groups.values()].map(g => {
+  const findings = [...groups.values()].map(g => {
     const { id } = g;
     const where = `First in ${g.source}${g.detail ? ' (' + g.detail + ')' : ''}.`;
     switch (id) {
@@ -172,16 +196,26 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
       case 'SHARE_SCAN_INCOMPLETE': return finding(id, 'warning', 'Some content needs separate review', `${g.count} file version(s) skipped. ${where}`, 'Inspect skipped material separately before sharing.', g.rel);
     }
   });
+  if (rawPaths.size) findings.push(finding('SHARE_RAW_SECURITY_REPORT', 'warning', 'Raw security scan artifacts selected by Git',
+    `${rawPaths.size} path(s). Sources: ${[...rawSources].join(', ')}. Names and report text are omitted.`,
+    'Review and sanitize reports, diagnostics and patches before sharing. Intentionally shared synthetic fixtures also need review. This check does not modify or exclude files.'));
+  return findings;
 }
 
 // Other validators can include a repository-supplied URL, filename or excerpt in any text field.
 export function publicFindings(findings, terms) {
   const lower = terms.map(t => t.toLowerCase());
-  return findings.map(f => Object.fromEntries(Object.entries(f).map(([key, value]) => {
-    if (typeof value !== 'string' || ['id', 'layer', 'severity'].includes(key)) return [key, value];
-    const normalized = value.toLowerCase();
-    const unsafe = LOCAL_PATH.test(value) || SECRET_PATTERNS.some(r => r.pattern.test(value)) ||
-      lower.some(t => normalized.includes(t)) || /[\u0000-\u001f\u007f]/.test(value);
-    return [key, unsafe ? '[redacted]' : value];
-  })));
+  return findings.map(f => {
+    if (typeof f.evidencePath === 'string' && rawSecurityArtifact(f.evidencePath)) {
+      return { id: f.id, layer: f.layer, severity: f.severity, title: 'Check matched a raw security artifact',
+        message: 'Details are private.', fixHint: 'Inspect the original artifact privately.', evidencePath: '.' };
+    }
+    return Object.fromEntries(Object.entries(f).map(([key, value]) => {
+      if (typeof value !== 'string' || ['id', 'layer', 'severity'].includes(key)) return [key, value];
+      const normalized = value.toLowerCase();
+      const unsafe = LOCAL_PATH.test(value) || SECRET_PATTERNS.some(r => r.pattern.test(value)) ||
+        lower.some(t => normalized.includes(t)) || /[\u0000-\u001f\u007f]/.test(value);
+      return [key, unsafe ? '[redacted]' : value];
+    }));
+  });
 }

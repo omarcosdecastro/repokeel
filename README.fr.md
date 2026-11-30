@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -61,7 +61,7 @@ Un fichier de workflow montre que la CI est configurée. Consultez l’exécutio
 
 ## Documentation
 
-[Guide des tâches](docs/using-repokeel.md) · [Sections du README et visuels accessibles](docs/section-contract.md) · [Exemple de workflow GitHub](examples/workflows/repokeel-audit.yml)
+[Guide des tâches](docs/using-repokeel.md) · [Sections du README et visuels accessibles](docs/section-contract.md) · [Exemple de workflow GitHub](examples/workflows/repokeel-audit.yml) · [Examiner un rapport de sécurité](docs/security-reports.md)
 
 ## Contribution
 

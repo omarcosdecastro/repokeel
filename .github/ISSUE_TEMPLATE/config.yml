@@ -1,3 +1,7 @@
 # Author: Marcos de Castro
 # X/Twitter: @oMarcosdeCastro
 blank_issues_enabled: false
+contact_links:
+  - name: Report a suspected vulnerability privately
+    url: https://github.com/omarcosdecastro/repokeel/security/advisories/new
+    about: Send sensitive security findings directly to the maintainers.

@@ -48,6 +48,8 @@ pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
 
 Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. Earlier commits need a separate history review.
 
+For a scanner report, follow the [private security report review guide](security-reports.md).
+
 ## Preview and Apply Fixes
 
 > Use RepoKeel on /path/to/my-project. Preview the proposed README and project-file changes, show me what will change, and wait for my approval before applying.

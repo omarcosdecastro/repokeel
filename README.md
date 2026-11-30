@@ -61,7 +61,7 @@ A workflow file shows that CI is configured. Check the workflow run for the comm
 
 ## Documentation
 
-[Task guide](docs/using-repokeel.md) · [README sections and accessible visuals](docs/section-contract.md) · [Example GitHub workflow](examples/workflows/repokeel-audit.yml)
+[Task guide](docs/using-repokeel.md) · [README sections and accessible visuals](docs/section-contract.md) · [Example GitHub workflow](examples/workflows/repokeel-audit.yml) · [Review a security report](docs/security-reports.md)
 
 ## Contributing
 

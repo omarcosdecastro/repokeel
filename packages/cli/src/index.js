@@ -10,6 +10,7 @@ import { c } from './colors.js';
 import { cmdInit, cmdAudit, cmdScore, cmdPreflight, cmdPlan, cmdApply, cmdCompare, cmdMap } from './commands-project.js';
 import { cmdIdentity, cmdDocs, cmdGeo } from './commands-identity.js';
 import { cmdGithub, cmdSkill, cmdI18n, cmdLaunch } from './commands-lifecycle.js';
+import { cmdSecurity } from './commands-security.js';
 import { cmdIntegrate } from './commands-integrate.js';
 import { cmdGate } from './commands-gate.js';
 import { cmdCodemap } from './commands-codemap.js';
@@ -75,6 +76,7 @@ export function parseArgs(args) {
  * @param {string[]} argv 
  */
 export async function runCli(argv) {
+  if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
   const parsed = parseArgs(argv);
   parsed.rawArgs = argv.slice(1);
   if (parsed.command === 'integrate') return cmdIntegrate(parsed.rawArgs);
@@ -203,6 +205,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}agents check${c.reset}                       AGENTS.md short with real commands; Copilot file not repeating it; SKILL.md per the Agent Skills spec
   ${c.cyan}supply check${c.reset}                       Actions pinned to SHAs, no curl | sh, no movable raw URLs, no unpinned npx, no invisible characters
   ${c.cyan}geo check${c.reset}                          llms.txt follows llmstxt.org (H1, summary, link-only H2 sections)
+  ${c.cyan}security summarize${c.reset} --file REPORT [--json]  Summarize local SARIF 2.1.0 records offline
   ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
   ${c.cyan}brief${c.reset} [--write] [--no-gh] | check      Daily brief: at most 3 priorities from git and GitHub state
   ${c.cyan}skill install${c.reset}                       Link the RepoKeel skill into installed AI tools (--yes)

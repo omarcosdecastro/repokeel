@@ -53,15 +53,17 @@ export function localEntryExists(root, rel) {
 }
 
 export function workingFile(root, rel) {
+  let present = false;
   try {
     const file = verifiedPath(root, rel);
     if (!file) return { skipped: 'invalid path or non-directory parent' };
     const stat = fs.lstatSync(file);
-    if (stat.isSymbolicLink()) return { bytes: fs.readlinkSync(file, { encoding: 'buffer' }), link: true };
-    if (stat.isDirectory()) return { skipped: 'directory' };
-    return readRegular(file);
+    present = true;
+    if (stat.isSymbolicLink()) return { present, bytes: fs.readlinkSync(file, { encoding: 'buffer' }), link: true };
+    if (stat.isDirectory()) return { present, skipped: 'directory' };
+    return { present, ...readRegular(file) };
   } catch (error) {
-    return error.code === 'ENOENT' ? { missing: true } : { skipped: 'unreadable' };
+    return error.code === 'ENOENT' ? { missing: true } : { present, skipped: 'unreadable' };
   }
 }
 

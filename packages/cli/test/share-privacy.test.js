@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const bin = fileURLToPath(new URL('../bin/repokeel.js', import.meta.url));
 const token = 'ghp_' + 'B'.repeat(36);
@@ -224,4 +225,148 @@ test('share accepts readable root license names and ignores private, nested or l
   const missing = run(['--strict']);
   assert.equal(missing.status, 1);
   assert.ok(missing.find('SHARE_NO_LICENSE'));
+});
+
+test('share warns on actual SARIF and bounded Claude scan folders without changing the tree', t => {
+  const { root, put, git, run } = fixture(t);
+  const directory = 'CLAUDE-SECURITY-20261130T142233Z';
+  const sentinel = 'Synthetic report contents must stay private';
+  const paths = [
+    'private-client/raw.SARIF', 'private-client/raw.SARIF.JSON', 'private-client/raw.SARIF.GZ',
+    `${directory}/CLAUDE-SECURITY-RESULTS.md`, `${directory}/CLAUDE-SECURITY-RESULTS.jsonl`,
+    `${directory}/CLAUDE-SECURITY-REVISION-abc123.json`, `${directory}/FINDINGS-TRIAGE.md`,
+    `${directory}/CLAUDE-SECURITY-PRECONDITIONS.md`, `${directory}/diagnostics/details.txt`,
+    `${directory}/patches/F1.patch`, `${directory}/attack-surface-patches/PATCHES.md`
+  ];
+  for (const rel of paths) put(rel, rel.endsWith('.GZ') ? gzipSync(sentinel) : sentinel);
+  const before = git('status', '--porcelain=v1', '-z');
+  const result = run();
+  assert.equal(result.status, 0);
+  const warning = result.find('SHARE_RAW_SECURITY_REPORT');
+  assert.equal(warning?.severity, 'warning');
+  assert.match(warning.message, /^11 path\(s\)\. Sources: working tree\./);
+  assert.equal(warning.evidencePath, '.');
+  assert.equal(run(['--strict']).status, 1);
+  assert.deepEqual(git('status', '--porcelain=v1', '-z'), before);
+  for (const rel of paths) {
+    assert.ok(!result.stdout.includes(rel));
+    assert.deepEqual(fs.readFileSync(path.join(root, rel)), rel.endsWith('.GZ') ? gzipSync(sentinel) : Buffer.from(sentinel));
+  }
+  for (const privateText of [sentinel, 'private-client', directory, 'details.txt', 'F1.patch']) assert.ok(!result.stdout.includes(privateText));
+});
+
+test('share leaves generic documentation, patch names, report mentions and ignored artifacts alone', t => {
+  const { put, run } = fixture(t);
+  put('.gitignore', 'ignored/\nCLAUDE-SECURITY-20261130/\n');
+  for (const rel of ['docs/security-report.md', 'diagnostics/report.json', 'patches/F1.patch',
+    'CLAUDE-SECURITY-guide/patches/F1.patch', 'docs/example.sarif.md', 'ignored/results.sarif',
+    'CLAUDE-SECURITY-20261130/CLAUDE-SECURITY-RESULTS.md']) put(rel, 'public sample');
+  put('notes.txt', 'results.sarif CLAUDE-SECURITY-20261130/patches/F1.patch');
+  assert.equal(run(['--strict']).status, 0);
+  assert.ok(!run().find('SHARE_RAW_SECURITY_REPORT'));
+});
+
+test('share checks raw artifacts retained only in HEAD and index and force-added ignored fixtures', t => {
+  const { root, git, put, run } = fixture(t);
+  put('head-only.sarif', 'synthetic HEAD');
+  git('add', '.');
+  git('commit', '-qm', 'Synthetic report snapshot');
+  git('rm', 'head-only.sarif');
+  put('index-only.sarif.json', 'synthetic index');
+  git('add', 'index-only.sarif.json');
+  fs.unlinkSync(path.join(root, 'index-only.sarif.json'));
+  put('.gitignore', 'fixtures/\n');
+  put('fixtures/fake.sarif', 'synthetic fixture');
+  git('add', '-f', 'fixtures/fake.sarif');
+  const result = run(['--strict']);
+  assert.equal(result.status, 1);
+  assert.match(result.find('SHARE_RAW_SECURITY_REPORT')?.message, /^3 path\(s\).*HEAD.*index|^3 path\(s\).*index.*HEAD/);
+  assert.match(result.find('SHARE_RAW_SECURITY_REPORT').fixHint, /synthetic fixtures/);
+});
+
+test('share conceals artifact names across combined findings and preserves secret/private checks', t => {
+  const { put, run } = fixture(t);
+  const name = 'customer-internal.sarif';
+  put('.git/info/repokeel-private-terms', term);
+  put('private-customer/' + name, `${term}\n${token}\n${localPath}`);
+  put('llms.txt', '# Demo\n\n> A sample project.\n\n## Docs\n\n- [Guide](private-customer/' + name + '/missing.md)\n');
+  const result = run();
+  for (const id of ['SHARE_RAW_SECURITY_REPORT', 'SHARE_PRIVATE_TERM', 'SHARE_SECRET', 'SHARE_LOCAL_PATH', 'LLMS_LINK_MISSING']) assert.ok(result.find(id), id);
+  assert.equal(result.status, 1);
+  for (const privateText of ['private-customer', name, term, token, localPath]) assert.ok(!result.stdout.includes(privateText));
+  assert.equal(result.find('LLMS_LINK_MISSING').message, '[redacted]');
+});
+
+test('share recognizes malformed, blank, oversized and unmerged report snapshots by path', t => {
+  const { root, put, git, run } = fixture(t);
+  put('conflict.sarif', 'base');
+  git('add', '.');
+  git('commit', '-qm', 'Synthetic base');
+  git('checkout', '-qb', 'other');
+  put('conflict.sarif', 'other');
+  git('commit', '-qam', 'Synthetic other');
+  git('checkout', '-q', 'main');
+  put('conflict.sarif', 'main');
+  git('commit', '-qam', 'Synthetic main');
+  assert.throws(() => git('merge', 'other'));
+  fs.unlinkSync(path.join(root, 'conflict.sarif'));
+  put('blank.sarif', '');
+  put('malformed.sarif.json', '{not json');
+  put('oversized.sarif', Buffer.alloc(1024 * 1024 + 1, 65));
+  const result = run(['--strict']);
+  assert.equal(result.status, 1);
+  assert.match(result.find('SHARE_RAW_SECURITY_REPORT')?.message, /^4 path\(s\).*unmerged index/);
+  assert.ok(result.find('SHARE_SCAN_INCOMPLETE'));
+  assert.ok(!result.stdout.includes('conflict.sarif') && !result.stdout.includes('oversized.sarif'));
+});
+
+test('identical and oversized artifacts report every present source once per path', t => {
+  const { root, git, put, run } = fixture(t);
+  const names = ['secret-client-small.sarif', 'secret-client-large.sarif'];
+  put(names[0], 'identical');
+  put(names[1], Buffer.alloc(1024 * 1024 + 1, 65));
+  git('add', '.');
+  git('commit', '-qm', 'Synthetic report snapshots');
+  const check = sources => {
+    const result = run();
+    const message = result.find('SHARE_RAW_SECURITY_REPORT')?.message;
+    assert.match(message, /^2 path\(s\)\. Sources:/);
+    assert.deepEqual(message.split('Sources: ')[1].split('.')[0].split(', ').sort(), sources.sort());
+    assert.ok(!result.stdout.includes('secret-client'));
+  };
+  check(['index', 'HEAD', 'working tree']);
+  for (const name of names) fs.unlinkSync(path.join(root, name));
+  check(['index', 'HEAD']);
+});
+
+test('report-derived validator messages stay private in JSON and readable output', t => {
+  const { root, git, put, run } = fixture(t);
+  const folder = 'CLAUDE-SECURITY-20261130T142233Z';
+  const marker = 'private-synthetic-dependency';
+  put(folder + '/FINDINGS-TRIAGE.md', '\x60npx ' + marker + '\x60');
+  put(folder + '/private-screenshot.png', Buffer.from('89504e470d0a1a0a', 'hex'));
+  if (process.platform !== 'win32') {
+    const stored = folder + '/private-diagnostic.txt';
+    put(stored, 'synthetic input');
+    git('add', stored);
+    fs.unlinkSync(path.join(root, stored));
+    execFileSync('mkfifo', [path.join(root, stored)]);
+  }
+  const json = run();
+  if (process.platform !== 'win32') {
+    const unreadable = json.find('SHARE_CONTENT_UNREADABLE');
+    assert.equal(unreadable?.severity, 'error');
+    assert.equal(unreadable.evidencePath, '.');
+  }
+  const human = spawnSync(process.execPath, [bin, 'share', 'check'], { cwd: root, encoding: 'utf8' });
+  for (const id of ['SC_NPX_UNPINNED', 'SHARE_BINARY_CONTENT']) {
+    const finding = json.find(id);
+    assert.equal(finding.severity, 'info');
+    assert.equal(finding.evidencePath, '.');
+    assert.equal(finding.line, undefined);
+    assert.ok(human.stdout.includes(id));
+  }
+  for (const text of [folder, 'private-screenshot', 'private-diagnostic', marker, 'FINDINGS-TRIAGE']) {
+    for (const output of [json, human]) assert.ok(!(output.stdout + output.stderr).includes(text));
+  }
 });

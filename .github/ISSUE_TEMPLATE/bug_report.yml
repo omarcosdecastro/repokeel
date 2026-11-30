@@ -4,6 +4,9 @@ name: Bug Report
 description: File a reproducible bug report for RepoKeel
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. For a suspected vulnerability, use the [private reporting form](https://github.com/omarcosdecastro/repokeel/security/advisories/new)."
   - type: textarea
     id: description
     attributes:

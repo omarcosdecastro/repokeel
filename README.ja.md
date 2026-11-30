@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -61,7 +61,7 @@ CLI はプロジェクトのファイルを読み取ります。監査は六つ�
 
 ## ドキュメント
 
-[タスク別ガイド](docs/using-repokeel.md) · [README の構成とアクセシブルな図表](docs/section-contract.md) · [GitHub ワークフローの例](examples/workflows/repokeel-audit.yml)
+[タスク別ガイド](docs/using-repokeel.md) · [README の構成とアクセシブルな図表](docs/section-contract.md) · [GitHub ワークフローの例](examples/workflows/repokeel-audit.yml) · [セキュリティレポートの確認](docs/security-reports.md)
 
 ## コントリビューション
 

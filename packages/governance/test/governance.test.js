@@ -101,3 +101,25 @@ test('packages/governance: repository and generated PR templates request observe
   assert.match(template, /whether you can undo the change/);
   assert.doesNotMatch(template.replace(/<!--[\s\S]*?-->/g, ''), /Fixes #|pass/i);
 });
+
+test('packages/governance: public generator separates private security reports from ordinary bugs', () => {
+  const files = generateGovernanceFiles('public', { name: 'sample-project' });
+  const security = files['SECURITY.md'];
+  const bug = files['.github/ISSUE_TEMPLATE/bug_report.yml'];
+  assert.match(security, /If the repository's Security tab offers/);
+  assert.match(security, /ask a maintainer for a private contact without sharing the details/);
+  assert.match(security, /private route to share the affected version or revision/);
+  assert.match(security, /sanitized evidence/);
+  assert.match(security, /Do not post vulnerability details, raw scan reports, diagnostic bundles, patches/);
+  assert.match(security, /before sharing it privately too/);
+  assert.match(bug, /Use this form for ordinary bugs/);
+  assert.match(bug, /this repository's\s+security policy and use its private reporting route/);
+  assert.match(bug, /If no private route is listed,\s+ask a maintainer for a private contact without sharing the details/);
+  assert.match(bug, /Do not post vulnerability details, raw scan reports, diagnostic bundles, credentials/);
+  for (const id of ['description', 'reproduction', 'environment']) assert.match(bug, new RegExp(`id: ${id}`));
+  assert.match(bug, /Minimal commands or code to reproduce, with credentials and private data removed/);
+  assert.doesNotMatch(security + bug, /@|within \d+|response time|guarantee|always available/i);
+  const supplied = generateGovernanceFiles('public', { name: 'sample-project', securityEmail: 'private@example.invalid' });
+  assert.match(supplied['SECURITY.md'], /Email private@example.invalid privately/);
+  assert.equal(supplied['.github/ISSUE_TEMPLATE/bug_report.yml'], bug, 'the form defers to the target policy instead of duplicating its contact');
+});

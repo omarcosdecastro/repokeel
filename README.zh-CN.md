@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -61,7 +61,7 @@ CLI 读取项目文件。审计报告涵盖六个方面的问题。规划器准�
 
 ## 文档
 
-[任务指南](docs/using-repokeel.md) · [README 章节与无障碍图表](docs/section-contract.md) · [GitHub 工作流示例](examples/workflows/repokeel-audit.yml)
+[任务指南](docs/using-repokeel.md) · [README 章节与无障碍图表](docs/section-contract.md) · [GitHub 工作流示例](examples/workflows/repokeel-audit.yml) · [审查安全报告](docs/security-reports.md)
 
 ## 参与贡献
 

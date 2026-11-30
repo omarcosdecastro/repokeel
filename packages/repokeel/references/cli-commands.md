@@ -69,8 +69,8 @@ An interrupted codemap build can leave a `.repokeel-codemap-write` directory und
 | `release check [--stage S] [--strict] [--json]` | no | Version vs CHANGELOG, migration notes on major bumps, tags, pending changesets |
 | `pr risk [--base B] [--files a,b] [--one-way/--two-way]` | no | Five-dimension merge risk estimate based on changed paths |
 | `pr format [--summary TEXT] [--why TEXT] [--check-command CMD] [--check-result OUTCOME]` | `--output` only | Draft a PR description from supplied evidence |
-| `pr approve --input F [--mode observe/approve]` | no (prints a decision; posts nothing) | Fail-closed auto-approval policy: `label`, `review-approve` or `none` |
-| `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion |
+| `pr approve --input F [--policy TRUSTED] [--mode observe/approve]` | no (prints a decision; posts nothing) | Defaults to observe. Select policy from a trusted source. A checkout policy requires explicit selection. Evidence JSON must omit `policy`. Supply the full head and tested Git IDs, changed paths, additions and deletions. For session bundles, also supply the positive PR number in `pr.id`. |
+| `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion. Invalid records block promotion. |
 | `pr next --pr N / --input F` | no | One PR follow-up iteration: the single next action; never merges |
 | `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Find Git message format, Conventional Commits, DCO and trailer issues |
 | `commit hook [--preview \| --write]` | `--write`: a new `commit-msg` hook only | Check messages with the installing CLI in the clone’s private hooks directory. Existing or custom hooks get manual instructions |
@@ -91,6 +91,8 @@ with `--diagram` and explain it in words with `--diagram-description`.
   Commits, use a subject such as `fix(parser): keep quoted values`. Add a blank line before
   a body that explains why, keeping the spelling of names, paths and quoted text.
 
+The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the current repository, positive PR number (`id`), head SHA (`headSha`) and stored `result` for each member. Supply membership and revision data from a trusted current source. Select the current policy independently, or omit it for the built-in policy. Reissue legacy receipts with `pr.id` before using them in a bundle.
+
 ## Guard
 
 | Command | Writes? | Purpose |
@@ -102,7 +104,11 @@ with `--diagram` and explain it in words with `--diagram-description`.
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
 
+From a RepoKeel checkout, `security summarize --file REPORT [--path DIR] [--json]` reads a private SARIF 2.1.0 report. It prints aggregate counts and the digest of the input. Keep the raw artifact outside the public repository. [Security report guide](../../../docs/security-reports.md)
+
 ## Exit Codes
+
+- `security summarize`: 0 reported, 1 partial run evidence, 2 invalid arguments or unsupported report. Findings can be present at exit 0.
 
 - `pr next`: 0 for `stop`, `wait` or `ready`; 1 when the agent has an action; 2 for bad input.
 - `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.

@@ -202,7 +202,9 @@ export function getSecurityTemplate(info) {
 
 ${route}
 
-Include the affected version or revision, the observed behavior, and the potential impact. Keep vulnerability details and credentials out of public issues.
+Use the private route to share the affected version or revision, the observed behavior, and the potential impact. Share only the sanitized evidence needed to explain the finding.
+
+Do not post vulnerability details, raw scan reports, diagnostic bundles, patches that reveal a vulnerability, credentials, or private data in public issues or pull requests. Review and redact sensitive material before sharing it privately too.
 `;
 }
 
@@ -235,7 +237,12 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Thank you for reporting a bug. Please provide reproducible steps.
+      value: >-
+        Use this form for ordinary bugs. For security findings, follow this repository's
+        security policy and use its private reporting route. If no private route is listed,
+        ask a maintainer for a private contact without sharing the details.
+        Do not post vulnerability details, raw scan reports, diagnostic bundles, credentials,
+        or private data here. Provide minimal reproducible steps with sensitive data removed.
   - type: textarea
     id: description
     attributes:
@@ -247,7 +254,7 @@ body:
     id: reproduction
     attributes:
       label: Steps to Reproduce
-      description: Exact commands or code snippet to reproduce.
+      description: Minimal commands or code to reproduce, with credentials and private data removed.
     validations:
       required: true
   - type: textarea

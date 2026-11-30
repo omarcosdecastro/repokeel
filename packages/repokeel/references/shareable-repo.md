@@ -148,12 +148,15 @@ is a dash, a Markdown link, then optional `: notes`. A section named `Optional` 
 - The privacy check starts at the Git root. It checks paths and distinct file versions in the current
   `HEAD` tree, the index, and the working tree. It includes untracked files eligible for addition.
   Ignored untracked files stay outside the check. Symlink checks inspect the stored destination string.
+  For recognized raw security artifacts it reports unique paths and their observed source sets in aggregate.
+  Findings from these artifacts retain their check ID and severity while omitting report-derived detail.
   The other content and supply-chain validators use the selected working files.
 - Both text and JSON reports redact detected credentials, configured private terms and home paths
   in findings. An error exits 1 in either mode. Examples include a missing explicit list, an unreadable
   tracked file, a private name, a home path and a possible credential.
 - Text checks support UTF-8, including SVG. For recognized PNG, JPEG, GIF, WebP, ICO, PDF, ZIP, gzip
-  and WOFF files up to 1 MiB, `SHARE_BINARY_CONTENT` records the path, format and version count.
+  and WOFF files up to 1 MiB, `SHARE_BINARY_CONTENT` records the path, format and version count
+  unless the file is a recognized raw security artifact.
   The privacy check searches their raw bytes for visible text. Review pixels, archives, embedded
   objects and compressed metadata separately.
 - Unknown binary content, unsupported encodings, submodules and files larger than 1 MiB produce a

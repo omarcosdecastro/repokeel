@@ -1,0 +1,79 @@
+/**
+ * @fileoverview Read a local SARIF report and print its aggregate counts.
+ * Author: Marcos de Castro
+ * X/Twitter: @oMarcosdeCastro
+ * License: MIT
+ */
+import { createHash } from 'node:crypto';
+import { parseArgs } from 'node:util';
+import { readCheckedBytes } from '@repokeel/core';
+import { summarizeSarif } from './security-sarif.js';
+
+const usage = 'Usage: repokeel security summarize --file REPORT [--path DIR] [--json]';
+const limit = 8 * 1024 * 1024;
+const exit = { reported: 0, partial: 1, invalid: 2 };
+
+function options(args) {
+  const { values, tokens } = parseArgs({ args, tokens: true, options: {
+    file: { type: 'string' }, path: { type: 'string' }, json: { type: 'boolean' }
+  } });
+  if (!values.file?.trim() || (values.path !== undefined && !values.path.trim()) ||
+      tokens.some(token => token.kind !== 'option') || new Set(tokens.map(t => t.name)).size !== tokens.length) {
+    throw new Error('Invalid arguments.');
+  }
+  return values;
+}
+
+function formatted(report) {
+  const { runs, invocations, conversions, results } = report;
+  const { error, warning, note, none, omitted } = results.explicitLevels;
+  return [
+    `SARIF 2.1.0 • ${report.status} • Local analysis: NOT_RUN`,
+    `Runs: ${runs.total} (${runs.state}). Result lists: ${runs.emptyResults} empty, ${runs.missingResults} missing, ${runs.nullResults} null.`,
+    `Invocations: ${invocations.successful} successful, ${invocations.failed} failed, ${invocations.unspecified} unspecified. Runs without invocations: ${runs.withoutInvocations}.`,
+    `Notifications: ${invocations.errorNotifications} errors, ${invocations.notificationsWithoutExplicitLevel} without an explicit level.`,
+    `Conversions: ${conversions.total} declared, ${conversions.withoutInvocation} without invocation. Executions: ${conversions.successful} successful, ${conversions.failed} failed, ${conversions.unspecified} unspecified.`,
+    `Converter notifications: ${conversions.errorNotifications} errors, ${conversions.notificationsWithoutExplicitLevel} without an explicit level.`,
+    `Result records: ${results.total}. Kind fail: ${results.kinds.fail}. With suppression records: ${results.withSuppressionRecords}. Baseline absent: ${results.baselineAbsent}.`,
+    `Explicit levels: ${error} error, ${warning} warning, ${note} note, ${none} none, ${omitted} omitted.`,
+    `Input SHA-256: ${report.inputSha256}`
+  ].join('\n');
+}
+
+function invalid(json, error) {
+  if (json) console.log(JSON.stringify({ status: 'invalid', error }));
+  else console.error(error);
+  return exit.invalid;
+}
+
+export function cmdSecurity(args) {
+  if (['--help', '-h', 'help'].includes(args.at(-1)) &&
+      (args.length === 1 || (args.length === 2 && args[0] === 'summarize'))) {
+    console.log(usage);
+    return 0;
+  }
+  const json = args.includes('--json');
+  let values;
+  try {
+    if (args[0] !== 'summarize') return invalid(json, usage);
+    values = options(args.slice(1));
+  } catch {
+    return invalid(json, usage);
+  }
+  let bytes;
+  try {
+    bytes = readCheckedBytes(values.path ?? process.cwd(), values.file, limit, true);
+  } catch {
+    return invalid(json, 'Expected a readable regular report within the selected directory, up to 8 MiB.');
+  }
+  let report;
+  try {
+    const log = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    report = summarizeSarif(log);
+  } catch {
+    return invalid(json, 'Expected a supported inline SARIF 2.1.0 report in UTF-8 JSON.');
+  }
+  report.inputSha256 = createHash('sha256').update(bytes).digest('hex');
+  console.log(json ? JSON.stringify(report, null, 2) : formatted(report));
+  return exit[report.status];
+}

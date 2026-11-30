@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -61,7 +61,7 @@ CLI는 프로젝트 파일을 읽습니다. 감사는 여섯 영역의 발견 �
 
 ## 문서
 
-[작업 안내서](docs/using-repokeel.md) · [README 구성과 접근성 높은 시각 자료](docs/section-contract.md) · [GitHub 워크플로 예제](examples/workflows/repokeel-audit.yml)
+[작업 안내서](docs/using-repokeel.md) · [README 구성과 접근성 높은 시각 자료](docs/section-contract.md) · [GitHub 워크플로 예제](examples/workflows/repokeel-audit.yml) · [보안 보고서 검토](docs/security-reports.md)
 
 ## 기여하기
 
