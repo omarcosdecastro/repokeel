@@ -42,9 +42,23 @@ function rootScripts(rootDir) {
   }
 }
 
+// Strip only the root expression: another clause on the same line can still select a subdirectory.
+const ROOT_EXPRESSIONS = [
+  /\b(?:in|inside|from|at) (?:the )?(?:(?:repository|project|repo) root|(?:a |the )?terminal)\b/gi,
+  /\b(?:(?:(?:diretório|pasta)[ -])?raiz (?:do|de) (?:repositório|projeto)|(?:(?:dossier|répertoire) )?racine du (?:projet|dépôt)|(?:(?:directorio|carpeta) )?raíz del (?:repositorio|proyecto))\b/giu,
+  /(?:stamm|wurzel)verzeichnis des (?:projekts?|repositorys?)\b/giu,
+  /(?:项目|仓库)(?:的)?根目录|(?:プロジェクト|リポジトリ)のルート(?:ディレクトリ|フォルダ)?|(?:프로젝트|저장소)의?\s*루트(?:\s*(?:디렉터리|디렉토리|폴더))?/gu
+];
+const LOCAL_DIRECTORY = [
+  /\b(?:pasta|diretório|subpasta|dossier|répertoire|carpeta|directorio|ordner|verzeichnis)\b/iu,
+  /目录|文件夹|ディレクトリ|フォルダ|폴더|디렉[터토]리/u,
+  /(?:\b(?:na|no|em|dans|depuis|en|desde|im|unter)|在|进入)\s*`[^`]+`|`[^`]+`\s*(?:에서|으로|に移動|内で|中运行)/iu
+];
+
 function selectsDirectory(line) {
   // Remove explicit root instructions before looking for evidence of another directory.
-  const text = line.replace(/\b(?:in|inside|from|at) (?:the )?(?:(?:repository|project|repo) root|(?:a |the )?terminal)\b/ig, '');
+  const text = ROOT_EXPRESSIONS.reduce((rest, pattern) => rest.replace(pattern, ''), line);
+  if (LOCAL_DIRECTORY.some(pattern => pattern.test(text))) return true;
   if (/\b(?:cd|pushd|popd)\s+|\b(?:subproject|subfolder|subdirectory)\b/i.test(text)) return true;
   if (/\b(?:change|switch) director(?:y|ies)\b|\b(?:inside|within|navigate to|switch to|change to)\s+\S/i.test(text)) return true;
   if (/\b(?:from|into|under|in|enter|open)\s+(?:the\s+)?(?:`[^`]+`|[.\w/-]+\s+(?:directory|folder|workspace|package)|[.\w-]+\/[.\w-]+)/i.test(text)) return true;
@@ -52,8 +66,15 @@ function selectsDirectory(line) {
   return /\bfrom [\w.-]+[,]?\s+(?:run|execute|start)\b/i.test(text);
 }
 
-function managerProvides(manager, script) {
-  return script === 'start' || (manager === 'npm' && (script === 'env' || script === 'restart'));
+function serverMayExist(root) {
+  // Only absence proves that the implicit start script is missing. A link, a special
+  // file or an inaccessible entry is inconclusive. Never open or follow server.js.
+  try {
+    fs.lstatSync(path.join(root, 'server.js'));
+    return true;
+  } catch (error) {
+    return error.code !== 'ENOENT';
+  }
 }
 
 /**
@@ -78,6 +99,7 @@ export function missingPackageScripts(scan, { rootDir, file = 'README.md' } = {}
   const html = rawHtmlLines(visibleLines);
   const byLine = new Map(fences.map(fence => [fence.line, fence]));
   const results = [];
+  let implicitStart;
   let sectionLevel = 0;
   let ambiguous = false;
   let cwdUnknown = false;
@@ -99,7 +121,8 @@ export function missingPackageScripts(scan, { rootDir, file = 'README.md' } = {}
         sectionLevel = heading.level;
         ambiguous = false;
       }
-    } else if (!html[i] && !/^\s*>/.test(visibleLines[i]) && selectsDirectory(visibleLines[i])) {
+    }
+    if (!html[i] && !/^\s*>/.test(visibleLines[i]) && selectsDirectory(visibleLines[i])) {
       cwdUnknown = true;
     }
     const fence = byLine.get(i + 1);
@@ -122,9 +145,11 @@ export function missingPackageScripts(scan, { rootDir, file = 'README.md' } = {}
       if (!shell && !consoleBlock) continue;
       const match = SCRIPT.exec(command);
       if (match) {
-        if (sectionLevel && !managerProvides(match[1], match[2]) && !Object.hasOwn(scripts, match[2])) {
-          pending.push({ command, script: match[2], line: j + 1 });
-        }
+        const [, manager, script] = match;
+        if (!sectionLevel || Object.hasOwn(scripts, script)) continue;
+        if (manager === 'npm' && (script === 'env' || script === 'restart')) continue;
+        if (script === 'start' && (implicitStart ??= serverMayExist(root))) continue;
+        pending.push({ command, script, line: j + 1 });
       } else if (!/^(?:npm (?:ci|install)|pnpm install)$/.test(command) && sectionLevel) {
         ambiguous = true;
       }

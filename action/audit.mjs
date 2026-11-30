@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
 import { contains, assertAuditComplete, setAuditRoot } from './checkout.mjs';
+import { commandFile } from './command-file.mjs';
 import { closeGitView, setGitRoot } from './codemap-git.mjs';
 
 const credit = '[RepoKeel](https://github.com/omarcosdecastro/repokeel) by Marcos de Castro';
@@ -14,19 +15,6 @@ const modules = new Map([
   ['node:fs/promises', new URL('./fs-async.mjs', import.meta.url).href],
   ['node:child_process', new URL('./codemap-git.mjs', import.meta.url).href]
 ]);
-
-function commandFile(name, workspace) {
-  const file = process.env[name];
-  if (!file || !path.isAbsolute(file) || !fs.lstatSync(file).isFile()) throw new Error();
-  if (contains(workspace, fs.realpathSync.native(file))) throw new Error();
-  const fd = fs.openSync(file, fs.constants.O_APPEND | fs.constants.O_WRONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
-  const stat = fs.fstatSync(fd);
-  if (!stat.isFile() || stat.nlink !== 1) {
-    fs.closeSync(fd);
-    throw new Error();
-  }
-  return fd;
-}
 
 function render(findings, score, mode, stage) {
   if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error();

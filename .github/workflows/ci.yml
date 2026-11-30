@@ -18,6 +18,34 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+      - name: Create two synthetic local commits for the action contract
+        id: review_fixture
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          tree=$(git mktree < /dev/null)
+          base=$(git commit-tree "$tree" -m 'Synthetic base')
+          head=$(git commit-tree "$tree" -p "$base" -m 'Synthetic head')
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
+      - name: Test the candidate security review action on the synthetic history
+        id: review
+        uses: ./security-review
+        with:
+          base: ${{ steps.review_fixture.outputs.base }}
+          head: ${{ steps.review_fixture.outputs.head }}
+          strict: 'true'
+      - name: Check the security review action outputs
+        env:
+          INTRODUCED: ${{ steps.review.outputs.introduced }}
+          PERSISTING: ${{ steps.review.outputs.persisting }}
+          REMOVED: ${{ steps.review.outputs.removed }}
+        run: |
+          test "$INTRODUCED" = 0
+          test "$PERSISTING" = 0
+          test "$REMOVED" = 0
       - name: Audit the example without installing dependencies
         uses: ./
         with:

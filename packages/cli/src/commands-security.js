@@ -1,5 +1,5 @@
 /**
- * @fileoverview Read a local SARIF report and print its aggregate counts.
+ * @fileoverview Route the offline Git comparison and local SARIF summary.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -7,6 +7,8 @@
 import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { readCheckedBytes } from '@repokeel/core';
+import { reviewCommits } from '@repokeel/lifecycle';
+import { reviewUsage, runSecurityReview } from './commands-security-review.js';
 import { summarizeSarif } from './security-sarif.js';
 
 const usage = 'Usage: repokeel security summarize --file REPORT [--path DIR] [--json]';
@@ -47,9 +49,10 @@ function invalid(json, error) {
 }
 
 export function cmdSecurity(args) {
+  if (args[0] === 'review') return runSecurityReview(args.slice(1), reviewCommits);
   if (['--help', '-h', 'help'].includes(args.at(-1)) &&
       (args.length === 1 || (args.length === 2 && args[0] === 'summarize'))) {
-    console.log(usage);
+    console.log(args.length === 1 ? usage + '\n' + reviewUsage : usage);
     return 0;
   }
   const json = args.includes('--json');

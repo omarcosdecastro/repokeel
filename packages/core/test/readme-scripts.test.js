@@ -114,10 +114,32 @@ test('equivalent spellings of the root README report the same package evidence',
 
 test('scripts supplied by the package manager cannot prove a missing command', t => {
   const opts = fixture(t, {});
-  for (const cmd of ['npm run env', 'npm run restart', 'npm run start', 'pnpm run start']) {
+  for (const cmd of ['npm run env', 'npm run restart']) {
     assert.deepEqual(missing(wrap(cmd), opts), [], cmd);
   }
   assert.equal(missing(wrap('pnpm run dev'), opts).length, 1);
+});
+
+test('start needs a declared script or evidence of a possible server.js fallback', t => {
+  const opts = fixture(t, {});
+  const server = path.join(opts.rootDir, 'server.js');
+  const commands = wrap('npm run start\npnpm run start');
+  assert.equal(missing(commands, opts).length, 2);
+  fs.writeFileSync(server, 'throw new Error("must never run")');
+  assert.deepEqual(missing(commands, opts), []);
+  fs.unlinkSync(server);
+  fs.symlinkSync('absent-target', server);
+  assert.deepEqual(missing(commands, opts), []);
+  fs.unlinkSync(server);
+  const original = fs.lstatSync;
+  const inaccessible = t.mock.method(fs, 'lstatSync', (file, ...args) => {
+    if (file === server) throw Object.assign(new Error('permission denied'), { code: 'EACCES' });
+    return original(file, ...args);
+  });
+  assert.deepEqual(missing(commands, opts), []);
+  inaccessible.mock.restore();
+  fs.writeFileSync(path.join(opts.rootDir, 'package.json'), '{"scripts":{"start":"node app.js"}}');
+  assert.deepEqual(missing(commands, opts), []);
 });
 
 test('ATX and Setext headings delimit Quick Start sections in each project language', t => {
@@ -145,6 +167,31 @@ test('console setup and prose selecting another directory make the root manifest
   }
   assert.equal(missing(wrap().replace('## Quick Start', '## Quick Start\n\nFrom the repository root, run:'), opts).length, 1);
   assert.deepEqual(missing(wrap('npm run dev', 'Quick Start', 'console'), opts), []);
+});
+
+test('localized directory instructions invalidate root evidence across commands and sections', t => {
+  const opts = fixture(t, {});
+  fs.mkdirSync(path.join(opts.rootDir, 'app'));
+  fs.writeFileSync(path.join(opts.rootDir, 'app/package.json'), '{"scripts":{"dev":"node app.js"}}');
+  const cases = [
+    ['pt-BR', 'Início rápido', 'Na pasta `app`, execute o seguinte comando.', 'Na raiz do repositório, execute:'],
+    ['fr', 'Démarrage rapide', 'Dans le dossier `app`, exécutez la commande.', 'À la racine du projet, exécutez :'],
+    ['es', 'Inicio rápido', 'Desde la carpeta `app`, ejecute el comando.', 'Desde la raíz del repositorio, ejecute:'],
+    ['de', 'Schnellstart', 'Führen Sie den Befehl im Verzeichnis `app` aus.', 'Im Stammverzeichnis des Projekts ausführen:'],
+    ['zh-CN', '快速开始', '在 `app` 目录中运行以下命令。', '在项目根目录下运行：'],
+    ['ja', 'クイックスタート', '`app` ディレクトリで次のコマンドを実行します。', 'プロジェクトのルートディレクトリで実行します。'],
+    ['ko', '빠른 시작', '`app` 폴더에서 다음 명령을 실행하세요.', '프로젝트 루트 디렉터리에서 실행하세요.']
+  ];
+  for (const [locale, title, subdir, root] of cases) {
+    const options = { ...opts, file: `README.${locale}.md` };
+    const section = wrap('npm run dev', title);
+    const insert = prose => section.replace('## ' + title, '## ' + title + '\n\n' + prose);
+    assert.deepEqual(missing(insert(subdir), options), [], locale);
+    assert.deepEqual(missing(insert('### ' + subdir), options), [], locale);
+    assert.deepEqual(missing(insert(root + ' ' + subdir), options), [], locale);
+    assert.deepEqual(missing('## Setup\n\n' + subdir + '\n\n' + section, options), [], locale);
+    assert.equal(missing(insert(root), options).length, 1, locale);
+  }
 });
 
 test('short descriptor reads complete and an unstable manifest provides no evidence', t => {

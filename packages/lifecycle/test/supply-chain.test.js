@@ -19,6 +19,12 @@ test('actions: tags and branches flagged, full SHA and local actions pass', () =
   assert.deepEqual(ids(wf, '  - uses: "org/a/sub@main"\n'), ['SC_ACTION_UNPINNED']);
   assert.deepEqual(ids(wf, '  - uses: org/a\n'), ['SC_ACTION_UNPINNED'], 'no ref at all');
   assert.deepEqual(ids(wf, `  - uses: actions/checkout@${SHA} # v4.4.0\n`), []);
+  for (const ref of ['AB'.repeat(20), 'aB'.repeat(20)]) {
+    assert.deepEqual(ids(wf, `  - uses: org/action@${ref}\n`), []);
+  }
+  for (const ref of ['A'.repeat(39), 'A'.repeat(41), 'G'.repeat(40)]) {
+    assert.deepEqual(ids(wf, `  - uses: org/action@${ref}\n`), ['SC_ACTION_UNPINNED']);
+  }
   assert.deepEqual(ids(wf, '  - uses: ./.github/actions/setup\n'), []);
   assert.deepEqual(ids(wf, '  - uses: docker://alpine:3.20\n'), ['SC_ACTION_UNPINNED']);
   assert.deepEqual(ids(wf, `  - uses: docker://alpine@sha256:${'b'.repeat(64)}\n`), []);

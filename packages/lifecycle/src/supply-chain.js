@@ -12,7 +12,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scanHiddenUnicode } from './hidden-unicode.js';
 
-export const SHA40 = /^[0-9a-f]{40}$/;
+export const SHA40 = /^[0-9a-f]{40}$/i;
+export function actionPinKind(ref) {
+  if (ref.startsWith('./')) return 'local';
+  if (ref.startsWith('docker://')) return /@sha256:[0-9a-f]{64}$/.test(ref) ? 'pinned' : 'mutable-image';
+  const at = ref.lastIndexOf('@');
+  return at > 0 && SHA40.test(ref.slice(at + 1)) ? 'pinned' : 'mutable-action';
+}
+
 const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', 'dist', 'build', '.repokeel', 'coverage', '.venv', 'venv', '__pycache__']);
 const TEXT_EXT = /\.(md|markdown|mdx|sh|bash|zsh|ps1|ya?ml|txt|mk)$/i;
 const TEXT_NAMES = new Set(['Makefile', 'Dockerfile', 'Justfile', 'install', 'setup']);
@@ -71,17 +78,16 @@ export function scanText(rel, text) {
       const u = /^\s*-?\s*uses:\s*["']?([^\s"'#]+)/.exec(line);
       if (u) {
         const ref = u[1];
-        if (ref.startsWith('./')) return;
-        if (ref.startsWith('docker://')) {
-          if (!/@sha256:[0-9a-f]{64}$/.test(ref)) {
-            out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Container action not pinned by digest',
-              `${ref} can change under the same tag.`, 'Pin the image by digest: docker://image@sha256:<64 hex>.', rel, n));
-          }
+        const kind = actionPinKind(ref);
+        if (kind === 'local' || (kind === 'pinned' && ref.startsWith('docker://'))) return;
+        if (kind === 'mutable-image') {
+          out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Container action not pinned by digest',
+            `${ref} can change under the same tag.`, 'Pin the image by digest: docker://image@sha256:<64 hex>.', rel, n));
           return;
         }
-        const at = ref.lastIndexOf('@');
-        const pin = at > 0 ? ref.slice(at + 1) : '';
-        if (!SHA40.test(pin)) {
+        if (kind === 'mutable-action') {
+          const at = ref.lastIndexOf('@');
+          const pin = at > 0 ? ref.slice(at + 1) : '';
           out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Action not pinned to a commit SHA',
             `${ref} uses a movable ref (${pin || 'none'}). Whoever controls that repository can change what runs here.`,
             'Pin to the full 40-character commit SHA and keep the tag as a comment: uses: owner/repo@<sha> # v4.2.1.', rel, n));
