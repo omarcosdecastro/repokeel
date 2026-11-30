@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=es source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=es source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ RepoKeel es una CLI y una skill para agentes de programación que ayuda a manten
 
 ## Mira lo que detecta una auditoría
 
-El [README de ejemplo](examples/quick-start-drift/README.md#quick-start) indica a una persona que empieza a colaborar que ejecute `npm run dev`. El [package.json](examples/quick-start-drift/package.json) solo define `start`. RepoKeel señala la línea antes de que alguien ejecute el comando. Cambiar una palabra proporciona el comando que el proyecto realmente ofrece.
+El [README de ejemplo](examples/quick-start-drift/README.md#quick-start) indica a una persona que empieza a colaborar que ejecute `npm run dev`. El [package.json](examples/quick-start-drift/package.json) solo define `start`. RepoKeel señala la línea antes de que alguien ejecute el comando. Cambia el comando del README a `npm run start` para usar el script que define el proyecto.
 
 ![En README.md, cambia npm run dev por npm run start para que coincida con el script de package.json.](assets/quick-start-drift.svg)
 

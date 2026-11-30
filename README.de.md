@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ RepoKeel ist eine CLI und ein Skill für Programmieragenten zur Pflege von GitHu
 
 ## Was ein Audit erkennt
 
-Die [Beispiel-README](examples/quick-start-drift/README.md#quick-start) fordert neue Mitwirkende auf, `npm run dev` auszuführen. Die [package.json](examples/quick-start-drift/package.json) definiert nur `start`. RepoKeel meldet die Zeile, bevor jemand den Befehl ausführt. Ein geändertes Wort liefert den Mitwirkenden den Befehl, den das Projekt tatsächlich bereitstellt.
+Die [Beispiel-README](examples/quick-start-drift/README.md#quick-start) fordert neue Mitwirkende auf, `npm run dev` auszuführen. Die [package.json](examples/quick-start-drift/package.json) definiert nur `start`. RepoKeel meldet die Zeile, bevor jemand den Befehl ausführt. Ändern Sie den Befehl in der README in `npm run start`. Damit entspricht die Anleitung dem vorhandenen Skript.
 
 ![In README.md npm run dev durch npm run start ersetzen, damit der Befehl zum Skript in package.json passt.](assets/quick-start-drift.svg)
 

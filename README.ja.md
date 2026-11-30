@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ RepoKeel は、GitHub リポジトリを保守するための CLI とコーデ�
 
 ## 監査で見つかる問題の例
 
-[サンプルの README](examples/quick-start-drift/README.md#quick-start) は、新しいコントリビューターに `npm run dev` の実行を案内しています。しかし、[package.json](examples/quick-start-drift/package.json) には `start` しか定義されていません。RepoKeel は、誰かが実行する前に該当行を指摘します。単語を一つ変えるだけで、プロジェクトで実際に使えるコマンドを案内できます。
+[サンプルの README](examples/quick-start-drift/README.md#quick-start) は、新しいコントリビューターに `npm run dev` の実行を案内しています。しかし、[package.json](examples/quick-start-drift/package.json) には `start` しか定義されていません。RepoKeel は、誰かが実行する前に該当行を指摘します。README のコマンドを `npm run start` に変えると、定義されているスクリプトと一致します。
 
 ![README.md の npm run dev を npm run start に変更して、package.json のスクリプトに合わせます。](assets/quick-start-drift.svg)
 

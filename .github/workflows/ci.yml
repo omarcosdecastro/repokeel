@@ -28,7 +28,9 @@ jobs:
         with:
           path: examples/demo-lib
           mode: enforce
-      - name: Show the README script mismatch from the quick start
+      - name: Reproduce the documented README finding without installing packages
+        run: node bin/readme-check.mjs --path examples/quick-start-drift --json
+      - name: Audit the full example repository with the pinned action
         uses: omarcosdecastro/repokeel@19c89d9cf222983f5a659a603594631033d68240
         with:
           path: examples/quick-start-drift

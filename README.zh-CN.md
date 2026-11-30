@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ RepoKeel 是一个用于维护 GitHub 仓库的 CLI 和编程智能体技能。�
 
 ## 看看审计能发现什么
 
-[示例 README](examples/quick-start-drift/README.md#quick-start) 告诉新贡献者运行 `npm run dev`，但 [package.json](examples/quick-start-drift/package.json) 只定义了 `start`。RepoKeel 会在有人运行命令之前标出这一行。只需修改一个词，贡献者就能使用项目实际提供的命令。
+[示例 README](examples/quick-start-drift/README.md#quick-start) 告诉新贡献者运行 `npm run dev`，但 [package.json](examples/quick-start-drift/package.json) 只定义了 `start`。RepoKeel 会在有人运行命令之前标出这一行。把 README 中的命令改为 `npm run start`，就能使用项目实际定义的脚本。
 
 ![在 README.md 中，将 npm run dev 改为 npm run start，以匹配 package.json 中的脚本。](assets/quick-start-drift.svg)
 

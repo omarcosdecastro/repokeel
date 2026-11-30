@@ -13,7 +13,7 @@ RepoKeel is a CLI and coding-agent skill for maintaining GitHub repositories. Ca
 
 ## See what an audit catches
 
-The [example README](examples/quick-start-drift/README.md#quick-start) tells a new contributor to run `npm run dev`. The [package.json](examples/quick-start-drift/package.json) defines only `start`. RepoKeel flags the line before anyone runs it. Changing one word gives the contributor the command the project actually provides.
+The [example README](examples/quick-start-drift/README.md#quick-start) tells a new contributor to run `npm run dev`. The [package.json](examples/quick-start-drift/package.json) defines only `start`. RepoKeel flags the line before anyone runs it. Change the README command to `npm run start` to match the manifest.
 
 ![In README.md, change npm run dev to npm run start to match the script in package.json.](assets/quick-start-drift.svg)
 

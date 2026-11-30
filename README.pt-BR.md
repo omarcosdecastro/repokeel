@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ O RepoKeel ajuda a manter repositórios do GitHub pela linha de comando ou com u
 
 ## Veja o que uma auditoria detecta
 
-O [README de exemplo](examples/quick-start-drift/README.md#quick-start) orienta um novo colaborador a executar `npm run dev`. O [package.json](examples/quick-start-drift/package.json) define apenas `start`. O RepoKeel sinaliza a linha antes que alguém execute o comando. Basta trocar `dev` por `start` para que a instrução corresponda ao projeto.
+O [README de exemplo](examples/quick-start-drift/README.md#quick-start) orienta um novo colaborador a executar `npm run dev`. O [package.json](examples/quick-start-drift/package.json) define apenas `start`. O RepoKeel sinaliza a linha antes que alguém execute o comando. No README, troque o comando por `npm run start` para usar o script que o projeto oferece.
 
 ![No README.md, troque npm run dev por npm run start para corresponder ao script em package.json.](assets/quick-start-drift.svg)
 

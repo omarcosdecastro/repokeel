@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=584272e4c1ec4aa2d40d10de42c395bb11dd16747d955eb9c60119f03ea2b39b -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=a53412db0e263c66be81ccf944b0663b54ef55ca2abf6756791e918c02f78f04 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -13,7 +13,7 @@ RepoKeel은 GitHub 저장소를 유지보수하는 CLI이자 코딩 에이전트
 
 ## 감사가 찾아내는 문제
 
-[예제 README](examples/quick-start-drift/README.md#quick-start)는 새 기여자에게 `npm run dev`를 실행하라고 안내합니다. 하지만 [package.json](examples/quick-start-drift/package.json)에는 `start`만 정의되어 있습니다. RepoKeel은 누군가 명령을 실행하기 전에 해당 줄을 표시합니다. 단어 하나만 바꾸면 프로젝트가 실제로 제공하는 명령을 안내할 수 있습니다.
+[예제 README](examples/quick-start-drift/README.md#quick-start)는 새 기여자에게 `npm run dev`를 실행하라고 안내합니다. 하지만 [package.json](examples/quick-start-drift/package.json)에는 `start`만 정의되어 있습니다. RepoKeel은 누군가 명령을 실행하기 전에 해당 줄을 표시합니다. README의 명령을 `npm run start`로 바꾸면 프로젝트에 정의된 스크립트와 일치합니다.
 
 ![README.md에서 npm run dev를 npm run start로 바꿔 package.json의 스크립트와 일치시킵니다.](assets/quick-start-drift.svg)
 
