@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Run RepoKeel on pull requests, on demand or on a schedule through a read-only GitHub Action pinned by commit. Preview or install the caller workflow with `integrate github`.
+- Audit JSON identifies its generator. New generated READMEs support source, visible and omitted credit. RepoKeel includes a software citation for Marcos de Castro.
+- The commit message hook runs the CLI that installed it in a clone’s private Git hooks directory. Teams with managed hook paths receive manual instructions.
+
 - README audits and previews now distinguish evidence from assumptions about the target project. The example library documents the function it exports.
 - Public sharing checks distinguish working files from Git snapshots. Pull request drafts describe which checks the author actually ran.
 - The README and seven translations include a runnable example, accessible visual guidance and links to the CLI and agent skill.

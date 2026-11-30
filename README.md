@@ -28,16 +28,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 The JSON report contains a score for each of six areas and a `findings` list. Each finding identifies the affected file when available.
 
-## What It Does
+## Choose a Task
 
-Run these commands from the RepoKeel checkout. Add `--path DIR` to select another project.
+Run these commands from the RepoKeel checkout. Set `REPO` to the absolute path of your project's local checkout.
 
-| Choose a task | Command |
+| Task | Start here |
 | --- | --- |
-| Inspect the project and its documentation | `pnpm repokeel audit` |
-| Check links, images and README readability | `pnpm repokeel readme check` |
-| Preview proposed files | `pnpm repokeel apply --preview` |
-| Check what could be exposed before sharing | `pnpm repokeel share check` |
+| Audit your checkout without editing it | `pnpm repokeel audit --path "${REPO:?}"` |
+| Review proposed fixes | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| Check commit messages | `pnpm repokeel commit check --path "${REPO:?}"` |
+| Draft a pull request from your test results | [Pull request recipe](docs/using-repokeel.md#draft-a-pull-request) |
+| Run an audit on GitHub each week | [GitHub audit setup](docs/github-audit.md) |
+
+The [task guide](docs/using-repokeel.md) has commands and example requests you can give an agent.
 
 ## Architecture
 
@@ -63,3 +66,5 @@ A workflow file shows that CI is configured. To see whether a particular commit 
 ## License
 
 [MIT](LICENSE). Maintained by Marcos de Castro.
+
+See [license and credit](docs/license-and-credit.md) or cite RepoKeel with [CITATION.cff](CITATION.cff).

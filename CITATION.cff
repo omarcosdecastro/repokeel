@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you cite RepoKeel in a report, paper or team guide, please use this software citation."
+title: RepoKeel
+type: software
+authors:
+  - family-names: "de Castro"
+    given-names: "Marcos"
+repository-code: "https://github.com/omarcosdecastro/repokeel"
+url: "https://github.com/omarcosdecastro/repokeel"
+license: MIT

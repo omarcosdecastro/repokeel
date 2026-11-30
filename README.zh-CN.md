@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 JSON 报告给出六个方面的评分，并在 `findings` 中列出检查结果。如果能确定涉及的文件，每条结果都会标明文件。
 
-## 功能
+## 按任务开始
 
-在 RepoKeel 目录中运行这些命令。添加 `--path DIR` 可选择其他项目。
+请在 RepoKeel 的本地检出目录中运行这些命令。将 `REPO` 设为目标项目本地检出目录的绝对路径。
 
-| 选择任务 | 命令 |
+| 任务 | 起步方法 |
 | --- | --- |
-| 检查项目及其文档 | `pnpm repokeel audit` |
-| 检查 README 的链接、图片和可读性 | `pnpm repokeel readme check` |
-| 预览建议修改的文件 | `pnpm repokeel apply --preview` |
-| 分享前检查哪些信息可能会公开 | `pnpm repokeel share check` |
+| 审计本地检出目录，不修改文件 | `pnpm repokeel audit --path "${REPO:?}"` |
+| 查看建议的修改 | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| 检查提交消息 | `pnpm repokeel commit check --path "${REPO:?}"` |
+| 根据测试结果起草拉取请求 | [拉取请求操作指南（英文）](docs/using-repokeel.md#draft-a-pull-request) |
+| 在 GitHub 上每周运行一次审计 | [配置 GitHub 审计（英文）](docs/github-audit.md) |
+
+[任务指南（英文）](docs/using-repokeel.md)提供了命令示例，也有可以交给智能体的任务描述示例。
 
 ## 架构
 
@@ -66,3 +69,5 @@ JSON 报告给出六个方面的评分，并在 `findings` 中列出检查结果
 ## 许可证
 
 [MIT](LICENSE). 项目由 Marcos de Castro 维护。
+
+请参阅[许可证与署名（英文）](docs/license-and-credit.md)，或使用 [CITATION.cff](CITATION.cff) 引用 RepoKeel。

@@ -10,15 +10,20 @@
  * Exit 0 clean, 1 errors (or warnings with --strict), 2 usage error.
  */
 
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { lintCommitMessage, detectCommitPolicy, runGit } from '@repokeel/lifecycle';
 import { lintReadme } from '@repokeel/core';
 import { c } from './colors.js';
 
 const MAX_MSG = 64 * 1024;
 const MAX_COMMITS = 200;
-const HOOK = '#!/bin/sh\n# Installed by repokeel commit hook --write. Checks the message before Git records the commit.\nexec npx --no-install repokeel commit check --message-file "$1"\n';
+const HOOK_NAME = 'commit-msg';
+const CLI_ENTRY = fileURLToPath(new URL('../bin/repokeel.js', import.meta.url));
+const CHECK_COMMAND = `${shellArg(process.execPath)} ${shellArg(CLI_ENTRY)} commit check`;
 
 const sev = (s) => (s === 'error' ? c.red : s === 'warning' ? c.yellow : c.gray);
 const wantJson = (p) => Boolean(p.flags?.json || p.options?.json);
@@ -35,7 +40,7 @@ function commitsInRange(targetDir, range) {
 export function cmdCommit(parsed, targetDir) {
   if (parsed.subcommand === 'hook') return cmdCommitHook(parsed, targetDir);
   if (parsed.subcommand !== 'check') {
-    console.log('Usage: repokeel commit check [--message-file F | --range A..B] [--conventional] [--signoff] [--strict] [--json]\n       repokeel commit hook [--write]\n\nWrite a short subject that names the change. Use a blank line before a body that explains why.');
+    console.log('Usage: repokeel commit check [--message-file F | --range A..B] [--conventional] [--signoff] [--strict] [--json]\n       repokeel commit hook [--preview | --write]\n\nWrite a short subject that names the change. Use a blank line before a body that explains why.');
     return parsed.subcommand ? 2 : 0;
   }
   const messageFile = parsed.options['message-file'];
@@ -93,24 +98,127 @@ export function cmdCommit(parsed, targetDir) {
   return errors > 0 || (parsed.flags.strict && warnings > 0) ? 1 : 0;
 }
 
-/** Prints the commit-msg hook; --write installs it only where no hook exists yet. */
+// Git emits one trailing newline. Other whitespace can be part of the path.
+function gitPath(cwd, ...args) {
+  try {
+    return execFileSync('git', ['rev-parse', ...args], {
+      cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000,
+    }).replace(/\n$/, '');
+  } catch {
+    return null;
+  }
+}
+
+function shellArg(value) {
+  return "'" + value.replaceAll("'", "'\"'\"'") + "'";
+}
+
+function refuseHook(reason) {
+  console.error(`repokeel commit hook: ${reason}\nFrom the project root, check a prepared message with:\n  ${CHECK_COMMAND} --message-file MESSAGE_FILE`);
+  return 1;
+}
+
+function privateDirectory(directory) {
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  if (stat && (!stat.isDirectory() || fs.realpathSync(directory) !== directory)) {
+    throw new Error(`${directory} is not a physical Git directory`);
+  }
+  return stat;
+}
+
+// Pin relative writes to the verified directory even if its pathname is replaced.
+function enterDirectory(directory) {
+  const expected = privateDirectory(directory);
+  if (!expected) throw new Error(`${directory} disappeared during installation`);
+  process.chdir(directory);
+  const actual = fs.statSync('.');
+  if (actual.dev !== expected.dev || actual.ino !== expected.ino || process.cwd() !== directory) {
+    throw new Error(`${directory} changed during installation`);
+  }
+}
+
+function publishHook(hookPath, body) {
+  const originalCwd = process.cwd();
+  const hooksDir = path.dirname(hookPath);
+  const commonDir = path.dirname(hooksDir);
+  try {
+    enterDirectory(commonDir);
+    try {
+      fs.mkdirSync('hooks');
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    enterDirectory(hooksDir);
+
+    // A hard link publishes the complete executable and fails if any hook already occupies the name.
+    const staging = `.repokeel-${randomUUID()}`;
+    const fd = fs.openSync(staging, 'wx', 0o700);
+    try {
+      try {
+        fs.writeFileSync(fd, body);
+        fs.fchmodSync(fd, 0o755);
+      } finally {
+        fs.closeSync(fd);
+      }
+      fs.linkSync(staging, HOOK_NAME);
+    } finally {
+      fs.unlinkSync(staging);
+    }
+  } finally {
+    process.chdir(originalCwd);
+  }
+}
+
+/** Auto-installs in the private Git hooks directory shared by linked worktrees. */
 function cmdCommitHook(parsed, targetDir) {
-  const rel = runGit(['rev-parse', '--git-path', 'hooks/commit-msg'], targetDir);
-  if (!rel) {
-    console.error(`${c.red}repokeel commit hook: not a git repository${c.reset}`);
+  if ((parsed.flags.preview && parsed.flags.write) || parsed.options.write !== undefined ||
+    parsed.options.preview !== undefined) {
+    console.error('repokeel commit hook: use --preview or --write as a flag.');
     return 2;
   }
-  const hookPath = path.resolve(targetDir, rel);
-  if (!parsed.flags.write) {
-    console.log(`Hook for ${hookPath}:\n\n${HOOK}\nRun repokeel commit hook --write to install it (an existing hook is never replaced).`);
-    return 0;
+  if (['GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE'].some((key) => process.env[key] !== undefined)) {
+    return refuseHook('unset GIT_DIR, GIT_COMMON_DIR and GIT_WORK_TREE before choosing a checkout.');
   }
-  if (fs.existsSync(hookPath)) {
-    console.error(`${c.yellow}${hookPath} already exists; add this line to it instead:${c.reset}\n  npx --no-install repokeel commit check --message-file "$1" || exit 1`);
-    return 1;
+
+  const root = gitPath(targetDir, '--show-toplevel');
+  const common = root && gitPath(root, '--git-common-dir');
+  const effective = root && gitPath(root, '--git-path', `hooks/${HOOK_NAME}`);
+  if (!common || !effective) {
+    console.error('repokeel commit hook: could not locate the Git worktree and hooks directory.');
+    return 2;
   }
-  fs.mkdirSync(path.dirname(hookPath), { recursive: true });
-  fs.writeFileSync(hookPath, HOOK, { encoding: 'utf8', mode: 0o755 });
+  const hooksDir = path.resolve(root, common, 'hooks');
+  const hookPath = path.join(hooksDir, HOOK_NAME);
+  const effectivePath = path.resolve(root, effective);
+
+  try {
+    privateDirectory(path.dirname(hooksDir));
+    privateDirectory(hooksDir);
+    if (effectivePath !== hookPath) {
+      return refuseHook(`effective core.hooksPath uses ${effectivePath}. Auto-install requires ${hookPath}.`);
+    }
+    // A lexical match after collapsing ".." can hide a different filesystem destination.
+    const effectiveDirectory = effective.slice(0, -HOOK_NAME.length - 1);
+    const traversesParent = effectiveDirectory.split('/').includes('..');
+    const physicalEffective = traversesParent && fs.realpathSync.native(
+      path.isAbsolute(effectiveDirectory) ? effectiveDirectory : `${root}/${effectiveDirectory}`,
+    );
+    if (traversesParent && physicalEffective !== hooksDir) {
+      return refuseHook(`effective core.hooksPath resolves to ${physicalEffective}. Auto-install requires ${hooksDir}.`);
+    }
+    if (fs.lstatSync(hookPath, { throwIfNoEntry: false })) {
+      return refuseHook(`${hookPath} already exists.`);
+    }
+    if (!parsed.flags.write) {
+      console.log(`Would install a local commit-msg hook at ${hookPath}. Use --write to install it.`);
+      return 0;
+    }
+
+    const body = `#!/bin/sh\n# Installed by repokeel commit hook --write.\nexec ${CHECK_COMMAND} --message-file="$1"\n`;
+    publishHook(hookPath, body);
+  } catch (err) {
+    return refuseHook(err.code === 'EEXIST' ? `${hookPath} already exists.` : err.message);
+  }
   console.log(`${c.green}installed${c.reset} ${hookPath}`);
   return 0;
 }

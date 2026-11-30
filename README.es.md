@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=es source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=es source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 El informe JSON contiene una puntuación para cada una de las seis áreas y una lista `findings`. Cada hallazgo indica el archivo afectado cuando se conoce.
 
-## Qué hace
+## Elige una tarea
 
-Ejecuta estos comandos desde el directorio de RepoKeel. Añade `--path DIR` para seleccionar otro proyecto.
+Ejecuta estos comandos desde la copia local de RepoKeel. Asigna a `REPO` la ruta absoluta a la copia local de tu proyecto.
 
-| Elige una tarea | Comando |
+| Tarea | Por dónde empezar |
 | --- | --- |
-| Inspeccionar el proyecto y su documentación | `pnpm repokeel audit` |
-| Comprobar enlaces, imágenes y legibilidad del README | `pnpm repokeel readme check` |
-| Previsualizar los archivos propuestos | `pnpm repokeel apply --preview` |
-| Comprobar qué información podría quedar expuesta al compartir | `pnpm repokeel share check` |
+| Auditar tu copia local sin modificarla | `pnpm repokeel audit --path "${REPO:?}"` |
+| Revisar las correcciones propuestas | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| Comprobar los mensajes de commit | `pnpm repokeel commit check --path "${REPO:?}"` |
+| Preparar un pull request con los resultados de tus pruebas | [Guía para preparar un pull request (en inglés)](docs/using-repokeel.md#draft-a-pull-request) |
+| Ejecutar una auditoría semanal en GitHub | [Configurar la auditoría en GitHub (en inglés)](docs/github-audit.md) |
+
+La [guía de tareas (en inglés)](docs/using-repokeel.md) incluye comandos y ejemplos de lo que puedes pedirle a un agente.
 
 ## Arquitectura
 
@@ -66,3 +69,5 @@ Un archivo de flujo de trabajo indica que la CI está configurada. Consulta la e
 ## Licencia
 
 [MIT](LICENSE). Marcos de Castro mantiene el proyecto.
+
+Consulta [la licencia y los créditos (en inglés)](docs/license-and-credit.md) o cita RepoKeel con [CITATION.cff](CITATION.cff).

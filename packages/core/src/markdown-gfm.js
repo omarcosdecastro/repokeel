@@ -68,9 +68,10 @@ function stripQuotes(line) {
 /**
  * Splits markdown into lines and marks which lines sit inside a fenced code block.
  * @param {string} md
+ * @param {(line: string) => void} [onTopLevelLine] Receives original lines outside fences, quotes and HTML blocks.
  * @returns {{lines: string[], visibleLines: string[], inCode: boolean[], fences: Array<{line: number, info: string, endLine?: number}>}}
  */
-export function scanFences(md) {
+export function scanFences(md, onTopLevelLine) {
   const lines = String(md || '').split(/\r\n?|\n/);
   const visibleLines = [];
   const inCode = new Array(lines.length).fill(false);
@@ -98,6 +99,8 @@ export function scanFences(md) {
       fences.push(fence);
       return;
     }
+
+    if (!inComment && !inHtml && !quoted.depth) onTopLevelLine?.(line);
 
     // HTML comments can include entire examples, including fence delimiters.
     let cursor = 0;

@@ -5,7 +5,7 @@
  * License: MIT
  */
 
-import { assembleReadme } from '@repokeel/content';
+import { assembleReadme, renderReadmeCredit, README_PRECEDENCE } from '@repokeel/content';
 import { generateGovernanceFiles, getRequiredFilesForStage, projectCommandGroups } from '@repokeel/governance';
 import {
   renderHeroSvg,
@@ -20,6 +20,19 @@ import {
 } from '@repokeel/identity';
 import { getCIWorkflow, getRenovateConfig, getChangesetsConfig } from '@repokeel/lifecycle';
 import { getPreset } from '@repokeel/presets';
+import { scanFences } from './markdown-gfm.js';
+
+function detectReadmeCredit(markdown) {
+  if (!markdown?.includes('repokeel:credit')) return 'off';
+  const modes = new Set();
+  scanFences(markdown, line => {
+    if (line === renderReadmeCredit('source')) modes.add('source');
+    if (line === renderReadmeCredit('visible')) modes.add('visible');
+  });
+  return modes.size === 1 ? [...modes][0] : 'off';
+}
+
+const readmeNames = new Set(README_PRECEDENCE.map(name => name.toLowerCase()));
 
 /**
  * Plans changes required to align a repository with a target preset and stage.
@@ -33,6 +46,7 @@ import { getPreset } from '@repokeel/presets';
  * @param {string} [options.securityEmail]
  * @param {string} [options.conductEmail]
  * @param {string} [options.discussionsUrl] Confirmed GitHub Discussions URL
+ * @param {'source' | 'visible' | 'off'} [options.credit] Optional attribution for the README generator
  * @returns {import('./types.js').PlanResult}
  */
 export function planRepository(evidence, options = {}) {
@@ -120,6 +134,8 @@ export function planRepository(evidence, options = {}) {
   if (!quickStart) warnings.push('No quick start detected. Add a documented example that a contributor can run from a fresh checkout.');
   const writeMit = String(options.license || '').toUpperCase() === 'MIT';
   const license = evidence.license || (writeMit && required.includes('LICENSE') ? { type: 'MIT', path: 'LICENSE' } : undefined);
+  const existingReadme = evidence.hasReadme || evidence.structure.rootFiles.some(file => readmeNames.has(file.toLowerCase()));
+  const credit = options.credit ?? (existingReadme ? detectReadmeCredit(evidence.readmeContent) : 'source');
   const readmeContent = assembleReadme({
     name,
     tagline,
@@ -137,7 +153,8 @@ export function planRepository(evidence, options = {}) {
     licenseType: license?.type === 'Custom' ? undefined : license?.type,
     licensePath: license?.path,
     missingLicenseFile: !license,
-    author: options.author || evidence.manifestAuthor
+    author: options.author || evidence.manifestAuthor,
+    credit
   });
 
   files.push({

@@ -14,3 +14,4 @@ export * from './i18n.js';
 export * from './task-plan.js';
 export * from './markup.js';
 export * from './agent-receipt.js';
+export * from './generator.js';

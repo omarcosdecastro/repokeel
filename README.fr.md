@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 Le rapport JSON contient un score pour chacun des six domaines et une liste `findings`. Chaque constat indique le fichier concerné lorsque cette information est disponible.
 
-## Fonctionnalités
+## Choisir une tâche
 
-Exécutez ces commandes depuis le répertoire de RepoKeel. Ajoutez `--path DIR` pour sélectionner un autre projet.
+Exécutez ces commandes depuis la copie locale de RepoKeel. Attribuez à `REPO` le chemin absolu de la copie locale de votre projet.
 
-| Choisir une tâche | Commande |
+| Tâche | Première étape |
 | --- | --- |
-| Examiner le projet et sa documentation | `pnpm repokeel audit` |
-| Vérifier les liens, les images et la lisibilité du README | `pnpm repokeel readme check` |
-| Prévisualiser les fichiers proposés | `pnpm repokeel apply --preview` |
-| Vérifier ce qui risque d’être exposé lors du partage | `pnpm repokeel share check` |
+| Auditer la copie locale sans la modifier | `pnpm repokeel audit --path "${REPO:?}"` |
+| Examiner les corrections proposées | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| Vérifier les messages de commit | `pnpm repokeel commit check --path "${REPO:?}"` |
+| Préparer une pull request à partir des résultats des tests | [Préparer une pull request (en anglais)](docs/using-repokeel.md#draft-a-pull-request) |
+| Lancer un audit chaque semaine sur GitHub | [Configurer l’audit GitHub (en anglais)](docs/github-audit.md) |
+
+Le [guide des tâches (en anglais)](docs/using-repokeel.md) propose des commandes et des exemples de demandes à adresser à un agent.
 
 ## Architecture
 
@@ -66,3 +69,5 @@ La présence d’un fichier de workflow indique que la CI est configurée. Consu
 ## Licence
 
 [MIT](LICENSE). Marcos de Castro assure la maintenance du projet.
+
+Consultez [la licence et l’attribution (en anglais)](docs/license-and-credit.md) ou citez RepoKeel à l’aide de [CITATION.cff](CITATION.cff).

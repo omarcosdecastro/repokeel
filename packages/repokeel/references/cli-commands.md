@@ -14,7 +14,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | Command | Writes? | Purpose |
 |---|---|---|
 | `init [--preset P] [--stage S]` | no | Show the proposed scaffold for the target project |
-| `audit [--json] [--stage S] [--strict]` | no | Score the 6 layers and list findings |
+| `audit [--json] [--stage S] [--strict]` | no | Score the 6 layers and list findings. JSON includes `generator` metadata |
 | `score` | no | Quick 0-100 breakdown |
 | `plan [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
 | `apply --preview` / `apply --write` | preview: drafts and previous preview archive | Stage in `.repokeel/preview/`. The prior draft is kept in `.repokeel/preview-history/`. Write preserves existing governance and backs up replaced files to `.repokeel/backup/` |
@@ -31,6 +31,11 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `i18n check [--strict] [--json]` | no | Pending, stale, unmarked or unlinked translations; README.md not in English |
 | `launch [--write]` | with `--write` | Multi-channel launch playbook |
 
+`init`, `plan` and `apply` accept `--credit source|visible|off`. New generated READMEs default to
+an HTML comment (`source`). Use `visible` for a rendered credit or `off` to omit generated credit.
+Without a flag, an existing README keeps its credit state. Use identical options for preview and write.
+The source checkout has `CITATION.cff` for author credit.
+
 ## Maintain
 
 | Command | Writes? | Purpose |
@@ -39,10 +44,13 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `codemap status / build / validate / stale / infer` | `build`, `infer --write` | Evidence-checked codemap and vocabulary drift |
 | `compare arch BASE HEAD` | no | Architecture drift, topology and scope between two models |
 | `deps check / config / status` | `config --write` | Pin safety, loose ranges, monorepo drift, bot configs |
+| `integrate github [--stage S] [--schedule daily/weekly/off] [--mode report/enforce] [--write]` | `--write`: `.github/workflows/repokeel-audit.yml` | Print a GitHub Actions caller workflow. Weekly and report are the defaults. Enforce fails on warnings or errors |
 | `github status` | no | GitHub CLI and token authentication |
 | `github check [--repo o/r] [--stage S]` | no | About box, social preview, license, security reporting, rulesets, release immutability |
 | `brief [--write] [--no-gh] [--since D]` | `--write`: `.repokeel/briefs/` (self-ignoring) | At most 3 priorities from git and GitHub state |
 | `brief check` | no | Morning check: saved priorities done, still open, new risks |
+
+`integrate github` prepares a local file. It takes a separate Git commit and push to publish the workflow.
 
 `codemap infer` maps local packages and their declared `workspace:` dependencies. It leaves runtime flows and documentation aliases empty until they have source evidence.
 
@@ -65,7 +73,7 @@ An interrupted codemap build can leave a `.repokeel-codemap-write` directory und
 | `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion |
 | `pr next --pr N / --input F` | no | One PR follow-up iteration: the single next action; never merges |
 | `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Find Git message format, Conventional Commits, DCO and trailer issues |
-| `commit hook [--write]` | `--write`: a new `commit-msg` hook only | Run `commit check` before Git records each commit |
+| `commit hook [--preview \| --write]` | `--write`: a new `commit-msg` hook only | Check messages with the installing CLI in the clone’s private hooks directory. Existing or custom hooks get manual instructions |
 
 Give `pr format` the smallest diagram that explains the change. Pass text or a text file
 with `--diagram` and explain it in words with `--diagram-description`.

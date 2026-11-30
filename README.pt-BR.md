@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 O relatório JSON traz uma nota para cada uma das seis áreas e uma lista `findings`. Cada item identifica o arquivo afetado quando essa informação está disponível.
 
-## O que faz
+## Escolha uma tarefa
 
-Execute os comandos na pasta do RepoKeel. Acrescente `--path DIR` para selecionar outro projeto.
+Execute os comandos na pasta do RepoKeel. Defina `REPO` com o caminho absoluto da cópia local do seu projeto.
 
-| Escolha uma tarefa | Comando |
+| Tarefa | Por onde começar |
 | --- | --- |
-| Inspecionar o projeto e sua documentação | `pnpm repokeel audit` |
-| Verificar links, imagens e legibilidade do README | `pnpm repokeel readme check` |
-| Ver os arquivos propostos | `pnpm repokeel apply --preview` |
-| Verificar o que pode ficar exposto ao compartilhar | `pnpm repokeel share check` |
+| Auditar sua cópia local sem alterar arquivos | `pnpm repokeel audit --path "${REPO:?}"` |
+| Revisar as correções propostas | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| Verificar mensagens de commit | `pnpm repokeel commit check --path "${REPO:?}"` |
+| Preparar um pull request com os resultados dos testes | [Como preparar um pull request (em inglês)](docs/using-repokeel.md#draft-a-pull-request) |
+| Rodar uma auditoria semanal no GitHub | [Configurar a auditoria no GitHub (em inglês)](docs/github-audit.md) |
+
+O [guia de tarefas (em inglês)](docs/using-repokeel.md) traz comandos e exemplos de pedidos que você pode fazer a um agente.
 
 ## Arquitetura
 
@@ -66,3 +69,5 @@ Um arquivo de workflow indica que a CI está configurada. Consulte a execução 
 ## Licença
 
 [MIT](LICENSE). Marcos de Castro mantém o projeto.
+
+Consulte [licença e créditos (em inglês)](docs/license-and-credit.md) ou cite o RepoKeel com [CITATION.cff](CITATION.cff).

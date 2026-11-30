@@ -23,6 +23,9 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 ## Docs
 
 - [README](README.md): overview, quick start and command list
+- [Using RepoKeel](docs/using-repokeel.md): audit, repair, commit checks and draft pull requests on an explicit target
+- [GitHub audit](docs/github-audit.md): install and operate continuous read-only audits
+- [License and credit](docs/license-and-credit.md): project attribution and citation
 - [Architecture](docs/architecture.md): packages and boundaries
 - [Pre-flight gate](docs/preflight-gate.md): the hard gates checked before a release
 - [Section contract](docs/section-contract.md): README navigation, accessible visuals and clear explanations

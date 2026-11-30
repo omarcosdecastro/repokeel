@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 JSON 보고서는 여섯 영역의 점수와 점검 결과 목록인 `findings`를 제공합니다. 관련 파일을 확인할 수 있으면 각 항목에 표시합니다.
 
-## 주요 기능
+## 작업 선택
 
-RepoKeel 디렉터리에서 이 명령을 실행하세요. 다른 프로젝트를 선택하려면 `--path DIR`를 추가하세요.
+RepoKeel을 체크아웃한 디렉터리에서 명령을 실행하세요. `REPO`에는 대상 프로젝트의 로컬 체크아웃 절대 경로를 지정하세요.
 
-| 작업 선택 | 명령 |
+| 작업 | 시작 방법 |
 | --- | --- |
-| 프로젝트와 문서 점검 | `pnpm repokeel audit` |
-| README 링크, 이미지, 가독성 점검 | `pnpm repokeel readme check` |
-| 제안된 파일 미리 보기 | `pnpm repokeel apply --preview` |
-| 공유할 때 공개될 수 있는 정보 점검 | `pnpm repokeel share check` |
+| 파일을 변경하지 않고 로컬 체크아웃 감사하기 | `pnpm repokeel audit --path "${REPO:?}"` |
+| 제안된 수정 사항 검토하기 | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| 커밋 메시지 검사하기 | `pnpm repokeel commit check --path "${REPO:?}"` |
+| 테스트 결과를 바탕으로 풀 리퀘스트 초안 작성하기 | [풀 리퀘스트 작성 방법(영어)](docs/using-repokeel.md#draft-a-pull-request) |
+| GitHub에서 매주 감사 실행하기 | [GitHub 감사 설정(영어)](docs/github-audit.md) |
+
+[작업 안내서(영어)](docs/using-repokeel.md)에는 명령과 에이전트에게 요청할 때 쓸 예시가 있습니다.
 
 ## 아키텍처
 
@@ -66,3 +69,5 @@ CLI가 프로젝트 파일에서 근거를 수집하고 플래너가 이를 바�
 ## 라이선스
 
 [MIT](LICENSE). Marcos de Castro가 프로젝트를 관리합니다.
+
+[라이선스 및 저자 표기(영어)](docs/license-and-credit.md)를 참고하세요. RepoKeel을 인용할 때는 [CITATION.cff](CITATION.cff)를 사용할 수 있습니다.

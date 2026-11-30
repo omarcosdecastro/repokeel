@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 Der JSON-Bericht enthält für jeden der sechs Bereiche eine Punktzahl und die Liste `findings`. Jeder Befund nennt die betroffene Datei, sofern sie bekannt ist.
 
-## Funktionen
+## Aufgaben
 
-Führe diese Befehle im RepoKeel-Verzeichnis aus. Mit `--path DIR` wählst du ein anderes Projekt aus.
+Führe diese Befehle im RepoKeel-Checkout aus. Setze `REPO` auf den absoluten Pfad zum lokalen Checkout deines Projekts.
 
-| Aufgabe auswählen | Befehl |
+| Aufgabe | Erster Schritt |
 | --- | --- |
-| Projekt und Dokumentation prüfen | `pnpm repokeel audit` |
-| Links, Bilder und Lesbarkeit des README prüfen | `pnpm repokeel readme check` |
-| Vorgeschlagene Dateien in der Vorschau ansehen | `pnpm repokeel apply --preview` |
-| Vor der Freigabe auf möglicherweise offengelegte Daten prüfen | `pnpm repokeel share check` |
+| Den lokalen Checkout ohne Änderungen prüfen | `pnpm repokeel audit --path "${REPO:?}"` |
+| Vorgeschlagene Änderungen ansehen | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| Commit-Nachrichten prüfen | `pnpm repokeel commit check --path "${REPO:?}"` |
+| Einen Pull Request anhand der Testergebnisse vorbereiten | [Anleitung für Pull Requests (Englisch)](docs/using-repokeel.md#draft-a-pull-request) |
+| Einmal pro Woche ein Audit auf GitHub ausführen | [GitHub-Audit einrichten (Englisch)](docs/github-audit.md) |
+
+Der [Aufgabenleitfaden (Englisch)](docs/using-repokeel.md) enthält Befehle und Beispiele dafür, wie du einem Agenten einen Auftrag geben kannst.
 
 ## Architektur
 
@@ -66,3 +69,5 @@ Eine Workflow-Datei zeigt, dass CI eingerichtet ist. Ob ein bestimmter Commit di
 ## Lizenz
 
 [MIT](LICENSE). Marcos de Castro betreut das Projekt.
+
+Siehe [Lizenz und Quellenangabe (Englisch)](docs/license-and-credit.md). Zum Zitieren von RepoKeel nutze [CITATION.cff](CITATION.cff).

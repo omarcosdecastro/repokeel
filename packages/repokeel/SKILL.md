@@ -1,6 +1,6 @@
 ---
 name: "repokeel"
-description: "Use when auditing, organizing or preparing a GitHub repository for release. Covers repository evidence, README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contribution checks and PR follow-up. RepoKeel never merges a PR or changes repository settings. For line-by-line code review, use a code-review tool."
+description: "Use when auditing, organizing or preparing a GitHub repository for release. Covers repository evidence, README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contribution checks, scheduled GitHub audits and PR follow-up. RepoKeel never merges a PR or changes repository settings. For line-by-line code review, use a code-review tool."
 license: "MIT"
 compatibility: "Codex GUI, OpenCode, Antigravity, Claude Code, Gemini CLI, Cursor, Windsurf, and other Agent Skills runtimes. Needs Node.js >= 20 for the CLI; the PR fallback needs only Python 3.9+; gh for PR reads."
 metadata:
@@ -27,6 +27,7 @@ Read only the part the task needs:
 | GitHub settings, commits | Recipe 10, [github-settings.md](references/github-settings.md) |
 | First push of a shareable repository | Recipe 11, [shareable-repo.md](references/shareable-repo.md) |
 | README in other languages | Recipe 12, [shareable-repo.md](references/shareable-repo.md) (Languages) |
+| Recurring GitHub audits, generated credit | Recipe 13, [cli-commands.md](references/cli-commands.md) |
 | Exact flags and exit codes | [cli-commands.md](references/cli-commands.md) |
 
 ## Parsing Boundary
@@ -80,14 +81,14 @@ Keep a repository telling the truth about itself, from the first commit to every
 
 ## Invocation
 
-`repokeel` is on PATH only after a global install. Otherwise run the CLI from this skill's monorepo:
+Run the CLI from a RepoKeel checkout with its workspace dependencies installed:
 
 ```bash
-node <repokeel-repo>/packages/cli/bin/repokeel.js <command> --path <target-repo>
+node "/absolute/path/to/repokeel/packages/cli/bin/repokeel.js" audit --path "/absolute/path/to/target-repo"
 ```
 
-`<repokeel-repo>` is the parent of this skill folder's `packages/` directory. Every command takes
-`--path DIR`; the default is the current directory. Full command list:
+From the RepoKeel checkout, `pnpm repokeel` runs the same CLI. In recipes below, pass
+`--path DIR` when the command runs outside the target checkout. Full command list:
 [references/cli-commands.md](references/cli-commands.md). Host-specific entry points:
 [references/multi-platform-invocation.md](references/multi-platform-invocation.md).
 
@@ -180,11 +181,13 @@ When asked: *"Is this ready to release?"*
 ### Recipe 6: PR Follow-Up Loop (Never Merges)
 When asked: *"Carry PR N to merge."*
 
-1. `repokeel pr risk` for the merge-risk band, and `repokeel pr format` for the PR body.
+1. `repokeel pr risk` estimates merge risk. Draft the PR body with `repokeel pr format`, supplying the
+   actual check command and outcome. Mark checks that did not run. Git and GitHub CLI publish the
+   branch and open a draft only with the user's approval.
 2. One iteration: `repokeel pr next --pr N [--repo owner/name] [--pushes K] [--bot LOGIN]`.
    Without Node, run `gh pr view N --json ... > pr.json` and `python3 scripts/pr_next_step.py pr.json`.
    Both implementations pass one shared conformance fixture.
-3. Act on the one action returned (`stop`, `escalate`, `ask-human`, `resolve-conflicts`, `fix-ci`,
+3. Act on the one action returned within the user's authorization (`stop`, `escalate`, `ask-human`, `resolve-conflicts`, `fix-ci`,
    `address-comments`, `wait`, `update-branch`, `ready`), then repeat.
 4. Escalate design and security to the author. Ask after 3 pushes on one problem.
    Rules, action table and known limits: [references/pr-follow-up-loop.md](references/pr-follow-up-loop.md).
@@ -256,6 +259,15 @@ When asked: *"Add Portuguese and Japanese READMEs."* or *"Make the repository re
    that still holds the notice or still reads as English.
 5. `repokeel i18n sync` links every README in one HTML switcher; `repokeel i18n check` must be clean.
    After any README.md change, `i18n check` lists the stale translations to update and re-stamp.
+
+### Recipe 13: Recurring GitHub Audit and Generated Credit
+
+- For a recurring audit, run `repokeel integrate github --path DIR` to print the caller workflow.
+  It defaults to weekly in report mode. After review, use `--write` for the local workflow file.
+  Commit or push it only when authorized. Verify the run in GitHub after the workflow is published.
+- For generated README credit, choose `--credit source` (HTML comment), `--credit visible` (rendered
+  credit) or `--credit off` with `init`, `plan` or `apply`. Keep the same choice for preview and write.
+  Use RepoKeel's root `CITATION.cff` if the user asks how to cite the project or its author.
 
 ## Routing
 

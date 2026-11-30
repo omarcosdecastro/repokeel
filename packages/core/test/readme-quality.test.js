@@ -188,7 +188,12 @@ test('planner honesty: no invented features, no default MIT, author from evidenc
     text = JSON.stringify(plan);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   assert.match(text, /Grace Hopper/, 'author comes from the manifest');
-  assert.ok(!/Marcos de Castro/.test(text), 'the RepoKeel author never leaks into a user repository');
+  const readme = plan.files.find((f) => f.relativePath === 'README.md').content;
+  const sourceCredit = /^<!-- repokeel:credit source .*Marcos de Castro.* -->$/m;
+  assert.match(readme, sourceCredit, 'the default tool attribution is a source comment');
+  assert.doesNotMatch(readme.replace(sourceCredit, ''), /Marcos de Castro/, 'the tool author is absent from project copy');
+  assert.ok(plan.files.filter(f => f.relativePath !== 'README.md').every(f => !/Marcos de Castro/.test(f.content)),
+    'other generated files do not inherit the tool author');
   assert.ok(!plan.files.some((f) => f.relativePath === 'LICENSE'), 'no default license file');
   assert.ok(plan.warnings.some((w) => /choosealicense/.test(w)), 'the missing license is a warning');
   assert.match(withMit.files.find((f) => f.relativePath === 'LICENSE').content, /^MIT License/, '--license MIT opts in');

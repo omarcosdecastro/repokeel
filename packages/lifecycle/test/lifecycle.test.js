@@ -14,6 +14,7 @@ import {
 } from '../src/workflows.js';
 import { getRenovateConfig, getDependabotConfig } from '../src/renovate.js';
 import { getChangesetsConfig } from '../src/changesets.js';
+import { COMMIT_TITLE_LIMIT } from '../../core/src/codemap.js';
 
 test('packages/lifecycle: CI workflows generate appropriate setup by runtime', () => {
   const nodeCI = getCIWorkflow('node', false);
@@ -37,9 +38,27 @@ test('packages/lifecycle: CI workflows generate appropriate setup by runtime', (
   assert.ok(goCI.includes('go test'));
 });
 
-test('packages/lifecycle: audit workflow executes repokeel audit', () => {
-  const auditWF = getRepoKeelAuditWorkflow();
-  assert.ok(auditWF.includes('npx repokeel audit'));
+test('packages/lifecycle: consumer workflow runs only pinned actions with read access', () => {
+  const ref = 'abcde12345'.repeat(4);
+  const workflow = getRepoKeelAuditWorkflow({ ref });
+  assert.match(workflow, /# RepoKeel by Marcos de Castro — https:\/\/github\.com\/omarcosdecastro\/repokeel/);
+  assert.deepEqual([...workflow.matchAll(/uses: (\S+)/g)].map(match => match[1]), [
+    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', `omarcosdecastro/repokeel@${ref}`
+  ]);
+  assert.match(workflow, /permissions:\n  contents: read\n\n/);
+  assert.ok(workflow.includes(`with:\n          fetch-depth: ${COMMIT_TITLE_LIMIT}\n          persist-credentials: false\n`));
+  assert.match(workflow, /pull_request:\n  workflow_dispatch:/);
+  assert.match(workflow, /cancel-in-progress: true/);
+  assert.match(workflow, /timeout-minutes: 10/);
+  assert.match(workflow, /cron: '17 4 \* \* 1'/);
+  assert.match(workflow, /mode: report\n          stage: public/);
+  assert.doesNotMatch(workflow, /pull_request_target|branches:|\brun:|npm|secrets\.|: write/);
+  assert.match(getRepoKeelAuditWorkflow({ ref, schedule: 'daily' }), /cron: '17 4 \* \* \*'/);
+  for (const stage of ['seed', 'public', 'community', 'governed']) {
+    const manual = getRepoKeelAuditWorkflow({ ref, schedule: 'off', mode: 'enforce', stage });
+    assert.doesNotMatch(manual, /schedule:|cron:/);
+    assert.ok(manual.includes(`mode: enforce\n          stage: ${stage}\n`));
+  }
 });
 
 test('packages/lifecycle: getAgentApprovalWorkflow generates secure base-branch gated workflow', () => {

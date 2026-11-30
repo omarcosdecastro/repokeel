@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=2a8d42f867d6825de7cbcfbed31758976c6035d1e79a8de4b94522eaa9c01322 -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -31,16 +31,19 @@ node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 
 JSON レポートには、6 分野のスコアと検出結果のリスト `findings` が含まれます。対象のファイルを特定できた場合は各項目に示します。
 
-## 主な機能
+## 目的別の使い方
 
-これらのコマンドは RepoKeel のディレクトリで実行します。別のプロジェクトを選ぶには `--path DIR` を追加します。
+コマンドは RepoKeel のチェックアウト先で実行します。`REPO` には、対象プロジェクトのローカルチェックアウトの絶対パスを指定します。
 
-| 目的 | コマンド |
+| 目的 | 最初の手順 |
 | --- | --- |
-| プロジェクトとドキュメントを点検する | `pnpm repokeel audit` |
-| README のリンク、画像、読みやすさを確認する | `pnpm repokeel readme check` |
-| 変更後のファイルをプレビューする | `pnpm repokeel apply --preview` |
-| 共有前に公開される可能性のある情報を確認する | `pnpm repokeel share check` |
+| ローカルのファイルを変更せずに監査する | `pnpm repokeel audit --path "${REPO:?}"` |
+| 修正案を確認する | `pnpm repokeel apply --path "${REPO:?}" --preview` |
+| コミットメッセージを確認する | `pnpm repokeel commit check --path "${REPO:?}"` |
+| テスト結果をもとにプルリクエストの下書きを作る | [プルリクエストの手順（英語）](docs/using-repokeel.md#draft-a-pull-request) |
+| GitHub で毎週監査する | [GitHub 監査の設定（英語）](docs/github-audit.md) |
+
+[タスク別ガイド（英語）](docs/using-repokeel.md)には、コマンドとエージェントへの依頼例があります。
 
 ## アーキテクチャ
 
@@ -66,3 +69,5 @@ CLI がプロジェクトのファイルから情報を収集し、プランナ�
 ## ライセンス
 
 [MIT](LICENSE). メンテナーは Marcos de Castro です。
+
+[ライセンスとクレジット（英語）](docs/license-and-credit.md)を参照してください。RepoKeel の引用には [CITATION.cff](CITATION.cff) を使えます。

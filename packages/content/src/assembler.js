@@ -5,6 +5,7 @@
  * License: MIT
  */
 
+import { renderReadmeCredit } from './generator.js';
 import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
 
 /**
@@ -34,6 +35,7 @@ import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
  * @property {boolean} [missingLicenseFile]
  * @property {string} [author]
  * @property {string} [maintainer]
+ * @property {'source' | 'visible' | 'off'} [credit] Optional attribution for the README generator
  * @property {boolean | string} [starCta]
  * @property {Array<{ title: string, impact: string }>} [featuresGrid]
  * @property {string} [currentLanguage]
@@ -172,6 +174,9 @@ export function assembleReadme(data) {
   if (license) sections.push(`## License\n\n${license}\n`);
   if (data.author) sections.push(`## Author\n\n${data.author}\n`);
   if (data.maintainer) sections.push(`## Maintainer\n\n${data.maintainer}\n`);
+
+  const credit = renderReadmeCredit(data.credit);
+  if (credit) sections.push(`${credit}\n`);
 
   return sections.join('\n');
 }

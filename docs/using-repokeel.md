@@ -1,0 +1,116 @@
+<!--
+Author: Marcos de Castro
+X/Twitter: @oMarcosdeCastro
+-->
+
+# Using RepoKeel
+
+Choose a task below. Run the commands from the RepoKeel checkout after the [quick start](../README.md#quick-start). Set `REPO` to the absolute path of the project you want to inspect or change.
+
+```bash
+REPO="/path/to/my-project"
+```
+
+You can also give an agent the example request under each task. Point the agent to the [RepoKeel skill](../packages/repokeel/SKILL.md) and name the target checkout.
+
+## Audit a Checkout
+
+> Audit my checkout at /path/to/my-project with RepoKeel. Report the findings by severity and cite the files. Keep the checkout read-only.
+
+```bash
+pnpm repokeel audit --path "${REPO:?}"
+pnpm --silent repokeel audit --path "${REPO:?}" --json
+```
+
+Use the text report to review findings or the JSON report for a script. The audit reads the local files. Add `--strict` to make audit warnings and errors fail the command. The JSON report also names RepoKeel and its author in `generator`.
+
+For a closer look at the README, run `pnpm repokeel readme check --path "${REPO:?}"`. Before sharing the repository, run `pnpm repokeel share check --path "${REPO:?}"`. For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
+
+## Preview and Apply Fixes
+
+> Use RepoKeel on /path/to/my-project. Preview the proposed README and project-file changes, show me what will change, and wait for my approval before applying.
+
+```bash
+pnpm repokeel plan --path "${REPO:?}"
+pnpm repokeel apply --path "${REPO:?}" --preview
+```
+
+Inspect `"$REPO/.repokeel/preview/"` and compare the drafts with existing files. When you approve the changes, run the write with the same options you used for the preview.
+
+```bash
+pnpm repokeel apply --path "${REPO:?}" --write
+git -C "${REPO:?}" status --short
+git -C "${REPO:?}" diff
+pnpm repokeel audit --path "${REPO:?}"
+```
+
+RepoKeel keeps existing governance files and backs up files it replaces under `.repokeel/backup/`.
+
+Use `--credit source`, `--credit visible` or `--credit off` with `init`, `plan` and `apply` to choose how a generated README credits RepoKeel. `source` adds an HTML comment by default for a new generated README. `visible` adds a line readers can see. `off` omits generated credit. Existing READMEs keep their current credit state unless you choose an option. Use the same credit option for the preview and write. See [license and credit](license-and-credit.md) and [CITATION.cff](../CITATION.cff).
+
+## Check Commit Messages
+
+> Check the commit messages in /path/to/my-project against its commit rules. Show any fixes before I commit or rewrite history.
+
+Run this from a branch with commits ahead of its upstream, or supply a range such as `--range main..HEAD`. Set `MESSAGE` to a file with the proposed message to check it before committing.
+
+```bash
+pnpm repokeel commit check --path "${REPO:?}"
+MESSAGE="/path/to/commit-message.txt"
+pnpm repokeel commit check --path "${REPO:?}" --message-file "$MESSAGE" --strict
+```
+
+RepoKeel checks messages. Once you've reviewed the staged diff and the message, Git records the commit with `git -C "${REPO:?}" commit -F "$MESSAGE"`.
+
+To check messages as Git records them, preview `pnpm repokeel commit hook --preview --path "${REPO:?}"`. With `--write`, RepoKeel installs into that clone's private hooks directory if the destination is free. The hook uses the Node and CLI paths that installed it. If your workflow manages hooks elsewhere, the preview explains how to run the check manually.
+
+## Draft a Pull Request
+
+> Draft a PR for my branch in /path/to/my-project. Use the actual diff and the checks you ran. Mark skipped checks. Ask before you push or open the PR.
+
+This example assumes a feature branch with committed README changes and `main` as its base. Run the check on the branch you plan to publish. For other changes, run the project's relevant check and supply its command and outcome.
+
+```bash
+BASE=main
+BODY="$(mktemp)"
+pnpm repokeel pr risk --path "${REPO:?}" --base "$BASE"
+if pnpm repokeel readme check --path "${REPO:?}" --strict; then
+  RESULT=passed
+else
+  RESULT=failed
+fi
+
+pnpm repokeel pr format --path "${REPO:?}" --base "$BASE" \
+  --summary "Document how to run the project locally" \
+  --why "Give readers a way to try the project from a fresh checkout" \
+  --diagram "README -> setup commands -> first local run" \
+  --diagram-description "The README points readers to the commands for a first local run." \
+  --check-command 'pnpm repokeel readme check --path "${REPO:?}" --strict' \
+  --check-result "$RESULT" \
+  --limitations "Fresh-checkout setup and startup were skipped." \
+  --output "${BODY:?}"
+cat "$BODY"
+```
+
+Adjust the summary, reason and diagram to match your diff. Use `--evidence` for actual output and `--limitations` for gaps. If a check did not run, report `not-run` or `skipped`.
+
+After review, confirm the feature branch and `origin` are the ones you want to publish. Push the branch with Git and open the draft with an authenticated GitHub CLI. These steps need permission to write to the target repository.
+
+```bash
+git -C "${REPO:?}" push -u origin HEAD &&
+  (cd "${REPO:?}" && gh pr create --draft --base "$BASE" --body-file "${BODY:?}")
+```
+
+For an open PR, `pnpm repokeel pr next --path "${REPO:?}" --pr 123` reads GitHub and prints one next action. An authorized maintainer or agent carries out that action. A human with write access must approve an agent-authored PR before merge.
+
+## Run a Recurring GitHub Audit
+
+Print a caller workflow with the default weekly schedule and report mode.
+
+```bash
+pnpm --silent repokeel integrate github --path "${REPO:?}"
+```
+
+Review the workflow before using `--write` to create `.github/workflows/repokeel-audit.yml` in the project. Use `--schedule daily`, `--schedule weekly` or `--schedule off` to select the schedule. Choose `--mode enforce` if warnings or errors should fail the job. Follow the [GitHub audit setup](github-audit.md) to publish and verify the workflow in GitHub.
+
+For other checks, see the [CLI reference](../packages/repokeel/references/cli-commands.md).

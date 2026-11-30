@@ -10,6 +10,7 @@ import { c } from './colors.js';
 import { cmdInit, cmdAudit, cmdScore, cmdPreflight, cmdPlan, cmdApply, cmdCompare, cmdMap } from './commands-project.js';
 import { cmdIdentity, cmdDocs, cmdGeo } from './commands-identity.js';
 import { cmdGithub, cmdSkill, cmdI18n, cmdLaunch } from './commands-lifecycle.js';
+import { cmdIntegrate } from './commands-integrate.js';
 import { cmdGate } from './commands-gate.js';
 import { cmdCodemap } from './commands-codemap.js';
 import { cmdPr } from './commands-pr.js';
@@ -75,6 +76,8 @@ export function parseArgs(args) {
  */
 export async function runCli(argv) {
   const parsed = parseArgs(argv);
+  parsed.rawArgs = argv.slice(1);
+  if (parsed.command === 'integrate') return cmdIntegrate(parsed.rawArgs);
   const targetDir = path.resolve(parsed.options.path || process.cwd());
 
   // --help must never reach a command that writes (identity once wrote SVGs on --help). Only commands
@@ -173,7 +176,7 @@ export async function runCli(argv) {
     default: {
       console.log(`
 ${c.cyan}${c.bold}RepoKeel${c.reset} — Repository Operating System (v0.1.0)
-${c.gray}Architected from first principles. Zero unverified claims.${c.reset}
+${c.gray}Audit a project, preview changes, or install a recurring repository check.${c.reset}
 
 ${c.bold}USAGE:${c.reset}
   repokeel <command> [options]
@@ -191,6 +194,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}docs sync${c.reset} [--write]                 Extract bloated sections from README to docs/
   ${c.cyan}geo${c.reset} [--write]                       Generate llms.txt and recommended GitHub Topics
   ${c.cyan}i18n list | add <lang...> | stamp | sync | check${c.reset}  English README.md as source; scaffold, link, stamp and check translations
+  ${c.cyan}integrate github${c.reset} [--write]           Preview or install the read-only GitHub Actions audit
   ${c.cyan}github status${c.reset}                       Check GitHub CLI and token authentication
   ${c.cyan}github check${c.reset} [--repo o/r] [--stage s] About box, social preview, security, rules, releases (read-only)
   ${c.cyan}contrib check${c.reset} --repo o/r [--issue N]  Before contributing elsewhere: rules, AI policy, duplicates, fork sync, PR body
@@ -215,8 +219,11 @@ ${c.bold}PRESETS:${c.reset}
 ${c.bold}STAGES:${c.reset}
   seed | public | community | governed
 
+${c.bold}GENERATED README CREDIT:${c.reset}
+  init, plan and apply accept --credit source|visible|off
+
 ${c.bold}LANGUAGES:${c.reset}
-  en (default) | pt-BR | es | zh-CN | ja | de | fr
+  en (default) | pt-BR | es | zh-CN | ja | de | fr | ko
 `);
       break;
     }
