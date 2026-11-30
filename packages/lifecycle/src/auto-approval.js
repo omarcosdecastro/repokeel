@@ -14,20 +14,15 @@
  */
 
 import {
-  record, nonblank, listOf, rankOf, isValidSha, matchesAny, resolveApprovalPolicy, hashPolicy, DEFAULT_APPROVAL_POLICY
+  record, nonblank, listOf, rankOf, isValidSha, isValidPolicyHash, prNumber, matchesAny,
+  resolveApprovalPolicy, hashPolicy, DEFAULT_APPROVAL_POLICY
 } from './approval-policy.js';
 export {
   SEVERITY_RANK, HARD_BLOCK_CATEGORIES, APPROVAL_MODES, DEFAULT_APPROVAL_POLICY, hashPolicy, resolveApprovalPolicy
 } from './approval-policy.js';
+export { computeShadowCalibration } from './shadow-calibration.js';
 import { evaluateMergeRiskFromDiff } from './merge-risk.js';
 import { calculateDependencyMergeRisk, checkSemverPinSafety } from './dependencies.js';
-
-// GitHub PR numbers are positive integers. Normalize JSON strings and numbers to one identity.
-function prNumber(id) {
-  if (typeof id === 'string' && (id.length > 16 || !/^[1-9][0-9]*$/.test(id))) return null;
-  const number = typeof id === 'string' ? Number(id) : id;
-  return Number.isSafeInteger(number) && number > 0 ? number : null;
-}
 
 /**
  * Evaluates one PR against the fail-closed auto-approval policy.
@@ -41,13 +36,14 @@ function prNumber(id) {
  * @param {{ testsPassed?: boolean, testedSha?: string }} [input.evidence]
  * @param {Array<{ name: string, from: string, to: string, type?: 'prod'|'dev' }>} [input.dependencyChanges]
  * @param {object} [input.policy] Rules selected by the trusted library caller.
- * @returns {object} decision with guards, reasons and a hash-bound receipt
+ * @returns {object} decision with guards, reasons and a receipt bound to the policy when valid
  */
 export function evaluateAutoApproval(input = {}) {
   if (!record(input)) input = {};
   const resolved = resolveApprovalPolicy(input.policy);
   const policyErrors = resolved.errors;
-  const policy = policyErrors.length ? DEFAULT_APPROVAL_POLICY : resolved.policy;
+  const policyValid = policyErrors.length === 0;
+  const policy = policyValid ? resolved.policy : DEFAULT_APPROVAL_POLICY;
   const pr = record(input.pr) ? input.pr : {};
   const changedFiles = listOf(pr.changedFiles, nonblank) ? pr.changedFiles : [];
   const lineStatsKnown = [pr.additions, pr.deletions].every(n => Number.isSafeInteger(n) && n >= 0) &&
@@ -60,7 +56,7 @@ export function evaluateAutoApproval(input = {}) {
   const guards = [];
   const guard = (id, passed, detail) => guards.push({ id, passed: Boolean(passed), detail });
 
-  guard('policy-valid', policyErrors.length === 0, policyErrors.join(' ') || 'Policy is valid.');
+  guard('policy-valid', policyValid, policyErrors.join(' ') || 'Policy is valid.');
   guard('head-sha', isValidSha(pr.headSha), isValidSha(pr.headSha) ? `Bound to ${pr.headSha}.` : 'Missing or invalid head SHA.');
 
   // Scope guards
@@ -150,7 +146,8 @@ export function evaluateAutoApproval(input = {}) {
     mergeRisk: { score: effectiveRisk.score, level: effectiveRisk.level, blastRadius: risk.blastRadius, isOneWayDoor: risk.isOneWayDoor },
     receipt: {
       policy: policy.name,
-      policyHash: hashPolicy(policy),
+      policyValid,
+      policyHash: policyValid ? hashPolicy(policy) : null,
       mode: policy.mode,
       repo: repo || null,
       prId: prNumber(pr.id),
@@ -174,7 +171,7 @@ export function revalidateApproval(receipt, currentHeadSha, currentPolicy) {
   if (!isValidSha(currentHeadSha) || receipt.headSha !== currentHeadSha) {
     return { valid: false, reason: 'Head SHA changed or is invalid; approval withdrawn.' };
   }
-  if (typeof receipt.policyHash !== 'string' || !/^[0-9a-f]{16}$/.test(receipt.policyHash)) {
+  if (!isValidPolicyHash(receipt.policyHash)) {
     return { valid: false, reason: 'Receipt has no valid policy hash.' };
   }
   if (currentPolicy !== undefined) {
@@ -225,44 +222,6 @@ export function evaluateSessionBundle(sessionPrs = [], currentPolicy = DEFAULT_A
 }
 
 /**
- * Shadow-mode calibration: compares RepoKeel decisions with human review outcomes.
- * Promotion from observe to approve requires enough samples and ZERO false approvals.
- * @param {Array<{ repokeel: 'fast-lane'|'hold', human: 'approved'|'changes-requested' }>} records
- * @param {{ minSamples?: number, minAgreement?: number }} [opts]
- */
-export function computeShadowCalibration(records = [], opts = {}) {
-  const minSamples = opts?.minSamples === undefined ? 30 : opts.minSamples;
-  const minAgreement = opts?.minAgreement === undefined ? 0.9 : opts.minAgreement;
-  let samples = 0, invalidRecords = 0, agree = 0, falseApprovals = 0, missedApprovals = 0;
-  const validLog = Array.isArray(records);
-  for (const r of validLog ? records : []) {
-    if (!['fast-lane', 'hold'].includes(r?.repokeel) || !['approved', 'changes-requested'].includes(r?.human)) {
-      invalidRecords += 1;
-      continue;
-    }
-    samples += 1;
-    const repokeelApproves = r.repokeel === 'fast-lane';
-    const humanApproves = r.human === 'approved';
-    if (repokeelApproves === humanApproves) agree += 1;
-    else if (repokeelApproves) falseApprovals += 1;
-    else missedApprovals += 1;
-  }
-  const agreement = samples ? agree / samples : 0;
-  let blocker = null;
-  if (!record(opts) || !Number.isSafeInteger(minSamples) || minSamples < 1 ||
-      !Number.isFinite(minAgreement) || minAgreement < 0 || minAgreement > 1) {
-    blocker = 'Invalid calibration thresholds.';
-  } else if (!validLog || invalidRecords) blocker = 'Calibration contains invalid records.';
-  else if (samples < minSamples) blocker = `Need ${minSamples - samples} more sample(s).`;
-  else if (falseApprovals > 0) blocker = `${falseApprovals} false approval(s); keep observe mode.`;
-  else if (agreement < minAgreement) blocker = `Agreement ${agreement} below ${minAgreement}.`;
-  return {
-    samples, invalidRecords, agreement: Number(agreement.toFixed(3)), falseApprovals, missedApprovals,
-    readyToPromote: blocker === null, blocker
-  };
-}
-
-/**
  * Renders the explainable decision note (PR comment / triage timeline entry).
  * @param {object} result output of evaluateAutoApproval
  * @returns {string}
@@ -276,7 +235,7 @@ export function formatApprovalReceipt(result) {
   const lines = [
     `### RepoKeel Auto-Approval Decision: ${result.decision === 'fast-lane' ? '✅ fast-lane' : '⛔ hold'}`,
     '',
-    `- **Policy:** ${cell(r.policy)} (hash \`${r.policyHash}\`, mode \`${r.mode}\`)`,
+    `- **Policy:** ${cell(r.policy)} (hash \`${r.policyHash ?? 'unavailable'}\`, mode \`${r.mode}\`)`,
     `- **Bound to commit:** \`${r.headSha || 'unknown'}\` — any new commit withdraws this decision`,
     `- **Action:** \`${result.action}\` · **Label:** \`${result.label}\``,
     `- **Merge risk:** ${result.mergeRisk.score ?? 'unknown'} (${result.mergeRisk.blastRadius}, ${doorLabel} door)`,

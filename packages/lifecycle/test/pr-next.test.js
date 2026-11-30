@@ -15,22 +15,29 @@ const shared = JSON.parse(fs.readFileSync(path.resolve(here, '../../repokeel/tes
 
 test('packages/lifecycle/pr-next: every shared conformance case', () => {
   assert.ok(shared.cases.length >= 25);
-  for (const c of shared.cases) {
-    const got = decidePrNextStep({ ...shared.base, ...c.pr }, c.opts).action;
-    assert.strictEqual(got, c.expect, c.name);
+  for (const { name, pr, bare, omit, opts, expect, ruleId } of shared.cases) {
+    const snapshot = { ...(bare ? {} : shared.base), ...pr };
+    for (const field of omit || []) delete snapshot[field];
+    const result = decidePrNextStep(snapshot, opts);
+    assert.strictEqual(result.action, expect, name);
+    if (ruleId) assert.strictEqual(result.ruleId, ruleId, name);
   }
 });
 
 test('packages/lifecycle/pr-next: bot detection and field list', () => {
   assert.ok(isBot({ login: 'copilot-pull-request-reviewer' }));
   assert.ok(isBot({ login: 'renovate[bot]' }));
-  assert.ok(isBot({ login: 'vercel' }, '<!-- report -->'));
+  assert.ok(!isBot({ login: 'vercel' }, '<!-- report -->'));
+  assert.ok(!isBot({ login: 'test-bot', is_bot: false }));
+  assert.ok(isBot({ login: 'test-bot', is_bot: false }, '', new Set(['test-bot'])));
+  assert.ok(isBot({ login: 'build-service', is_bot: true }));
   assert.ok(!isBot({ login: 'alice' }, 'plain review'));
   assert.ok(!isBot(null));
   assert.ok(PR_NEXT_FIELDS.split(',').includes('statusCheckRollup'));
 });
 
-test('packages/lifecycle/pr-next: malformed lists and huge bodies are bounded', () => {
+test('packages/lifecycle/pr-next: incomplete snapshots wait', () => {
+  assert.strictEqual(decidePrNextStep({ state: 'OPEN' }).action, 'wait');
   const base = { ...shared.base, reviews: 'not a list', comments: [null, 7, { body: 'x'.repeat(2_000_000) }] };
-  assert.strictEqual(decidePrNextStep(base).action, 'ready');
+  assert.strictEqual(decidePrNextStep(base).action, 'wait');
 });

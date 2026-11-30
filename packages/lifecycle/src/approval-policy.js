@@ -53,6 +53,17 @@ export function isValidSha(sha) {
     !/[^a-f0-9]/i.test(sha) && /[1-9a-f]/i.test(sha);
 }
 
+export function isValidPolicyHash(hash) {
+  return typeof hash === 'string' && /^[0-9a-f]{16}$/.test(hash);
+}
+
+// Normalize JSON strings and numbers to one positive GitHub PR number.
+export function prNumber(id) {
+  if (typeof id === 'string' && (id.length > 16 || !/^[1-9][0-9]*$/.test(id))) return null;
+  const number = typeof id === 'string' ? Number(id) : id;
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
 export function matchesAny(value, patterns) {
   const v = value.toLowerCase();
   return patterns.some(p => {
