@@ -13,6 +13,8 @@ REPO="/path/to/my-project"
 
 You can also give an agent the example request under each task. Point the agent to the [RepoKeel skill](../packages/repokeel/SKILL.md) and name the target checkout.
 
+For a team setup, [add RepoKeel to your project](project-integration.md) and pin the commit you want everyone to use.
+
 ## Check a README without installing packages
 
 From the RepoKeel checkout, run the following with Node.js 20 or later.

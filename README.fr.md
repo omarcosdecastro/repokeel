@@ -1,25 +1,21 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-RepoKeel est une CLI et une skill pour agents de programmation qui aide à maintenir les dépôts GitHub. Repérez une commande obsolète dans le README, vérifiez les fichiers avant un push public ou prévisualisez les modifications qu’un agent propose pour votre projet.
+Repérez les commandes de démarrage rapide qui renvoient à des scripts absents du manifeste du paquet. Vérifiez vos fichiers avant un push public et examinez les modifications proposées pour le README, les workflows et les fichiers de gouvernance. Utilisez RepoKeel en ligne de commande ou avec un agent de développement.
+
+[Démarrage rapide](#démarrage-rapide) · [Ajouter à votre projet](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <b>Français</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-## Découvrez ce qu’un audit détecte
-
-Le [README d’exemple](examples/quick-start-drift/README.md#quick-start) indique à une nouvelle personne qui contribue d’exécuter `npm run dev`. Le [package.json](examples/quick-start-drift/package.json) ne définit que `start`. RepoKeel signale la ligne avant que quelqu’un exécute la commande. Remplacez la commande du README par `npm run start` pour utiliser le script défini dans le projet.
-
-![Dans README.md, remplacez npm run dev par npm run start pour correspondre au script de package.json.](assets/quick-start-drift.svg)
-
 ## Démarrage rapide
 
-Avec Git et Node.js 20 ou une version ultérieure, essayez la vérification du README directement depuis un clone. Elle fonctionne sans installer de dépendances ni exécuter les scripts du projet.
+Testez la vérification du README avec Git et Node.js 20 ou une version plus récente. Elle lit directement le README et le manifeste du paquet.
 
 ```sh
 git clone https://github.com/omarcosdecastro/repokeel.git
@@ -27,69 +23,71 @@ cd repokeel
 node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-Recherchez `README_MISSING_PACKAGE_SCRIPT` à `README.md:13`. Pour vérifier votre propre projet, remplacez le chemin de l’exemple par celui de votre copie locale. Ajoutez `--json` pour exploiter le résultat dans un script ou `--strict` pour qu’un avertissement fasse échouer la vérification.
+La vérification affiche l’avertissement `README_MISSING_PACKAGE_SCRIPT` à la ligne `README.md:13`. Le [README d’exemple](examples/quick-start-drift/README.md#quick-start) indique `npm run dev`. Le fichier [package.json](examples/quick-start-drift/package.json) définit le script `start`. La commande correcte est `npm run start`.
 
-## Examinez les changements de sécurité avant de partager
+![Remplacez npm run dev par npm run start dans README.md pour utiliser le script défini dans package.json.](assets/quick-start-drift.svg)
 
-| Vérification | Périmètre et preuves |
-| --- | --- |
-| **Native : `security review`** | Comparez hors ligne la configuration des workflows et actions GitHub entre deux révisions exactes déjà commitées, notamment les permissions et les références immuables des actions. Distinguez les constats nouveaux, persistants et non retrouvés. [Revue locale et CI en lecture seule avec un auditeur fiable épinglé](docs/github-audit.md). |
-| **Importée : `security summarize --file`** | Lisez localement un rapport SARIF existant. Une liste de résultats vide et une exécution du scanner qui a échoué sont des états différents. RepoKeel ne lance pas le scanner. [Lire le rapport et l’état de son exécution](docs/security-reports.md). |
-| **Code applicatif** | GitHub CodeQL analyse le JavaScript et le TypeScript sur un runner hébergé. RepoKeel résume le rapport. [Workflow CodeQL](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
-| **Avant publication : `share check`** | Examinez les fichiers de travail, l’index Git et HEAD pour les motifs reconnus de données privées et de rapports de sécurité bruts. Gardez ces rapports privés ; les noms personnalisés et les anciens commits demandent une revue séparée. [Vérifications de partage et limites](docs/using-repokeel.md#check-files-before-a-public-push). |
+Pour vérifier votre dépôt, passez le chemin de sa copie locale à `--path`. Ajoutez `--json` pour obtenir une sortie structurée ou `--strict` pour que tout avertissement fasse échouer la vérification.
 
-Après la configuration de la CLI complète ci-dessous, comparez le commit précédent avec HEAD dans votre projet. Remplacez `../my-project` par le chemin de sa copie locale. Gardez le fichier SARIF dans un répertoire privé séparé.
+## Utiliser RepoKeel dans votre projet
 
-```sh
-BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
-HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
-pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
-pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
-pnpm repokeel share check --path ../my-project --strict
-```
+[Ajoutez RepoKeel à votre projet](docs/project-integration.md) comme sous-module Git dans `tools/repokeel`. Épinglez le sous-module sur un commit vérifié par votre équipe pour que tout le monde utilise la même version.
 
-Pour une PR, consignez les deux SHA complets et les vérifications exécutées sur la révision exacte proposée. Une personne examine les constats et les corrections proposées. La vérification native lit la configuration des workflows. Vérifiez les résultats applicatifs sur la révision concernée.
-
-## Utilisez RepoKeel sur votre projet
-
-| Quand vous devez… | Ce que vous obtenez |
-| --- | --- |
-| [Préparer un premier push public](docs/using-repokeel.md#check-files-before-a-public-push) | Vérifiez l’arbre de travail, les fichiers indexés et le dernier commit pour détecter des chemins privés ou des identifiants secrets. Le rapport masque les valeurs correspondantes. |
-| [Configurer ou réparer un dépôt](docs/using-repokeel.md#preview-and-apply-fixes) | Examinez les fichiers README, de gouvernance et de workflow proposés dans `.repokeel/preview/`. L’application du plan conserve les fichiers de gouvernance existants et sauvegarde les fichiers remplacés. |
-| [Préparer une pull request](docs/using-repokeel.md#draft-a-pull-request) | Vérifiez les messages de commit et rédigez une description de PR avec les vérifications effectuées et celles ignorées. Vous décidez quand effectuer le push et ouvrir la PR. |
-| [Auditer les pull requests et lancer des vérifications hebdomadaires](docs/github-audit.md) | Obtenez un résumé de job GitHub Actions avec des permissions de dépôt en lecture seule. Commencez en mode rapport, puis activez l’application des règles lorsque votre équipe est prête. |
-
-Pour utiliser la CLI complète, installez d’abord **pnpm 10.33.0**. Depuis votre copie locale de RepoKeel, auditez votre projet en remplaçant `../my-project` par son chemin.
+Pour un audit ponctuel, utilisez la CLI complète avec **pnpm 10.33.0** depuis le clone de RepoKeel créé ci-dessus. Remplacez `../my-project` par le chemin de la copie locale de votre projet.
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
 
-**Vous travaillez avec un agent de programmation ?** Donnez-lui la [skill RepoKeel](packages/repokeel/SKILL.md), la copie locale cible et une demande comme celle-ci.
+### Utiliser RepoKeel avec un agent de développement
 
-> Audite cette copie locale avant son premier push public. Présente-moi jusqu’à trois constats prioritaires avec les chemins des fichiers. Prévisualise les corrections et attends ma relecture avant de modifier les fichiers du projet ou d’ouvrir une pull request.
+À la racine de votre projet, affichez un aperçu des fichiers facultatifs qui rendent le skill accessible dans Codex et Claude Code. Vérifiez l’aperçu, puis relancez la commande avec `--yes` pour écrire les fichiers.
 
-Utilisez le bouton **Star** de GitHub pour retrouver RepoKeel lors de votre prochaine revue de dépôt.
+```sh
+node tools/repokeel/packages/repokeel/scripts/install-skill.js \
+  --scope project --path .
+```
 
-## Architecture
+Vous pouvez aussi indiquer directement le [skill RepoKeel](packages/repokeel/SKILL.md) à l’agent. Précisez où se trouve la copie locale du projet et formulez une demande comme celle-ci.
 
-La CLI lit les fichiers du projet. L’audit présente les constats dans six domaines. Le planificateur prépare les modifications pour relecture, et l’applicateur les écrit sur demande. [Architecture des packages](docs/architecture.md) · [Référence des commandes](packages/repokeel/references/cli-commands.md)
+> Audite cette copie locale avant son premier push public. Présente jusqu’à trois constats prioritaires et indique le chemin des fichiers concernés. Donne-moi un aperçu des corrections et attends ma validation avant de modifier les fichiers du projet ou d’ouvrir une pull request.
 
-## État et limites
+### Ce que vous pouvez faire
 
-Un fichier de workflow montre que la CI est configurée. Consultez l’exécution du workflow pour le commit à vérifier. [Version](package.json) · [Résultats de la CI](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
+- [Vérifier les fichiers avant le premier push public](docs/using-repokeel.md#check-files-before-a-public-push). La commande `share check` recherche des motifs connus de données privées dans l’arborescence de travail, l’index et HEAD. Elle masque les valeurs détectées. Examinez les commits antérieurs séparément.
+- [Examiner les corrections proposées](docs/using-repokeel.md#preview-and-apply-fixes). Retrouvez les propositions pour le README, les fichiers de gouvernance et les workflows dans `.repokeel/preview/`. Quand vous appliquez le plan, RepoKeel conserve les fichiers de gouvernance existants et sauvegarde les fichiers qu’il remplace.
+- [Préparer une pull request](docs/using-repokeel.md#draft-a-pull-request). Vérifiez les messages de commit et rédigez une description qui recense les vérifications effectuées et celles qui ont été omises. Une fois la PR ouverte, [utilisez `pr next`](docs/pr-decisions.md) pour savoir pourquoi elle est en attente ou quelle est la prochaine étape.
+- [Lancer des audits récurrents avec GitHub Actions](docs/github-audit.md). Consultez un résumé sur les pull requests ou après une exécution planifiée. Commencez en mode rapport avec le [workflow d’exemple épinglé et doté d’un accès en lecture seule](examples/workflows/repokeel-audit.yml).
+
+Utilisez le bouton **Star** de GitHub pour retrouver RepoKeel lors de votre prochain audit de dépôt.
+
+### Examiner les changements de sécurité
+
+- [Comparer les modifications de workflows](docs/security-reports.md#compare-committed-workflow-configurations). La commande `security review` compare hors ligne deux révisions Git précises. Elle relève les références d’actions modifiables et les autorisations d’écriture étendues. Elle distingue les constats nouveaux, persistants et disparus. Voir le [workflow de revue des PR en lecture seule](docs/github-audit.md#review-security-changes-in-pull-requests).
+- [Lire un rapport SARIF](docs/security-reports.md#review-an-existing-security-report). La commande `security summarize --file` lit un rapport existant en local et distingue une liste de résultats vide d’un échec du scanner. Gardez les rapports bruts dans un espace privé.
+- [Analyser du JavaScript ou du TypeScript avec CodeQL](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). Les projets éligibles peuvent lancer CodeQL sur un runner hébergé par GitHub avec un workflow facultatif. RepoKeel résume le rapport produit.
+
+Pour une PR, consignez les SHA complets des deux commits et les vérifications effectuées sur la révision proposée. Une personne examine les constats et les corrections proposées. Vérifiez les constats liés au code applicatif sur la révision concernée.
 
 ## Documentation
 
-[Guide des tâches](docs/using-repokeel.md) · [Sections du README et visuels accessibles](docs/section-contract.md) · [Exemple de workflow GitHub](examples/workflows/repokeel-audit.yml) · [Examiner un rapport de sécurité](docs/security-reports.md)
+[Guide par tâche](docs/using-repokeel.md) · [Sections du README et illustrations accessibles](docs/section-contract.md)
 
-## Contribution
+### Architecture
+
+La CLI audite une copie locale selon six axes, prépare les modifications et les applique à votre demande. [Architecture des paquets](docs/architecture.md) · [Référence des commandes](packages/repokeel/references/cli-commands.md)
+
+### État et limites
+
+Consultez l’exécution de la CI qui correspond au commit à vérifier. [Version](package.json) · [Résultats de la CI](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
+
+### Contribution
 
 [Guide de contribution](CONTRIBUTING.md) · [Code de conduite](CODE_OF_CONDUCT.md) · [Signaler un problème de sécurité](SECURITY.md)
 
-## Licence
+### Licence
 
-[MIT](LICENSE). Maintenu par Marcos de Castro. [Licence et crédits](docs/license-and-credit.md) · [Citer RepoKeel](CITATION.cff)
+[MIT](LICENSE). RepoKeel est maintenu par Marcos de Castro. [Licence et crédits](docs/license-and-credit.md) · [Citer RepoKeel](CITATION.cff)
 
 Cette page est une traduction du README anglais ([README.md](README.md)). En cas de divergence, le README anglais fait foi.

@@ -1,20 +1,21 @@
 #!/usr/bin/env node
 /**
- * @fileoverview RepoKeel skill installer: links this skill folder into the skill directory of each
- * AI tool already installed under $HOME. It never creates a tool's home folder, never deletes a
- * real directory, and preserves links to other skill sources.
+ * @fileoverview Preview or install personal links or project-local RepoKeel skill entries.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
  */
 
 import fs from 'node:fs/promises';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { installProjectSkill } from './install-project-skill.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const scriptFile = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(scriptFile);
 const skillPackageDir = path.resolve(__dirname, '..');
 
 // [tool home folder, skill directory inside it]. A tool counts as installed when its home folder exists.
@@ -102,13 +103,18 @@ export async function installSkill() {
   return linked;
 }
 
-export const USAGE = `Usage: node install-skill.js [--yes]      (or: repokeel skill install [--yes])
+export const USAGE = `Usage: repokeel skill install [--yes]
+       repokeel skill install --scope project --path DIRECTORY [--host codex|claude|both] [--yes]
+       node install-skill.js [same options]
 
-Links the RepoKeel skill into the skill folder of each AI tool already installed under $HOME
+Personal installation links the skill into the skill folder of each AI tool already installed under $HOME
 (.claude, .codex, .cursor, .agents, .gemini, .config/opencode). Tools that are not installed are left alone.
 Set REPOKEEL_SKILL_HUB=<folder> to keep one canonical link there and point every tool at it.
 Existing directories and links to other skill sources are kept. Direct links to this checkout can move to the shared hub.
-Without --yes it prints the plan and changes nothing.`;
+
+Project installation uses the checkout at DIRECTORY/tools/repokeel.
+The default host is both. Existing project files are kept.
+Without --yes the installer prints the plan and changes nothing.`;
 
 export function printPlan() {
   const { hub, targets } = planTargets();
@@ -119,18 +125,71 @@ export function printPlan() {
   if (!hub && !targets.length) console.log('  none: no AI tool folder found');
 }
 
-if (process.argv[1] && process.argv[1].endsWith('install-skill.js')) {
-  const args = process.argv.slice(2);
+function parseInstallOptions(args) {
+  const { values, tokens } = parseArgs({
+    args,
+    tokens: true,
+    options: {
+      scope: { type: 'string' },
+      path: { type: 'string' },
+      host: { type: 'string' },
+      yes: { type: 'boolean' }
+    }
+  });
+  const seen = new Set();
+  for (const token of tokens) {
+    if (token.kind !== 'option') throw new Error('Unexpected argument.');
+    if (seen.has(token.name)) throw new Error(`Repeated option: --${token.name}.`);
+    seen.add(token.name);
+  }
+  if (values.scope === undefined) {
+    if (values.path !== undefined || values.host !== undefined) {
+      throw new Error('--path and --host require --scope project.');
+    }
+    return values;
+  }
+  if (values.scope !== 'project') throw new Error('--scope must be project.');
+  if (!values.path?.trim() || /[\u0000-\u001f\u007f-\u009f]/.test(values.path) ||
+      Buffer.byteLength(values.path) > 4096 || (path.parse(values.path).root && !path.isAbsolute(values.path))) {
+    throw new Error('--scope project requires a valid --path DIRECTORY.');
+  }
+  if (values.host !== undefined && !['codex', 'claude', 'both'].includes(values.host)) {
+    throw new Error('--host must be codex, claude, or both.');
+  }
+  return values;
+}
+
+export async function runSkillInstaller(args) {
   if (args.includes('--help') || args.includes('-h')) {
     console.log(USAGE);
-    process.exit(0);
+    return 0;
   }
-  if (!args.includes('--yes')) {
-    printPlan();
-    process.exit(0);
+  let options;
+  try {
+    options = parseInstallOptions(args);
+  } catch (err) {
+    console.error(`Invalid skill install options: ${err.message}`);
+    return 2;
   }
-  installSkill().catch((err) => {
-    console.error('Failed to install the RepoKeel skill:', err);
-    process.exit(1);
-  });
+  try {
+    if (options.scope === 'project') {
+      return installProjectSkill({
+        projectPath: options.path,
+        host: options.host ?? 'both',
+        write: options.yes,
+        checkoutDir: path.resolve(skillPackageDir, '../..')
+      });
+    }
+    if (options.yes) await installSkill();
+    else printPlan();
+    return 0;
+  } catch (err) {
+    console.error(`Failed to install the RepoKeel skill: ${err.message}`);
+    return 1;
+  }
+}
+
+if (process.argv[1] && path.basename(process.argv[1]) === path.basename(scriptFile) &&
+    realpathSync(process.argv[1]) === scriptFile) {
+  process.exitCode = await runSkillInstaller(process.argv.slice(2));
 }

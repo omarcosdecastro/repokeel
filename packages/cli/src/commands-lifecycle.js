@@ -31,15 +31,15 @@ export async function cmdGithub(parsed, targetDir) {
   console.log('');
 }
 
-export async function cmdSkill(parsed, targetDir) {
+export async function cmdSkill([action, ...args]) {
   const installer = await import('../../repokeel/scripts/install-skill.js');
-  if (parsed.subcommand === 'install' && parsed.flags.yes) {
-    await installer.installSkill();
-  } else if (parsed.subcommand === 'install') {
-    installer.printPlan();
-  } else {
+  if (action === 'install') return installer.runSkillInstaller(args);
+  if (!action || ['help', '--help', '-h'].includes(action)) {
     console.log(installer.USAGE);
+    return 0;
   }
+  console.error('Expected repokeel skill install. Run repokeel skill --help for usage.');
+  return 2;
 }
 
 export { cmdI18n } from './commands-i18n.js';
