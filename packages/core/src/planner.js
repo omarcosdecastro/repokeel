@@ -160,7 +160,7 @@ export function planRepository(evidence, options = {}) {
   if (presetDef.requiresCI && !evidence.hasWorkflows) {
     files.push({
       relativePath: '.github/workflows/ci.yml',
-      content: getCIWorkflow(evidence.manifestType, evidence.isMonorepo),
+      content: getCIWorkflow(evidence.manifestType, evidence.isMonorepo, { packageManager: evidence.packageManager }),
       action: 'create',
       reason: 'Automated CI test workflow'
     });
