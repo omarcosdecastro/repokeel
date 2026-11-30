@@ -18,11 +18,13 @@ import { COMMIT_TITLE_LIMIT } from '../../core/src/codemap.js';
 
 test('packages/lifecycle: CI workflows generate appropriate setup by runtime', () => {
   const nodeCI = getCIWorkflow('node', false);
-  assert.ok(nodeCI.includes('setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0'));
+  assert.ok(nodeCI.includes('setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0'));
+  assert.ok(nodeCI.includes('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'));
+  assert.ok(nodeCI.includes('package-manager-cache: false'));
   assert.ok(nodeCI.includes('npm test'));
 
   const pnpmMonorepoCI = getCIWorkflow('node', true);
-  assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup'));
+  assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1'));
   assert.ok(pnpmMonorepoCI.includes('pnpm install'));
   assert.ok(pnpmMonorepoCI.includes('version: 10'), 'no packageManager pin: the action needs a version');
   const pinned = getCIWorkflow('node', true, { packageManager: 'pnpm@10.33.0' });

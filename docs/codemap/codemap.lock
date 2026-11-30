@@ -1,22 +1,22 @@
 {
-  "commit": "ce6652191cbb18bbb2b5a85bd143c303484fe60a",
+  "commit": "0f6628c3c7f9b2c2e4cf06cf7a248e763e895601",
   "dirty": true,
-  "generated_at": "2026-11-30T20:50:33.699Z",
+  "generated_at": "2026-11-30T21:05:07.757Z",
   "ignored": [
     "docs/codemap"
   ],
   "codemap": {
-    "json_sha256": "c6050482109b60ca80ea5f8a6f7589f111b64ae7ad090481dc75ee6afa74dbb4",
-    "html_sha256": "8fb2d7c6acd7a8fb4377f193569de38667d26a784caed60f93485ab992a65d23",
+    "json_sha256": "bcfe04b1cb4ae8c4a8fddf3d2469da99082413f4583afff864b5c88c59fa5c38",
+    "html_sha256": "17a223a17a43754493c7db987620ed9801ca438d6c8622ea190268c14a48853e",
     "node_fingerprints": {
       "cli": "0445a21e64c538788dcb72a9eec30a9011e323c2e9d8153d738d3cef94a78cc9",
       "content": "2bf2fcee155a8f6436713ab03d2125d6690a3f1cf0a04e5cfaf2daf37e5da7d6",
       "core": "c2f6d111d909e7efeb6a870502cf67f5ee253d8c69115e2128ba966465e12df1",
       "governance": "e0bf169fd64b14a57433d62520721dd772ada219f2b274732356856633cfd258",
       "identity": "10d0eed5e43b334f9ae33a67527f9865ab7304d3ba8a9d6628b6d17812ee8224",
-      "lifecycle": "2c1cd7599898c7817cc22d954524b706a06e5b3875903fe3c1dc5527752f14ba",
+      "lifecycle": "dcc96d5d91a73a899b9293f4c7525b8925aef8227da825f90f76abb6b06e79c8",
       "presets": "ce072180364f0b2b95b95438127ab8ffcebd5357816fce0688c1c10ab3bc7889",
-      "skill": "050e61303d1852494ed4cdb9befd84cc2023c5868d97f42b5c23ecc7cff8b104"
+      "skill": "20bfaf0340d671c43ad16165aae864bbfd78312444fa94c79e3d9d3aec677984"
     },
     "generator": "repokeel codemap; staged artifacts, lock published last"
   }

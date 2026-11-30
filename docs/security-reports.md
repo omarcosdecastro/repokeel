@@ -21,7 +21,7 @@ Rivetmark compares a saved baseline with a later observation. RepoKeel applies t
 
 GitHub CodeQL can examine application source for patterns that need security review. RepoKeel supplies the workflow and summarizes the resulting SARIF report. The native workflow-configuration checks above run independently of CodeQL.
 
-To enable the same job in an eligible project, copy the [application security workflow](../.github/workflows/application-security.yml) into its workflows directory. It runs on pull requests or on a manual dispatch. It disables Code Scanning result uploads, database uploads and the configured caches. The raw report stays on the runner. The job summary publishes aggregate counts; normal GitHub Actions logs and service status are still visible according to the repository settings.
+To enable the same job in an eligible project, copy the [application security workflow](../.github/workflows/application-security.yml) into its workflows directory. It runs on pull requests or on a manual dispatch. It disables Code Scanning result uploads, database uploads and the configured caches. The raw report stays on the runner. The job summary and log publish aggregate counts; normal GitHub Actions logs and service status are still visible according to the repository settings.
 
 A successful run can contain findings. The job reports how many records the scanner emitted. Review them privately before deciding whether to change the application. For a different scanner or language, use the existing-report procedure below.
 

@@ -31,7 +31,7 @@ jobs:
             exit 1
           fi
       - name: Check out application source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Initialize GitHub CodeQL
@@ -82,6 +82,7 @@ jobs:
               'Review reported findings in a separately authorized local analysis.'
             ];
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
+            console.log(`CodeQL summary: status=${report.status} runs=${report.runs.total} results=${report.results.total} failingKind=${report.results.kinds.fail} explicitErrors=${report.results.explicitLevels.error} explicitWarnings=${report.results.explicitLevels.warning}`);
             if (report.status !== 'reported') process.exitCode = 1;
           } catch {
             console.error('Expected a readable inline CodeQL SARIF report within the 8 MiB limit.');

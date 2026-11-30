@@ -5,15 +5,17 @@
  * License: MIT
  */
 
-const checkout = 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0';
-const setupNode = 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0';
-const setupPnpm = 'pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0';
+const checkout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1';
+const setupNode = 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0';
+const setupPnpm = 'pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1';
 
 function nodeSteps(manager, command, files, options) {
   const packageManager = options.packageManager;
   const has = (name) => files.includes(name);
   const versionFile = ['.nvmrc', '.node-version'].find(has) || (options.nodeVersionFile === 'package.json' && 'package.json');
-  const steps = [`uses: ${setupNode}` + (versionFile ? '\n        with:\n          node-version-file: ' + versionFile : '')];
+  // Preserve the previous opt-in caching behavior even for npm projects without lockfiles.
+  const steps = [`uses: ${setupNode}\n        with:\n          package-manager-cache: false` +
+    (versionFile ? '\n          node-version-file: ' + versionFile : '')];
   let install;
   switch (manager) {
     case 'npm': {

@@ -109,7 +109,7 @@ ideographic variation sequences.
 ## Supply Chain
 
 - Pin every action to a full-length commit SHA and keep the version as a comment:
-  `uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`. GitHub calls this the only
+  `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. GitHub calls this the only
   way to use an action as an immutable release ([secure use reference](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/actions/reference/security/secure-use.md)).
   Let Dependabot or Renovate bump the SHA.
 - Pin remote code the same way: a `raw.githubusercontent.com/<owner>/<repo>/<sha>/...` URL, never `main`.
