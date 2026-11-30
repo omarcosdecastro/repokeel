@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { readCheckedBytes } from '@repokeel/core';
 import {
   evaluateAutoApproval,
   formatApprovalReceipt,
@@ -19,23 +20,34 @@ export const MAX_INPUT_BYTES = 2 * 1024 * 1024;
 export const DEFAULT_POLICY_PATH = '.repokeel/approval-policy.json';
 
 function readBounded(targetDir, rel) {
-  const full = path.resolve(targetDir, String(rel));
-  const stat = fs.statSync(full);
-  if (!stat.isFile()) throw new Error(`${rel} is not a file.`);
-  if (stat.size > MAX_INPUT_BYTES) throw new Error(`${rel} exceeds ${MAX_INPUT_BYTES} bytes.`);
-  return fs.readFileSync(full, 'utf-8');
+  try {
+    const bytes = readCheckedBytes(targetDir, rel, MAX_INPUT_BYTES, false);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    throw new Error('Expected a readable UTF-8 file of at most 2 MiB.');
+  }
 }
 
 function readJson(targetDir, rel) {
   const text = readBounded(targetDir, rel);
-  if (!text.trim()) throw new Error(`${rel} is empty.`);
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error('Expected a valid JSON document.');
+  }
 }
 
 function loadPolicy(parsed, targetDir) {
   const explicit = parsed.options?.policy;
-  if (explicit) return readJson(targetDir, explicit);
-  if (fs.existsSync(path.resolve(targetDir, DEFAULT_POLICY_PATH))) return readJson(targetDir, DEFAULT_POLICY_PATH);
+  if (parsed.flags?.policy || explicit === '') throw new Error('--policy requires a trusted policy file.');
+  if (explicit) {
+    const policy = readJson(targetDir, explicit);
+    if (!policy || typeof policy !== 'object' || Array.isArray(policy)) throw new Error('Policy must be a JSON object.');
+    return policy;
+  }
+  if (fs.existsSync(path.resolve(targetDir, DEFAULT_POLICY_PATH))) {
+    throw new Error(`Select a trusted policy with --policy. The checkout contains ${DEFAULT_POLICY_PATH}.`);
+  }
   return {};
 }
 
@@ -49,7 +61,10 @@ export function handlePrApprove(parsed, targetDir, isJson) {
   let policy;
   try {
     input = readJson(targetDir, inputArg);
-    policy = { ...loadPolicy(parsed, targetDir), ...(input.policy || {}) };
+    if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Evidence must be a JSON object.');
+    if (Object.hasOwn(input, 'policy')) throw new Error('Evidence contains policy. Select trusted rules with --policy.');
+    policy = loadPolicy(parsed, targetDir);
+    if (parsed.flags?.mode || parsed.options?.mode === '') throw new Error('--mode requires observe or approve.');
   } catch (err) {
     console.error(`${c.red}Invalid input: ${err.message}${c.reset}`);
     return 2;
@@ -75,19 +90,19 @@ export function handlePrCalibrate(parsed, targetDir, isJson) {
     console.error(`${c.red}repokeel pr calibrate requires --log <file.jsonl> of { repokeel, human } records.${c.reset}`);
     return 2;
   }
-  let records = [];
+  const records = [];
   let malformed = 0;
   try {
     for (const line of readBounded(targetDir, logArg).split('\n')) {
       if (!line.trim()) continue;
-      try { records.push(JSON.parse(line)); } catch { malformed += 1; }
+      try { records.push(JSON.parse(line)); } catch { malformed += 1; records.push(null); }
     }
   } catch (err) {
     console.error(`${c.red}Invalid log: ${err.message}${c.reset}`);
     return 2;
   }
   const result = { ...computeShadowCalibration(records, {
-    minSamples: parsed.options?.['min-samples'] ? Number(parsed.options['min-samples']) : undefined
+    minSamples: parsed.flags?.['min-samples'] ? NaN : (parsed.options?.['min-samples'] === undefined ? undefined : Number(parsed.options['min-samples']))
   }), malformedLines: malformed };
 
   if (isJson) {
@@ -109,7 +124,8 @@ export function printApproveHelp() {
 
 Approve/Calibrate Options:
   --input <file>   JSON { pr, findings, evidence, dependencyChanges } (max 2 MB)
-  --policy <file>  Policy JSON (default ${DEFAULT_POLICY_PATH}; defaults: ${DEFAULT_APPROVAL_POLICY.name})
-  --mode <mode>    observe (label only) | approve (approving review)
+  --policy <file>  Explicitly selected trusted policy JSON (built-in default: ${DEFAULT_APPROVAL_POLICY.name})
+  For session bundles, include pr.id (positive PR number). Reissue older receipts with pr.id.
+  --mode <mode>    observe (recommend a label) | approve (recommend a review)
   --log <file>     JSONL of { "repokeel": "fast-lane|hold", "human": "approved|changes-requested" }`;
 }

@@ -1,0 +1,25 @@
+# Copy to .github/workflows/ to review pull requests.
+name: RepoKeel workflow security review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The tested merge commit and its parents include the event base for fork PRs.
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: omarcosdecastro/repokeel/security-review@4b1dda31c4732ad543a1774627d14e53391091e6
+        with:
+          base: ${{ github.event.pull_request.base.sha }}
+          # Review the result of integrating the PR into its event base.
+          head: ${{ github.sha }}
+          strict: 'false'

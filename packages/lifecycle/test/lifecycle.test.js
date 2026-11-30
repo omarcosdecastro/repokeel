@@ -14,14 +14,17 @@ import {
 } from '../src/workflows.js';
 import { getRenovateConfig, getDependabotConfig } from '../src/renovate.js';
 import { getChangesetsConfig } from '../src/changesets.js';
+import { COMMIT_TITLE_LIMIT } from '../../core/src/codemap.js';
 
 test('packages/lifecycle: CI workflows generate appropriate setup by runtime', () => {
   const nodeCI = getCIWorkflow('node', false);
-  assert.ok(nodeCI.includes('setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0'));
+  assert.ok(nodeCI.includes('setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0'));
+  assert.ok(nodeCI.includes('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'));
+  assert.ok(nodeCI.includes('package-manager-cache: false'));
   assert.ok(nodeCI.includes('npm test'));
 
   const pnpmMonorepoCI = getCIWorkflow('node', true);
-  assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup'));
+  assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1'));
   assert.ok(pnpmMonorepoCI.includes('pnpm install'));
   assert.ok(pnpmMonorepoCI.includes('version: 10'), 'no packageManager pin: the action needs a version');
   const pinned = getCIWorkflow('node', true, { packageManager: 'pnpm@10.33.0' });
@@ -37,9 +40,27 @@ test('packages/lifecycle: CI workflows generate appropriate setup by runtime', (
   assert.ok(goCI.includes('go test'));
 });
 
-test('packages/lifecycle: audit workflow executes repokeel audit', () => {
-  const auditWF = getRepoKeelAuditWorkflow();
-  assert.ok(auditWF.includes('npx repokeel audit'));
+test('packages/lifecycle: consumer workflow runs only pinned actions with read access', () => {
+  const ref = 'abcde12345'.repeat(4);
+  const workflow = getRepoKeelAuditWorkflow({ ref });
+  assert.match(workflow, /# RepoKeel by Marcos de Castro — https:\/\/github\.com\/omarcosdecastro\/repokeel/);
+  assert.deepEqual([...workflow.matchAll(/uses: (\S+)/g)].map(match => match[1]), [
+    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', `omarcosdecastro/repokeel@${ref}`
+  ]);
+  assert.match(workflow, /permissions:\n  contents: read\n\n/);
+  assert.ok(workflow.includes(`with:\n          fetch-depth: ${COMMIT_TITLE_LIMIT}\n          persist-credentials: false\n`));
+  assert.match(workflow, /pull_request:\n  workflow_dispatch:/);
+  assert.match(workflow, /cancel-in-progress: true/);
+  assert.match(workflow, /timeout-minutes: 10/);
+  assert.match(workflow, /cron: '17 4 \* \* 1'/);
+  assert.match(workflow, /mode: report\n          stage: public/);
+  assert.doesNotMatch(workflow, /pull_request_target|branches:|\brun:|npm|secrets\.|: write/);
+  assert.match(getRepoKeelAuditWorkflow({ ref, schedule: 'daily' }), /cron: '17 4 \* \* \*'/);
+  for (const stage of ['seed', 'public', 'community', 'governed']) {
+    const manual = getRepoKeelAuditWorkflow({ ref, schedule: 'off', mode: 'enforce', stage });
+    assert.doesNotMatch(manual, /schedule:|cron:/);
+    assert.ok(manual.includes(`mode: enforce\n          stage: ${stage}\n`));
+  }
 });
 
 test('packages/lifecycle: getAgentApprovalWorkflow generates secure base-branch gated workflow', () => {
@@ -93,4 +114,12 @@ test('packages/lifecycle: getWorkflowPublishPath and getAgentWorkflowInstruction
   assert.ok(instructions.includes('docs/workflows/ci.yml.example'));
   assert.ok(instructions.includes('.github/workflows/ci.yml'));
   assert.ok(instructions.includes('workflow'));
+});
+
+test('CI generator omits a workflow for incomplete or unsafe verification input', () => {
+  assert.equal(getCIWorkflow('unknown'), null);
+  for (const options of [null, { packageManager: [] }, { rootFiles: 'package.json' },
+    { rootFiles: [], verification: '' }, { rootFiles: [], verification: 'npm test\nnext-command' }]) {
+    assert.equal(getCIWorkflow('node', true, options), null);
+  }
 });

@@ -43,7 +43,7 @@ test('agent files: commands come from the manifests that exist, never guessed', 
   assert.deepStrictEqual(projectCommands({ rootFiles: ['Cargo.toml'] }), ['cargo build', 'cargo test', 'cargo clippy']);
   assert.deepStrictEqual(projectCommands({ rootFiles: ['go.mod'] }), ['go build ./...', 'go test ./...', 'go vet ./...']);
   assert.deepStrictEqual(projectCommands({ rootFiles: ['pyproject.toml', 'uv.lock', 'conftest.py'] }), ['uv sync', 'uv run pytest']);
-  assert.deepStrictEqual(projectCommands({ rootFiles: ['pyproject.toml', 'pytest.ini'] }), ['python -m pytest']);
+  assert.deepStrictEqual(projectCommands({ rootFiles: ['pyproject.toml', 'pytest.ini'] }), ['python3 -m venv .venv', '. .venv/bin/activate', 'python -m pip install pytest', 'python -m pytest']);
   assert.deepStrictEqual(projectCommands({ rootFiles: ['pyproject.toml'] }), [], 'no test runner proven, none written');
   assert.deepStrictEqual(projectCommands({ scripts: { test: 'node --test' }, packageManager: 'pnpm@10', rootFiles: ['go.mod'] }),
     ['pnpm install', 'pnpm test', 'go build ./...', 'go test ./...', 'go vet ./...']);

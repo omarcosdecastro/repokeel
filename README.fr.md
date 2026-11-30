@@ -1,188 +1,95 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=ca4d228c833b6d9d66922a54aa0925bff37be3730ac670e69216ebd37d686b78 -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-> [!NOTE]
-> Cette page est une traduction du README anglais ([README.md](README.md)). En cas de divergence, le README anglais fait foi.
-
-<div align="center">
-  <img src="assets/hero.svg" alt="RepoKeel, le système d'exploitation de dépôts qui garde le README honnête sur son code" width="100%" />
-</div>
-
 # RepoKeel
 
-> Système d'exploitation de dépôts : crée, organise, prouve, publie et fait mûrir des dépôts GitHub sans laisser la page d'accueil mentir sur le code.
+RepoKeel est une CLI et une skill pour agents de programmation qui aide à maintenir les dépôts GitHub. Repérez une commande obsolète dans le README, vérifiez les fichiers avant un push public ou prévisualisez les modifications qu’un agent propose pour votre projet.
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <b>Français</b> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-<div align="center">
-  <img src="assets/proof-strip.svg" alt="Licence : MIT, Version : 0.1.0, CI : GitHub Actions, Tests : inclus" />
-</div>
+## Découvrez ce qu’un audit détecte
 
-## Pourquoi
+Le [README d’exemple](examples/quick-start-drift/README.md#quick-start) indique à une nouvelle personne qui contribue d’exécuter `npm run dev`. Le [package.json](examples/quick-start-drift/package.json) ne définit que `start`. RepoKeel signale la ligne avant que quelqu’un exécute la commande. Remplacez la commande du README par `npm run start` pour utiliser le script défini dans le projet.
 
-- **Une page d'accueil fidèle** : empêche le README d'annoncer des affirmations non vérifiées, des badges orphelins ou des fonctions imaginaires.
-- **Orchestration en 6 couches** : remplace des outils isolés à usage unique par un moteur unique qui couvre l'identité, le contenu, le signal, la gouvernance, l'architecture et le cycle de vie.
-- **Gouvernance pensée pour les agents** : donne aux assistants de programmation IA des limites d'exécution strictes, un aperçu déterministe et des contrats lisibles par machine.
+![Dans README.md, remplacez npm run dev par npm run start pour correspondre au script de package.json.](assets/quick-start-drift.svg)
 
 ## Démarrage rapide
 
-```bash
-git clone https://github.com/omarcosdecastro/repokeel.git && cd repokeel
-corepack enable && pnpm install    # Node.js 20+; links the workspace packages
-pnpm test
-node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
-node packages/cli/bin/repokeel.js share check --path /path/to/your/repo   # before a first push
+Avec Git et Node.js 20 ou une version ultérieure, essayez la vérification du README directement depuis un clone. Elle fonctionne sans installer de dépendances ni exécuter les scripts du projet.
+
+```sh
+git clone https://github.com/omarcosdecastro/repokeel.git
+cd repokeel
+node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-## Ce que fait le projet
+Recherchez `README_MISSING_PACKAGE_SCRIPT` à `README.md:13`. Pour vérifier votre propre projet, remplacez le chemin de l’exemple par celui de votre copie locale. Ajoutez `--json` pour exploiter le résultat dans un script ou `--strict` pour qu’un avertissement fasse échouer la vérification.
 
-RepoKeel évalue n'importe quel dépôt GitHub selon 6 couches d'architecture et fournit aussitôt des tableaux de score sans esbroufe et des plans de correction automatiques :
+## Examinez les changements de sécurité avant de partager
 
-```text
-Composite Health Score: 100/100 (Stage: PUBLIC)
+| Vérification | Périmètre et preuves |
+| --- | --- |
+| **Native : `security review`** | Comparez hors ligne la configuration des workflows et actions GitHub entre deux révisions exactes déjà commitées, notamment les permissions et les références immuables des actions. Distinguez les constats nouveaux, persistants et non retrouvés. [Revue locale et CI en lecture seule avec un auditeur fiable épinglé](docs/github-audit.md). |
+| **Importée : `security summarize --file`** | Lisez localement un rapport SARIF existant. Une liste de résultats vide et une exécution du scanner qui a échoué sont des états différents. RepoKeel ne lance pas le scanner. [Lire le rapport et l’état de son exécution](docs/security-reports.md). |
+| **Code applicatif** | GitHub CodeQL analyse le JavaScript et le TypeScript sur un runner hébergé. RepoKeel résume le rapport. [Workflow CodeQL](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
+| **Avant publication : `share check`** | Examinez les fichiers de travail, l’index Git et HEAD pour les motifs reconnus de données privées et de rapports de sécurité bruts. Gardez ces rapports privés ; les noms personnalisés et les anciens commits demandent une revue séparée. [Vérifications de partage et limites](docs/using-repokeel.md#check-files-before-a-public-push). |
 
-  Identity             [██████████] 100/100
-  Content              [██████████] 100/100
-  Signal & Trust       [██████████] 100/100
-  Governance           [██████████] 100/100
-  Architecture         [██████████] 100/100
-  Lifecycle            [██████████] 100/100
+Après la configuration de la CLI complète ci-dessous, comparez le commit précédent avec HEAD dans votre projet. Remplacez `../my-project` par le chemin de sa copie locale. Gardez le fichier SARIF dans un répertoire privé séparé.
 
-Audit Findings (0):
-  ✓ All 6 layers pass without any findings.
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
 ```
 
-### Comment RepoKeel s'appuie sur des travaux existants
+Pour une PR, consignez les deux SHA complets et les vérifications exécutées sur la révision exacte proposée. Une personne examine les constats et les corrections proposées. La vérification native lit la configuration des workflows. Vérifiez les résultats applicatifs sur la révision concernée.
 
-- **oil-oil/beautify-github-readme** : a inspiré le modèle « aperçu d'abord », pour tout le README ou seulement les ressources, qui sépare le SVG pur du Markdown indexable.
-- **RichardLitt/standard-readme** : a fourni l'ordre canonique en 12 sections et la sobriété de chaque section.
-- **othneildrew/Best-README-Template** : a fourni un enchaînement efficace, du problème jusqu'au démarrage rapide.
-- **kefranabg/readme-md-generator** : a fourni la collecte automatique de preuves depuis les manifestes de paquets et l'état de Git.
-- **badges/shields** : a établi la règle des badges adossés à une source réelle et banni les badges orphelins sans preuve.
-- **joelparkerhenderson/github-special-files-and-paths** : a fixé l'emplacement canonique des fichiers de gouvernance.
-- **cncf/project-template** : a formé l'échelle de maturité de la gouvernance communautaire (MAINTAINERS, ADOPTERS, CONTRIBUTOR_LADDER).
-- **microsoft/repo-templates** : a fourni la réutilisation de modèles par famille de projets.
-- **pnpm / turborepo / nx** : ont fourni les frontières de workspace en monorepo, les cartes modulaires de paquets et les builds coordonnés.
-- **renovatebot/renovate** : a normalisé le regroupement automatique des dépendances et la maintenance planifiée du lockfile.
-- **changesets/changesets** : a établi des changelogs vérifiables, rédigés par des humains, avec un versionnage sémantique coordonné.
+## Utilisez RepoKeel sur votre projet
+
+| Quand vous devez… | Ce que vous obtenez |
+| --- | --- |
+| [Préparer un premier push public](docs/using-repokeel.md#check-files-before-a-public-push) | Vérifiez l’arbre de travail, les fichiers indexés et le dernier commit pour détecter des chemins privés ou des identifiants secrets. Le rapport masque les valeurs correspondantes. |
+| [Configurer ou réparer un dépôt](docs/using-repokeel.md#preview-and-apply-fixes) | Examinez les fichiers README, de gouvernance et de workflow proposés dans `.repokeel/preview/`. L’application du plan conserve les fichiers de gouvernance existants et sauvegarde les fichiers remplacés. |
+| [Préparer une pull request](docs/using-repokeel.md#draft-a-pull-request) | Vérifiez les messages de commit et rédigez une description de PR avec les vérifications effectuées et celles ignorées. Vous décidez quand effectuer le push et ouvrir la PR. |
+| [Auditer les pull requests et lancer des vérifications hebdomadaires](docs/github-audit.md) | Obtenez un résumé de job GitHub Actions avec des permissions de dépôt en lecture seule. Commencez en mode rapport, puis activez l’application des règles lorsque votre équipe est prête. |
+
+Pour utiliser la CLI complète, installez d’abord **pnpm 10.33.0**. Depuis votre copie locale de RepoKeel, auditez votre projet en remplaçant `../my-project` par son chemin.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm repokeel audit --path ../my-project
+```
+
+**Vous travaillez avec un agent de programmation ?** Donnez-lui la [skill RepoKeel](packages/repokeel/SKILL.md), la copie locale cible et une demande comme celle-ci.
+
+> Audite cette copie locale avant son premier push public. Présente-moi jusqu’à trois constats prioritaires avec les chemins des fichiers. Prévisualise les corrections et attends ma relecture avant de modifier les fichiers du projet ou d’ouvrir une pull request.
+
+Utilisez le bouton **Star** de GitHub pour retrouver RepoKeel lors de votre prochaine revue de dépôt.
 
 ## Architecture
 
-```text
-repokeel/
-├── packages/
-│   ├── cli/          # Executable 'repokeel' binary and terminal interface
-│   ├── core/         # Project detector, audit engine, scorecard calculator, planner
-│   ├── content/      # 12-section README contract, markdown assembler, jargon filter
-│   ├── governance/   # File matrix by stage (seed -> public -> community -> governed)
-│   ├── identity/     # Pure SVG hero, proof-strip, and section-rule generators
-│   ├── lifecycle/    # GitHub Actions workflows, Renovate, Changesets configs
-│   ├── presets/      # Blueprint presets (seed, library, app, monorepo, profile, docs)
-│   └── repokeel/     # Agent skill: SKILL.md, references, scripts (folder = skill name)
-├── examples/
-│   └── demo-lib/     # Reference library generated with RepoKeel at stage 'public'
-└── docs/             # Technical specifications (Architecture, Section Contract, Scoring)
-```
-
-## Utilisation
-
-```bash
-# Scaffold a new library repository
-repokeel init --preset library --stage public
-
-# Audit repository health with optional JSON output
-repokeel audit
-repokeel audit --json
-
-# Inspect proposed modifications without modifying disk
-repokeel plan
-
-# Preview changes in .repokeel/preview/ before writing
-repokeel apply --preview
-
-# Apply changes directly to workspace
-repokeel apply --write
-
-# Generate deterministic SVG identity assets
-repokeel identity --out ./assets
-
-# Offload bloated README sections into docs/
-repokeel docs sync --write
-
-# Check README clarity: plain language, alt text, first screen, badge walls
-repokeel readme check
-
-# Make the 1280x640 link-preview card (upload it in Settings > Social preview)
-repokeel identity social
-
-# Read-only GitHub settings check: About box, security reporting, rulesets, releases
-repokeel github check --repo owner/name
-
-# Before contributing to someone else's repository: rules, AI policy, duplicates, fork sync
-repokeel contrib check --repo owner/name --issue 123 --body-out pr-body.md
-
-# Lint commit messages (Conventional Commits and DCO when the repository asks for them)
-repokeel commit check
-
-# At most 3 priorities for today from git and GitHub state; next morning: repokeel brief check
-repokeel brief --write
-
-# README in other languages: English stays the source; each translation records what it translates
-repokeel i18n add --recommended   # pt-BR, fr, es, de, zh-CN, ja, ko, marked not translated yet
-repokeel i18n stamp --all         # after translating; then repokeel i18n check
-
-# Before the first push: agent files, SKILL.md, llms.txt, pinned actions, translations,
-# invisible characters, private files, home paths, secrets and your private terms
-repokeel share check
-
-# Link the RepoKeel skill into the AI tools you have installed (prints the plan without --yes)
-repokeel skill install --yes
-```
-
-| Volet | À utiliser pour | Commandes principales |
-| :--- | :--- | :--- |
-| Build | Créer ou refondre un dépôt à partir de preuves | `init`, `plan`, `apply`, `identity`, `readme check` |
-| Maintain | Garder docs, codemap et dépendances justes après des changements | `docs sync`, `codemap`, `deps check`, `brief` |
-| Ship | Publier des versions et mener les pull requests (sans jamais fusionner) | `release check`, `commit check`, `pr next` |
-| Guard | Bloquer les mauvaises publications et les réglages faibles | `preflight`, `github check`, `gate` |
-| Contribute | Préparer une pull request pour le dépôt de quelqu'un d'autre | `contrib check` |
-| Share | Rendre un projet local sûr avant d'en faire un dépôt public | `share check`, `agents check`, `supply check`, `geo check`, `i18n` |
-
-## Configuration
-
-| Option | Type | Défaut | Description |
-| :--- | :--- | :--- | :--- |
-| `--preset` | `string` | `library` | Modèle à appliquer : `seed`, `library`, `app`, `monorepo`, `profile`, `docs`. |
-| `--stage` | `string` | `public` | Stade de maturité : `seed`, `public`, `community`, `governed`. |
-| `--preview` | `boolean` | `false` | Mode aperçu sûr qui écrit les fichiers dans `.repokeel/preview/`. |
-| `--write` | `boolean` | `false` | Applique les changements prévus directement dans le workspace. |
-| `--json` | `boolean` | `false` | Produit le tableau de score en JSON lisible par machine. |
-| `--path` | `string` | `process.cwd()` | Dossier à inspecter ou à structurer. |
+La CLI lit les fichiers du projet. L’audit présente les constats dans six domaines. Le planificateur prépare les modifications pour relecture, et l’applicateur les écrit sur demande. [Architecture des packages](docs/architecture.md) · [Référence des commandes](packages/repokeel/references/cli-commands.md)
 
 ## État et limites
 
-- **Maturité** : v0.1.0, version en développement actif.
-- **Node.js requis** : Node.js >= 20.0.0.
-- **Aucun poids web** : fonctionne uniquement comme CLI rapide et outil pour agents ; la v0 n'a besoin ni d'interface web ni de cloud.
-- **Règle stricte de preuve** : RepoKeel refuse d'inventer des badges, des utilisateurs ou des chiffres de performance.
+Un fichier de workflow montre que la CI est configurée. Consultez l’exécution du workflow pour le commit à vérifier. [Version](package.json) · [Résultats de la CI](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [Tests](packages/core/test/)
 
 ## Documentation
 
-Les documents ci-dessous sont en anglais.
+[Guide des tâches](docs/using-repokeel.md) · [Sections du README et visuels accessibles](docs/section-contract.md) · [Exemple de workflow GitHub](examples/workflows/repokeel-audit.yml) · [Examiner un rapport de sécurité](docs/security-reports.md)
 
-- [Spécification de l'architecture](docs/architecture.md) : découpage en paquets, raisons de conception et frontières des couches.
-- [Spécification du contrat de sections](docs/section-contract.md) : règles et définitions des 12 sections canoniques.
-- [Méthode de notation](docs/scoring.md) : poids de l'audit en 6 couches, déductions et modèle de notation sans esbroufe.
-- [Matrice de gouvernance](docs/governance-matrix.md) : exigences des stades seed, public, community et governed.
+## Contribution
 
-## Contribuer
-
-Lisez le [guide de contribution](CONTRIBUTING.md) et le [code de conduite](CODE_OF_CONDUCT.md). Chaque pull request lance toute la suite de tests et l'auto-audit de RepoKeel en CI.
+[Guide de contribution](CONTRIBUTING.md) · [Code de conduite](CODE_OF_CONDUCT.md) · [Signaler un problème de sécurité](SECURITY.md)
 
 ## Licence
 
-Publié sous la [licence MIT](LICENSE). Maintenu par Marcos de Castro.
+[MIT](LICENSE). Maintenu par Marcos de Castro. [Licence et crédits](docs/license-and-credit.md) · [Citer RepoKeel](CITATION.cff)
+
+Cette page est une traduction du README anglais ([README.md](README.md)). En cas de divergence, le README anglais fait foi.

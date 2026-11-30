@@ -44,7 +44,11 @@ export function runGh(args, opts = {}) {
   }
 }
 
-/** Runs git with argv; returns trimmed stdout or null. Never throws. */
+/**
+ * Runs a caller-selected Git operation. The caller owns the subcommand and options.
+ * Pass untrusted operands only after the subcommand's option terminator or validate
+ * them for their specific position. Returns trimmed stdout, or null on failure.
+ */
 export function runGit(args, cwd, timeout = 15000) {
   try {
     return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout }).trimEnd();

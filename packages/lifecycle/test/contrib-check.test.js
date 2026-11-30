@@ -119,3 +119,14 @@ test('contrib: collectContribFacts reads guide, issue and fork through the runne
   assert.ok(calls.some((c) => c.includes('compare/main...me%3Amain')), calls.join('\n'));
   assert.ok(calls.every((c) => !/\b(POST|PUT|PATCH|DELETE)\b|repo fork|repo sync|pr create/.test(c)), 'read-only');
 });
+
+test('contrib: draft asks for observed tests and disclosure without attesting for the author', () => {
+  const policy = parseContribPolicy('Please disclose AI assistance.');
+  for (const aiAssisted of [true, false]) {
+    const body = buildPrBody(facts(), policy, { aiAssisted });
+    assert.match(body, /## AI assistance/);
+    assert.match(body, /tool/i);
+    assert.match(body, /not run|did not run/i);
+    assert.doesNotMatch(body, /I read|I ran|I understand|I can answer|How I tested it/);
+  }
+});

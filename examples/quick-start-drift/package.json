@@ -1,0 +1,11 @@
+{
+  "name": "repokeel-quick-start-drift-demo",
+  "private": true,
+  "version": "0.0.0",
+  "description": "A running greeting demo with deliberate README script drift.",
+  "author": "Marcos de Castro",
+  "x_twitter": "@oMarcosdeCastro",
+  "scripts": {
+    "start": "node index.js"
+  }
+}

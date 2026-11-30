@@ -140,3 +140,13 @@ test('packages/core: lintSvgContent exempts brand assets (logo, icon, badge) fro
   assert.ok(diagramFindings.some(f => f.rule === 'LIGHT_BG_FALLBACK_MISSING'), 'Standard diagram should flag missing background');
 });
 
+
+test('SVG checks share visible shapes and inspect commented inline declarations', () => {
+  const svg = '<svg viewBox="0 0 40 40"><defs><rect width="1000" height="1000"/></defs>' +
+    '<rect width="100%" height="100%" fill="white"/><circle cx="8" cy="8" r="2" ' +
+    'style="fill: blue; /* layout */ transform: rotate(25deg)"/></svg>';
+  const rules = lintSvgContent(svg).map(finding => finding.rule);
+  assert.ok(rules.includes('SVG_PROJECTED_CSS_TRANSFORM'));
+  assert.ok(!rules.includes('LIGHT_BG_FALLBACK_MISSING'));
+  assert.ok(!rules.includes('SVG_ELEMENT_OUTSIDE_VIEWBOX'));
+});

@@ -5,12 +5,13 @@
  * License: MIT
  */
 
+import { renderReadmeCredit } from './generator.js';
 import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
 
 /**
  * @typedef {Object} ReadmeData
  * @property {string} name
- * @property {string} tagline
+ * @property {string} [tagline]
  * @property {string} [heroPath]
  * @property {string} [heroAlt] What the hero says, for screen readers (defaults to the name and tagline)
  * @property {string} [proofStripAlt] The facts on the strip, read aloud
@@ -19,6 +20,7 @@ import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
  * @property {string[]} [verifiedBadges]
  * @property {string[]} [whyBullets]
  * @property {string[]} [quickStartCommands]
+ * @property {string} [quickStartNote]
  * @property {string} [whatItDoes]
  * @property {string} [architectureMap]
  * @property {string} [architectureSvgPath]
@@ -26,11 +28,14 @@ import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
  * @property {string} [usage]
  * @property {Array<{ option: string, type: string, defaultVal: string, description: string }>} [configOptions]
  * @property {string[]} [limitations]
- * @property {Array<{ title: string, path: string, description: string }>} [docLinks]
+ * @property {Array<{ title: string, path: string, description?: string }>} [docLinks]
  * @property {string} [contributingText]
  * @property {string} [licenseType]
  * @property {string} [licensePath]
+ * @property {boolean} [missingLicenseFile]
+ * @property {string} [author]
  * @property {string} [maintainer]
+ * @property {'source' | 'visible' | 'off'} [credit] Optional attribution for the README generator
  * @property {boolean | string} [starCta]
  * @property {Array<{ title: string, impact: string }>} [featuresGrid]
  * @property {string} [currentLanguage]
@@ -62,7 +67,7 @@ export function assembleReadme(data) {
     if (switcher) sections.push(switcher);
   }
 
-  sections.push(`# ${data.name}\n\n> ${data.tagline}\n`);
+  sections.push(data.tagline ? `# ${data.name}\n\n> ${data.tagline}\n` : `# ${data.name}\n`);
 
   // Translation Disclaimer (for non-default languages)
   if (currentLang !== 'en') {
@@ -86,7 +91,8 @@ export function assembleReadme(data) {
   // 4. Quick Start (≤ 5 commands)
   if (data.quickStartCommands && data.quickStartCommands.length > 0) {
     const cmds = data.quickStartCommands.slice(0, 5).join('\n');
-    sections.push(`## Quick Start\n\n\`\`\`bash\n${cmds}\n\`\`\`\n`);
+    const note = data.quickStartNote ? `${data.quickStartNote}\n\n` : '';
+    sections.push(`## Quick Start\n\n${note}\`\`\`bash\n${cmds}\n\`\`\`\n`);
   }
 
   // 5. What It Actually Does & Key Features Grid
@@ -136,37 +142,41 @@ export function assembleReadme(data) {
   if (data.limitations && data.limitations.length > 0) {
     const items = data.limitations.map(l => `- ${l}`).join('\n');
     sections.push(`## Status & Limitations\n\n${items}\n`);
-  } else {
-    sections.push(`## Status & Limitations\n\n- Active v0.x release under continuous refinement.\n- Requires Node.js >= 20.\n`);
   }
 
   // 10. Docs Index
   if (data.docLinks && data.docLinks.length > 0) {
-    const links = data.docLinks.map(dl => `- [${dl.title}](${dl.path}) — ${dl.description}`).join('\n');
+    const links = data.docLinks.map(dl => `- [${dl.title}](${dl.path})${dl.description ? ` — ${dl.description}` : ''}`).join('\n');
     sections.push(`## Documentation\n\n${links}\n`);
   }
 
-  // Star Magnet & Community Engagement Callout
+  // Optional author-requested repository callout
   if (data.starCta) {
     const customPrompt = typeof data.starCta === 'string' 
       ? data.starCta 
-      : `If **${data.name}** helps your workflow, please consider starring the repository on GitHub — it directly supports ongoing maintenance and helps other engineers discover the project!`;
+      : `You can bookmark **${data.name}** with a GitHub star if you want to find it again.`;
     sections.push(`> [!TIP]\n> **Star the Repository**: ${customPrompt}\n`);
   }
 
   // 11. Contributing
-  const contrib = data.contributingText || 'Contributions, bug reports, and ideas are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules and development setup.';
-  sections.push(`## Contributing\n\n${contrib}\n`);
+  if (data.contributingText) sections.push(`## Contributing\n\n${data.contributingText}\n`);
 
-  // 12. Security, License & Maintainers
-  const licLink = data.licensePath || 'LICENSE';
-  const maintainer = data.maintainer ? ` Maintained by ${data.maintainer}.` : '';
-  if (data.licenseType) {
-    sections.push(`## License\n\nReleased under the [${data.licenseType} License](${licLink}).${maintainer}\n`);
-  } else {
-    // Without a license file nobody may reuse the code; say so instead of claiming one.
-    sections.push(`## License\n\nTODO: choose a license (see https://choosealicense.com) and add a LICENSE file. Until then, others have no permission to use this code.${maintainer}\n`);
+  // A license name and a path are separate facts. Either may be supplied independently.
+  let license;
+  if (data.licensePath) {
+    const label = data.licenseType ? `${data.licenseType} license` : 'license file';
+    license = `See the [${label}](${data.licensePath}).`;
+  } else if (data.licenseType) {
+    license = `License: ${data.licenseType}.`;
+  } else if (data.missingLicenseFile) {
+    license = 'No license file was detected at the repository root.';
   }
+  if (license) sections.push(`## License\n\n${license}\n`);
+  if (data.author) sections.push(`## Author\n\n${data.author}\n`);
+  if (data.maintainer) sections.push(`## Maintainer\n\n${data.maintainer}\n`);
+
+  const credit = renderReadmeCredit(data.credit);
+  if (credit) sections.push(`${credit}\n`);
 
   return sections.join('\n');
 }

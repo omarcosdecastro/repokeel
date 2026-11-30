@@ -1,0 +1,26 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: RepoKeel workflow security review
+description: Compare workflow-rule counts between two local Git commits.
+author: Marcos de Castro
+inputs:
+  base:
+    description: Full pull request base commit SHA.
+    required: true
+  head:
+    description: Full commit SHA to compare with the base. The example uses the tested PR merge commit.
+    required: true
+  strict:
+    description: Fail a completed comparison if it introduces findings.
+    required: false
+    default: 'false'
+outputs:
+  introduced:
+    description: Number of introduced findings in a completed comparison.
+  persisting:
+    description: Number of findings present in both commits.
+  removed:
+    description: Number of removed findings in a completed comparison.
+runs:
+  using: node24
+  main: review.mjs

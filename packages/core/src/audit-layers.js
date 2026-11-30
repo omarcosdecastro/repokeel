@@ -5,6 +5,7 @@
  * License: MIT
  */
 
+import { hasArchitectureDiagram } from './diagram-lint.js';
 import { auditCodemap } from './codemap.js';
 import { STAGE_REQUIREMENTS } from './audit-stages.js';
 
@@ -316,7 +317,7 @@ export function auditArchitecture(evidence, stage, preset) {
   const hasArchSection = evidence.readmeContent &&
     /##\s*(architecture|how it works|como funciona|system architecture|design overview|system design|pipeline|arquitetura)/i.test(evidence.readmeContent);
   const hasArchSvg = evidence.svgFiles && evidence.svgFiles.some(f => /architecture\.svg|arch\.svg|machine\.svg|flow\.svg/i.test(f));
-  const hasMermaidArch = evidence.hasMermaidDiagram || (evidence.readmeContent && /```mermaid[\s\S]*?(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram)[\s\S]*?```/i.test(evidence.readmeContent));
+  const hasMermaidArch = evidence.hasMermaidDiagram || (evidence.readmeContent && hasArchitectureDiagram(evidence.readmeContent));
 
   if (!hasArchSection && !hasArchSvg && !hasMermaidArch && preset !== 'profile' && stage !== 'seed') {
     findings.push({

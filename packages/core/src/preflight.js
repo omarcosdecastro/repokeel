@@ -1,5 +1,5 @@
 /**
- * @fileoverview RepoKeel Pre-Flight Publication Gate & Conversion Engine
+ * @fileoverview RepoKeel local preflight checks and advisory README presentation signals
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { detectProject } from './detector.js';
 import { auditRepository } from './auditor.js';
 import { scanForSecrets } from './secrets.js';
+import { evaluateReadmePresentation } from './readme-presentation.js';
 
 /**
  * @typedef {Object} HardGateResult
@@ -28,7 +29,7 @@ import { scanForSecrets } from './secrets.js';
 
 /**
  * @typedef {Object} PreflightReport
- * @property {'APPROVED_FOR_PUBLISH' | 'BLOCKED' | 'DEFERRED'} verdict
+ * @property {'APPROVED_FOR_PUBLISH' | 'BLOCKED'} verdict
  * @property {string} summary
  * @property {HardGateResult[]} hardGates
  * @property {boolean} allHardGatesPassed
@@ -40,81 +41,17 @@ import { scanForSecrets } from './secrets.js';
  */
 
 /**
- * Evaluates the Conversion Psychology Index (CPI) of a repository.
- * Evaluates factors that drive developer trust, adoption, and GitHub stars.
- * @param {import('./types.js').ProjectEvidence} evidence 
+ * Evaluates observable README presentation signals, not conversion or adoption.
+ * The exported name and numeric schema remain stable for existing callers.
+ * @param {import('./types.js').ProjectEvidence} evidence
  * @returns {ConversionScore}
  */
 export function evaluateConversionPsychology(evidence) {
-  const content = evidence.readmeContent || '';
-  const criteria = {};
-
-  // 1. Above-The-Fold Clarity (Hero SVG + single H1 + crisp tagline) - 25 pts
-  const hasHeroSvg = evidence.structure.rootFiles.some(f => /hero\.svg$/i.test(f)) ||
-    evidence.structure.rootFiles.includes('assets');
-  const hasSingleH1 = evidence.readmeH1Count === 1;
-  const hasTagline = content.includes('>') && content.indexOf('>') < 500;
-  const aboveFoldScore = (hasHeroSvg ? 10 : 0) + (hasSingleH1 ? 8 : 0) + (hasTagline ? 7 : 0);
-  criteria.aboveTheFold = {
-    score: aboveFoldScore,
-    maxScore: 25,
-    passed: aboveFoldScore >= 18,
-    hint: 'Include a clean SVG hero, a single H1, and an immediate 1-line blockquote tagline.'
-  };
-
-  // 2. Frictionless Quick Start (<= 5 commands, runnable copy-paste) - 25 pts
-  const hasQuickStart = /quick\s*start|getting\s*started/i.test(content);
-  const hasCodeBlock = /```(?:bash|sh|shell)?\s*\n[\s\S]*?```/.test(content);
-  const qsScore = (hasQuickStart ? 15 : 0) + (hasCodeBlock ? 10 : 0);
-  criteria.quickStart = {
-    score: qsScore,
-    maxScore: 25,
-    passed: qsScore === 25,
-    hint: 'Provide a Quick Start section with copy-pasteable shell commands (<= 5).'
-  };
-
-  // 3. Credibility Anchors (Architecture diagram + Status/Limitations) - 20 pts
-  const hasArch = /architecture|overview|diagram/i.test(content) || content.includes('```mermaid') || content.includes('```text');
-  const hasStatus = /status|limitations|supported/i.test(content);
-  const credScore = (hasArch ? 10 : 0) + (hasStatus ? 10 : 0);
-  criteria.credibility = {
-    score: credScore,
-    maxScore: 20,
-    passed: credScore === 20,
-    hint: 'Add an explicit Architecture section and a radical transparency Status & Limitations section.'
-  };
-
-  // 4. Social Proof & Star Anchor (Star CTA or community engagement) - 15 pts
-  const hasStarCta = /star|⭐|github discussions|sponsor/i.test(content);
-  const starScore = hasStarCta ? 15 : 5;
-  criteria.starEngagement = {
-    score: starScore,
-    maxScore: 15,
-    passed: starScore === 15,
-    hint: 'Add a tasteful star prompt or link to GitHub Discussions to invite contributor engagement.'
-  };
-
-  // 5. Scannability & Conciseness (250-1500 words, no empty placeholders) - 15 pts
-  const lengthOk = evidence.readmeWordCount >= 200 && evidence.readmeWordCount <= 1500;
-  const noPlaceholders = !/\b(TODO|TBD|Coming soon|Lorem ipsum)\b/i.test(content);
-  const scanScore = (lengthOk ? 8 : 4) + (noPlaceholders ? 7 : 0);
-  criteria.scannability = {
-    score: scanScore,
-    maxScore: 15,
-    passed: scanScore === 15,
-    hint: 'Keep README between 200 and 1500 words; offload deep technical guides to docs/.'
-  };
-
-  const totalScore = Object.values(criteria).reduce((sum, item) => sum + item.score, 0);
-
-  return {
-    score: totalScore,
-    criteria
-  };
+  return evaluateReadmePresentation(evidence);
 }
 
 /**
- * Runs the comprehensive Pre-Flight Publication Gate on a repository.
+ * Runs local preflight checks. A pass is not publication authorization.
  * @param {string} rootDir 
  * @param {Object} [options]
  * @param {import('./types.js').Stage} [options.stage='public']
@@ -133,22 +70,22 @@ export async function runPreflight(rootDir, options = {}) {
   const blockers = [];
   const recommendations = [];
 
-  // ── GATE 1: Zero Secrets & Credentials ──
+  // ── GATE 1: Configured secret patterns ──
   const passedSecrets = secrets.length === 0;
   hardGates.push({
     id: 'HG_SECRETS',
-    name: 'Zero Secrets & Exposed Credentials',
+    name: 'Secret Pattern Scan',
     passed: passedSecrets,
     details: passedSecrets 
-      ? 'No sensitive credentials, API keys, or exposed .env files detected.'
+      ? 'No configured secret patterns or active .env files found in scanned files; excluded files are not checked.'
       : `Detected ${secrets.length} potential credential leaks.`,
     violations: secrets.map(s => `${s.file}:${s.line} (${s.type})`)
   });
   if (!passedSecrets) {
-    blockers.push(`Remove or gitignore ${secrets.length} detected secret(s) / .env file(s).`);
+    blockers.push(`Inspect and remove ${secrets.length} detected secret(s) / active .env file(s); rotate exposed credentials.`);
   }
 
-  // ── GATE 2: Clean Working Tree & Git Hygiene ──
+  // ── GATE 2: Root junk files ──
   let gitignoreContent = '';
   if (evidence.structure.rootFiles.includes('.gitignore')) {
     try {
@@ -168,40 +105,40 @@ export async function runPreflight(rootDir, options = {}) {
   const passedTree = badFiles.length === 0;
   hardGates.push({
     id: 'HG_CLEAN_TREE',
-    name: 'Clean Working Tree & Git Hygiene',
+    name: 'Root Junk File Check',
     passed: passedTree,
     details: passedTree 
-      ? 'Working tree is clean of OS junk, unignored logs, and unignored node_modules.'
-      : `Found ${badFiles.length} unignored transient/junk file(s).`,
+      ? 'No flagged root OS junk or loose log files found; this check does not inspect Git status.'
+      : `Found ${badFiles.length} flagged root transient/junk file(s).`,
     violations: badFiles
   });
   if (!passedTree) {
-    blockers.push(`Clean or gitignore unignored junk files: ${badFiles.join(', ')}.`);
+    blockers.push(`Review and remove flagged root junk files: ${badFiles.join(', ')}.`);
   }
 
-  // ── GATE 3: License Integrity ──
+  // ── GATE 3: License file presence ──
   const passedLicense = !!evidence.license;
   hardGates.push({
     id: 'HG_LICENSE',
-    name: 'License Integrity',
+    name: 'License File Presence',
     passed: passedLicense,
     details: passedLicense 
-      ? `Valid license file found (${evidence.license.type}).`
-      : 'No LICENSE or LICENSE.md found in repository.'
+      ? `License file detected (${evidence.license.path}); license terms and legal suitability are not validated.`
+      : 'No recognized license file found in repository.'
   });
   if (!passedLicense) {
-    blockers.push('Repository must include a valid LICENSE file before public release.');
+    blockers.push('Add an author-selected license file to satisfy the local license presence check.');
   }
 
-  // ── GATE 4: Factual Signal, Grounded Claims & Zero Orphan Badges ──
+  // ── GATE 4: Recognized README evidence ──
   const signalFindings = auditFindings.filter(f => f.layer === 'signal' && f.severity === 'error');
   const passedSignal = signalFindings.length === 0;
   hardGates.push({
     id: 'HG_EVIDENCE_TRUTH',
-    name: 'Factual Signals, Grounded Claims & Zero Orphan Badges',
+    name: 'Recognized README Evidence Checks',
     passed: passedSignal,
     details: passedSignal 
-      ? 'All README status badges and repo:// Grounded Claims are corroborated by disk evidence.'
+      ? 'No signal-layer errors found for recognized badges and repo:// references; live CI or registry state is not verified.'
       : `Found ${signalFindings.length} uncorroborated badge(s) or broken Grounded Claim(s).`,
     violations: signalFindings.map(f => f.message)
   });
@@ -209,15 +146,15 @@ export async function runPreflight(rootDir, options = {}) {
     blockers.push(`Reconcile unbacked badges or broken Grounded Claims: ${signalFindings.map(f => f.title).join(', ')}.`);
   }
 
-  // ── GATE 5: Link & Asset Integrity ──
+  // ── GATE 5: Relative Markdown links ──
   const linkFindings = auditFindings.filter(f => f.id === 'CONTENT_BROKEN_LINKS');
   const passedLinks = linkFindings.length === 0;
   hardGates.push({
     id: 'HG_LINK_INTEGRITY',
-    name: 'Internal Link & Asset Integrity',
+    name: 'Relative Markdown Link Check',
     passed: passedLinks,
     details: passedLinks 
-      ? 'Zero broken relative links detected in README.md.'
+      ? 'No broken relative Markdown links detected in the selected README; external URLs are not checked.'
       : `Found ${evidence.brokenRelativeLinks.length} broken relative link(s).`,
     violations: evidence.brokenRelativeLinks
   });
@@ -231,10 +168,10 @@ export async function runPreflight(rootDir, options = {}) {
     blockers.push(gf.message);
   }
 
-  // Conversion Psychology Index (CPI)
+  // Advisory presentation signals never affect the verdict.
   const conversionIndex = evaluateConversionPsychology(evidence);
   if (conversionIndex.score < 75 && stage !== 'seed') {
-    recommendations.push(`Conversion score is ${conversionIndex.score}/100. Enhance above-the-fold clarity and quick start to maximize stars.`);
+    recommendations.push(`README presentation signals: ${conversionIndex.score}/100 (advisory). Review the criterion hints; the score does not predict stars or adoption.`);
   }
 
   const allHardGatesPassed = hardGates.every(g => g.passed);
@@ -246,9 +183,9 @@ export async function runPreflight(rootDir, options = {}) {
 
   let summary = '';
   if (verdict === 'APPROVED_FOR_PUBLISH') {
-    summary = `Repository passes all 5 Hard Gates and meets '${stage.toUpperCase()}' governance standards. Conversion Psychology Index is ${conversionIndex.score}/100. Ready for publication.`;
+    summary = `Repository passes 5/5 local preflight checks and the checked '${stage.toUpperCase()}' governance requirements. README presentation signals: ${conversionIndex.score}/100 (advisory). This is not publication authorization or proof of release readiness.`;
   } else {
-    summary = `Publication BLOCKED: ${blockers.length} issue(s) require resolution before release.`;
+    summary = `Local preflight BLOCKED: ${blockers.length} issue(s) require resolution for these checks to pass.`;
   }
 
   return {

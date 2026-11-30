@@ -1,6 +1,6 @@
 /**
  * @fileoverview RepoKeel Curated Launch Channels Directory & Distribution Taxonomy
- * Adapted from naxiaoduo/1000UserGuide (4000+ stars) with clean-room curation.
+ * Candidate index adapted from naxiaoduo/1000UserGuide; verify current platform terms before use.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -64,7 +64,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Open source contributors, maintainers, and privacy-conscious users',
     cost: 'free',
     recommendedStage: 'phase-1',
-    submissionTips: 'Highlight license (MIT/Apache/GPL), self-hosting capabilities, zero telemetry, and how community members can contribute.'
+    submissionTips: 'Describe only verified licensing, hosting and data handling details. Link the evidence and contribution instructions.'
   },
   {
     id: 'dev-to',
@@ -72,7 +72,7 @@ export const LAUNCH_CHANNELS = [
     category: 'developer-communities',
     url: 'https://dev.to',
     submissionUrl: 'https://dev.to/new',
-    targetAudience: 'Active developer blogging ecosystem with high SEO indexing',
+    targetAudience: 'Developers reading and writing technical articles',
     cost: 'free',
     recommendedStage: 'phase-1',
     submissionTips: 'Write a tutorial or "Why I built X" article. Use tags like #opensource, #showdev, #javascript. Include code snippets and repository CTA.'
@@ -121,7 +121,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Global product enthusiasts, investors, early tech adopters, and journalists',
     cost: 'free',
     recommendedStage: 'phase-2',
-    submissionTips: 'Launch at 00:01 AM PT on Tuesday/Wednesday. Prepare 5 gallery assets (1270x760), a 1-minute video demo, and an authentic maker first-comment.'
+    submissionTips: 'Check current eligibility and asset requirements. Show an actual demo and describe its limits; schedule when you can answer questions.'
   },
   {
     id: 'betalist',
@@ -132,7 +132,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Early adopters looking to test pre-launch products and beta software',
     cost: 'freemium',
     recommendedStage: 'phase-2',
-    submissionTips: 'Submit early during beta stage. Free review queue takes 2-4 weeks; fast-track option available.'
+    submissionTips: 'Check current beta eligibility, review queue and pricing before preparing a submission.'
   },
   {
     id: 'peerlist',
@@ -178,7 +178,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Developers looking for vetted open source libraries sorted by language/ecosystem',
     cost: 'free',
     recommendedStage: 'phase-3',
-    submissionTips: 'Indexed automatically from GitHub when repository exhibits consistent stars, releases, and clear topic tags.'
+    submissionTips: 'Check current listing and indexing criteria. Supply accurate language, category and repository information.'
   },
   {
     id: 'awesome-lists',
@@ -210,10 +210,10 @@ export const LAUNCH_CHANNELS = [
     category: 'ai-aggregators',
     url: 'https://theresanaiforthat.com',
     submissionUrl: 'https://theresanaiforthat.com/submit/',
-    targetAudience: 'Over 2 million monthly visitors seeking AI tools and autonomous agents',
+    targetAudience: 'People seeking AI tools and autonomous agents',
     cost: 'freemium',
     recommendedStage: 'phase-3',
-    submissionTips: 'Essential for repositories involving AI, agents, or LLMs. Tag precise task categories.'
+    submissionTips: 'Consider only when the tool fits the directory criteria. Describe the actual task and confirm current terms.'
   },
   {
     id: 'futurepedia',
@@ -232,7 +232,7 @@ export const LAUNCH_CHANNELS = [
     category: 'ai-aggregators',
     url: 'https://www.toolify.ai',
     submissionUrl: 'https://www.toolify.ai/submit',
-    targetAudience: 'Global AI directory with high search volume and automated indexing',
+    targetAudience: 'People browsing AI tools by task and category',
     cost: 'freemium',
     recommendedStage: 'phase-3',
     submissionTips: 'Highlight API availability, open source status, and primary use cases.'
@@ -248,7 +248,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Bootstrapped founders, solo developers, and revenue-focused builders',
     cost: 'free',
     recommendedStage: 'phase-1',
-    submissionTips: 'Create a product page, then publish milestone posts detailing technical progress and star milestones.'
+    submissionTips: 'Check posting rules, then share a reproducible example or a documented engineering lesson if relevant.'
   },
   {
     id: 'microlaunch',
@@ -259,7 +259,7 @@ export const LAUNCH_CHANNELS = [
     targetAudience: 'Indie developers and micro-startup community',
     cost: 'free',
     recommendedStage: 'phase-2',
-    submissionTips: '30-day continuous upvoting competition for micro startups and open source tools.'
+    submissionTips: 'Check current showcase rules, eligibility and pricing. Share an actual product example without coordinating votes.'
   }
 ];
 

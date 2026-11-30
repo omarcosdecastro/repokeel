@@ -5,8 +5,8 @@
  * License: MIT
  */
 
-import { assembleReadme } from '@repokeel/content';
-import { generateGovernanceFiles } from '@repokeel/governance';
+import { assembleReadme, renderReadmeCredit, README_PRECEDENCE } from '@repokeel/content';
+import { generateGovernanceFiles, getRequiredFilesForStage, projectCommandGroups } from '@repokeel/governance';
 import {
   renderHeroSvg,
   renderProofStripSvg,
@@ -20,6 +20,19 @@ import {
 } from '@repokeel/identity';
 import { getCIWorkflow, getRenovateConfig, getChangesetsConfig } from '@repokeel/lifecycle';
 import { getPreset } from '@repokeel/presets';
+import { scanFences } from './markdown-gfm.js';
+
+function detectReadmeCredit(markdown) {
+  if (!markdown?.includes('repokeel:credit')) return 'off';
+  const modes = new Set();
+  scanFences(markdown, line => {
+    if (line === renderReadmeCredit('source')) modes.add('source');
+    if (line === renderReadmeCredit('visible')) modes.add('visible');
+  });
+  return modes.size === 1 ? [...modes][0] : 'off';
+}
+
+const readmeNames = new Set(README_PRECEDENCE.map(name => name.toLowerCase()));
 
 /**
  * Plans changes required to align a repository with a target preset and stage.
@@ -27,8 +40,13 @@ import { getPreset } from '@repokeel/presets';
  * @param {Object} [options]
  * @param {import('./types.js').PresetName} [options.preset='library']
  * @param {import('./types.js').Stage} [options.stage]
- * @param {string} [options.author='Marcos de Castro']
- * @param {string} [options.ownerHandle]
+ * @param {string} [options.author]
+ * @param {string} [options.ownerHandle] Confirmed code owner
+ * @param {string} [options.repoUrl] Confirmed public GitHub repository URL
+ * @param {string} [options.securityEmail]
+ * @param {string} [options.conductEmail]
+ * @param {string} [options.discussionsUrl] Confirmed GitHub Discussions URL
+ * @param {'source' | 'visible' | 'off'} [options.credit] Optional attribution for the README generator
  * @returns {import('./types.js').PlanResult}
  */
 export function planRepository(evidence, options = {}) {
@@ -37,8 +55,6 @@ export function planRepository(evidence, options = {}) {
   const name = evidence.name || 'repokeel-project';
   // Never default to RepoKeel's own author: a LICENSE copyright line must name the real holder.
   const author = options.author || evidence.author;
-  const remoteOwner = /github\.com[:/]([^/]+)\//.exec(evidence.gitRemote || '');
-  const ownerHandle = options.ownerHandle || (remoteOwner ? remoteOwner[1] : undefined);
 
   /** @type {import('./types.js').PlannedFile[]} */
   const files = [];
@@ -48,8 +64,7 @@ export function planRepository(evidence, options = {}) {
   const theme = extractTheme(evidence);
   const heroSvg = renderHeroSvg({
     title: name,
-    tagline: evidence.description || presetDef.description,
-    domainBadge: presetDef.title.toUpperCase(),
+    tagline: evidence.description,
     theme
   });
   const tagline = evidence.description || '';
@@ -61,8 +76,8 @@ export function planRepository(evidence, options = {}) {
     reason: 'Deterministic project-derived SVG hero'
   });
 
-  // Proof strip: only facts the repository proves (license file, version, workflows, tests, stage).
-  const signals = deriveProofSignals(evidence, stage);
+  // The selected target stage is a planning choice, not evidence of maturity.
+  const signals = deriveProofSignals(evidence);
   if (signals.length) {
     files.push({
       relativePath: 'assets/proof-strip.svg',
@@ -92,50 +107,66 @@ export function planRepository(evidence, options = {}) {
   }
 
   // 2. Canonical README.md
+  const required = getRequiredFilesForStage(stage);
+  const existingGuide = evidence.contributingPath || (evidence.governanceFiles?.['CONTRIBUTING.md'] ? 'CONTRIBUTING.md' : undefined);
+  const contributingPath = existingGuide || (required.includes('CONTRIBUTING.md') ? 'CONTRIBUTING.md' : undefined);
+  const projectInfo = {
+    name,
+    description: tagline,
+    author,
+    ownerHandle: options.ownerHandle,
+    repoUrl: options.repoUrl,
+    securityEmail: options.securityEmail,
+    conductEmail: options.conductEmail,
+    discussionsUrl: options.discussionsUrl,
+    hasDocs: evidence.hasDocs,
+    pytestSource: evidence.pytestSource,
+    installPythonProject: evidence.installPythonProject,
+    scripts: evidence.scripts,
+    packageManager: evidence.packageManager,
+    makeTargets: evidence.makeTargets,
+    rootFiles: evidence.structure.rootFiles,
+    contributingPath: existingGuide
+  };
+  const commands = projectCommandGroups(projectInfo);
+  const quickStart = commands.find((group) => group.quickStart.length);
+  if (!tagline) warnings.push('Project description missing. Add one sentence explaining what the project does and who uses it.');
+  if (!quickStart) warnings.push('No quick start detected. Add a documented example that a contributor can run from a fresh checkout.');
+  const writeMit = String(options.license || '').toUpperCase() === 'MIT';
+  const license = evidence.license || (writeMit && required.includes('LICENSE') ? { type: 'MIT', path: 'LICENSE' } : undefined);
+  const existingReadme = evidence.hasReadme || evidence.structure.rootFiles.some(file => readmeNames.has(file.toLowerCase()));
+  const credit = options.credit ?? (existingReadme ? detectReadmeCredit(evidence.readmeContent) : 'source');
   const readmeContent = assembleReadme({
     name,
-    tagline: tagline || 'TODO: one sentence on what this project does and for whom.',
+    tagline,
     heroPath: 'assets/hero.svg',
     heroAlt: tagline ? `${name}: ${tagline}` : name,
     proofStripPath: signals.length ? 'assets/proof-strip.svg' : undefined,
     proofStripAlt: proofStripAlt(signals),
     architectureSvgPath: archNodes ? 'assets/architecture.svg' : undefined,
     architectureAlt: archNodes ? `${name} layout: ${describeArchitecture(archNodes)}` : undefined,
-    architectureMap: describeArchitecture(archNodes) || 'TODO: describe the main parts and how a request flows through them, or run `repokeel codemap build`.',
-    whyBullets: presetDef.defaultWhy,
-    quickStartCommands: presetDef.defaultQuickStart(name),
-    // RepoKeel cannot know a project's features: it leaves marked gaps that `repokeel audit` blocks until filled.
-    whatItDoes: tagline || 'TODO: say what a user can do with this project, in one or two plain sentences.',
-    featuresGrid: [
-      { title: 'TODO: feature', impact: 'TODO: what the user gains, with a link to the code or docs that prove it.' }
-    ],
-    starCta: true,
-    limitations: presetDef.defaultLimitations,
-    contributingText: 'Contributions and proposals are welcome. Follow the instructions in [CONTRIBUTING.md](CONTRIBUTING.md).',
-    licenseType: evidence.license ? evidence.license.type : undefined,
-    licensePath: 'LICENSE',
-    maintainer: author
+    architectureMap: describeArchitecture(archNodes),
+    quickStartNote: quickStart ? [`Run from the directory containing \`${quickStart.source}\`.`, quickStart.note].filter(Boolean).join(' ') : undefined,
+    quickStartCommands: quickStart?.quickStart,
+    docLinks: evidence.hasDocs ? [{ title: 'Browse the project documentation', path: 'docs/' }] : undefined,
+    contributingText: contributingPath ? `See the [contribution guide](${contributingPath}).` : undefined,
+    licenseType: license?.type === 'Custom' ? undefined : license?.type,
+    licensePath: license?.path,
+    missingLicenseFile: !license,
+    author: options.author || evidence.manifestAuthor,
+    credit
   });
 
   files.push({
     relativePath: 'README.md',
     content: readmeContent,
     action: evidence.hasReadme ? 'update' : 'create',
-    reason: 'Canonical 12-section README hub'
+    reason: 'README from detected repository facts and available guides'
   });
 
   // 3. Governance files
   const govFiles = generateGovernanceFiles(stage, {
-    name,
-    description: evidence.description || presetDef.description,
-    author,
-    ownerHandle,
-    scripts: evidence.scripts,
-    packageManager: evidence.packageManager,
-    makeTargets: evidence.makeTargets,
-    rootFiles: evidence.structure?.rootFiles,
-    dirs: evidence.topDirs,
-    hasDocs: evidence.hasDocs,
+    ...projectInfo,
     agentsTemplate: options.agents === 'full' ? 'full' : 'lean'
   });
 
@@ -143,9 +174,19 @@ export function planRepository(evidence, options = {}) {
   // stages the template next to it for comparison. A license is a legal choice, so RepoKeel writes one
   // only when asked (--license MIT) and never replaces an existing one.
   for (const [relPath, content] of Object.entries(govFiles)) {
+    if (relPath === 'CONTRIBUTING.md' && existingGuide !== relPath && existingGuide) continue;
     const exists = Boolean(evidence.governanceFiles?.[relPath]) || (relPath === 'LICENSE' && Boolean(evidence.license));
-    if (relPath === 'LICENSE' && !exists && String(options.license || '').toUpperCase() !== 'MIT') {
-      warnings.push('No LICENSE: without one, nobody may legally reuse the code. Choosing a license is your decision (https://choosealicense.com); run with --license MIT to have RepoKeel write the MIT text, or add another license yourself.');
+    if (relPath === 'LICENSE' && !exists && !writeMit) {
+      warnings.push('No root license file detected. To add a license, choose its terms (https://choosealicense.com) or pass --license MIT for the MIT text.');
+      continue;
+    }
+    if (relPath === 'LICENSE' && evidence.license) {
+      files.push({
+        relativePath: evidence.license.path,
+        content: evidence.license.content ?? 'Refer to the existing project license for its terms.\n',
+        action: 'noop',
+        reason: 'Keep the existing project license'
+      });
       continue;
     }
     files.push({
@@ -158,12 +199,21 @@ export function planRepository(evidence, options = {}) {
 
   // 4. Lifecycle files (Workflows, Renovate, Changesets)
   if (presetDef.requiresCI && !evidence.hasWorkflows) {
-    files.push({
-      relativePath: '.github/workflows/ci.yml',
-      content: getCIWorkflow(evidence.manifestType, evidence.isMonorepo, { packageManager: evidence.packageManager }),
-      action: 'create',
-      reason: 'Automated CI test workflow'
+    const workflow = getCIWorkflow(evidence.manifestType || 'unknown', evidence.isMonorepo, {
+      packageManager: evidence.packageManager,
+      rootFiles: projectInfo.rootFiles,
+      nodeVersionFile: evidence.nodeVersionFile,
+      pythonVersionFile: evidence.pythonVersionFile,
+      pnpmMajor: evidence.pnpmMajor,
+      pytestSource: evidence.pytestSource,
+      installPythonProject: evidence.installPythonProject,
+      verification: commands.find((group) => group.source === 'package.json')?.verification
     });
+    if (workflow) {
+      files.push({ relativePath: '.github/workflows/ci.yml', content: workflow, action: 'create', reason: 'Run the project check in GitHub Actions' });
+    } else {
+      warnings.push('CI workflow omitted. Document the setup and verification command for a fresh checkout, then add a workflow that runs that check.');
+    }
   }
 
   if (stage === 'community' || stage === 'governed') {

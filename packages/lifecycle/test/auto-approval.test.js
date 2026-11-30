@@ -80,6 +80,9 @@ test('packages/lifecycle/auto-approval: dependency updates allow lockfile touch 
   const ok = evaluateAutoApproval(smallFix(dep));
   assert.equal(ok.decision, 'fast-lane', ok.reasons.join(' | '));
   assert.equal(ok.humanApprovalStillRequired, false);
+  assert.equal(ok.mergeRisk.level, 'low');
+  const mixed = evaluateAutoApproval(smallFix({ ...dep, pr: { changedFiles: ['package.json', 'src/title.js'] } }));
+  assert.equal(mixed.decision, 'hold', 'source edits do not qualify for the dependency-only exception');
   const major = evaluateAutoApproval(smallFix({ ...dep, dependencyChanges: [{ name: 'lodash', from: '4.0.0', to: '5.0.0', type: 'prod' }] }));
   assert.ok(major.reasons.some(x => x.startsWith('dependency-major')));
   const unpinned = evaluateAutoApproval(smallFix({ ...dep, dependencyChanges: [{ name: 'x', from: '1.0.0', to: 'latest', type: 'dev' }] }));
@@ -101,11 +104,12 @@ test('packages/lifecycle/auto-approval: approve mode, receipt revalidation and p
 });
 
 test('packages/lifecycle/auto-approval: session bundles never half-approve split or cross-repo changes', () => {
-  const ok = evaluateAutoApproval(smallFix());
-  const held = evaluateAutoApproval(smallFix({ findings: null }));
-  assert.equal(evaluateSessionBundle([{ id: '1', repo: 'a', result: ok }, { id: '2', repo: 'a', result: ok }]).decision, 'fast-lane');
-  assert.equal(evaluateSessionBundle([{ id: '1', repo: 'a', result: ok }, { id: '2', repo: 'a', result: held }]).decision, 'hold');
-  const cross = evaluateSessionBundle([{ id: '1', repo: 'api', result: ok }, { id: '2', repo: 'web', result: ok }]);
+  const member = id => ({ id, repo: 'acme/app', headSha: SHA, result: evaluateAutoApproval(smallFix({ pr: { id } })) });
+  const first = member(1);
+  const second = member('2');
+  assert.equal(evaluateSessionBundle([first, second]).decision, 'fast-lane');
+  assert.equal(evaluateSessionBundle([first, { ...second, result: evaluateAutoApproval(smallFix({ findings: null })) }]).decision, 'hold');
+  const cross = evaluateSessionBundle([first, { ...second, repo: 'web' }]);
   assert.equal(cross.decision, 'hold');
   assert.equal(cross.crossRepo, true);
   assert.equal(evaluateSessionBundle([]).decision, 'hold');
@@ -137,4 +141,87 @@ test('packages/lifecycle/auto-approval: tolerates blank, malformed and oversized
   const r = evaluateAutoApproval(smallFix({ pr: { changedFiles: huge }, findings: Array.from({ length: 5000 }, () => ({ severity: 'info' })) }));
   assert.equal(r.decision, 'hold');
   assert.ok(r.reasons.some(x => x.startsWith('blast-radius')));
+});
+
+test('incomplete evidence and invalid policy cannot enter the fast lane', () => {
+  const cases = [
+    smallFix({ findings: [null] }), smallFix({ findings: [['info']] }),
+    smallFix({ findings: [{ severity: 'info' }] }),
+    smallFix({ findings: [{ severity: 'unknown', category: 'style' }], policy: { maxFindingSeverity: 'critical' } }),
+    smallFix({ findings: [{ severity: 'info', category: ' migrations ' }] }),
+    smallFix({ policy: { requireTestsOnHeadSha: false }, evidence: {} }),
+    smallFix({ policy: { requireIndependentReviewer: false }, pr: { reviewer: 'agent-bot' } }),
+    smallFix({ pr: { reviewer: ' AGENT-BOT ', author: 'agent-bot' } }),
+    smallFix({ pr: { repo: '   ' } }), smallFix({ pr: { reviewer: {} } }),
+    smallFix({ policy: { scope: { denyRepos: 'acme/*' } } }),
+    smallFix({ policy: { scope: { denyAuthor: ['agent-bot'] } } }), smallFix({ policy: { maxChangedFile: 0 } }),
+    smallFix({ policy: { maxMergeRiskScore: 2 } }), smallFix({ policy: { maxChangedLines: Infinity } }),
+    smallFix({ pr: { changedFiles: [null] } }), smallFix({ pr: { changedFiles: [' '] } }),
+    smallFix({ pr: { additions: NaN } }), smallFix({ pr: { additions: -8 } }),
+    smallFix({ pr: { deletions: undefined } }), smallFix({ pr: { lineStatsKnown: false } }),
+    smallFix({ dependencyChanges: [null] }), smallFix({ dependencyChanges: [{}] }), null
+  ];
+  for (const input of cases) assert.equal(evaluateAutoApproval(input).decision, 'hold', JSON.stringify(input));
+  const incomplete = evaluateAutoApproval(smallFix({ pr: { additions: undefined } }));
+  assert.equal(incomplete.mergeRisk.score, null);
+  assert.equal(incomplete.mergeRisk.level, 'unknown');
+  assert.ok(incomplete.reasons.some(r => r.startsWith('merge-risk')));
+  assert.equal(evaluateAutoApproval(smallFix({ pr: { isAgentAuthored: undefined } })).humanApprovalStillRequired, true);
+  for (const length of [7, 39, 41, 63, 65]) {
+    const sha = 'a'.repeat(length);
+    assert.equal(evaluateAutoApproval(smallFix({ pr: { headSha: sha }, evidence: { testsPassed: true, testedSha: sha } })).decision, 'hold');
+  }
+  for (const length of [40, 64]) {
+    const sha = 'a'.repeat(length);
+    assert.equal(evaluateAutoApproval(smallFix({ pr: { headSha: sha }, evidence: { testsPassed: true, testedSha: sha } })).decision, 'fast-lane');
+    const zero = '0'.repeat(length);
+    assert.equal(evaluateAutoApproval(smallFix({ pr: { headSha: zero }, evidence: { testsPassed: true, testedSha: zero } })).decision, 'hold');
+  }
+});
+
+test('every session member must have a decision and repository identity', () => {
+  const member = { id: '1', repo: 'acme/app', result: evaluateAutoApproval(smallFix()) };
+  for (const incomplete of [null, { id: '2', repo: 'acme/app' }, { ...member, repo: '' },
+    { ...member, result: { decision: 'fast-lane' } }, { ...member, repo: 'different' }, { ...member, result: {} }, { ...member, result: { decision: 'hold' } }]) {
+    assert.equal(evaluateSessionBundle([member, incomplete]).decision, 'hold');
+  }
+});
+
+test('calibration preserves unusable records and rejects invalid thresholds', () => {
+  const good = { repokeel: 'hold', human: 'changes-requested' };
+  const rows = Array(30).fill(good);
+  const mixed = computeShadowCalibration([...rows, {}]);
+  assert.equal(mixed.invalidRecords, 1);
+  assert.equal(mixed.samples, 30);
+  assert.equal(mixed.readyToPromote, false);
+  for (const opts of [{ minSamples: 0 }, { minSamples: NaN }, { minAgreement: -1 }, { minAgreement: Infinity }]) {
+    assert.equal(computeShadowCalibration(rows, opts).readyToPromote, false);
+  }
+  const borderline = computeShadowCalibration([...Array(1799).fill(good), ...Array(201).fill({ repokeel: 'hold', human: 'approved' })]);
+  assert.equal(borderline.readyToPromote, false, 'rounding cannot satisfy the agreement threshold');
+});
+
+test('session receipts match current PR number, repository, commit and trusted policy', () => {
+  const result = evaluateAutoApproval(smallFix({ pr: { id: 9 }, policy: { mode: 'approve' } }));
+  const current = { id: '9', repo: 'acme/app', headSha: SHA, result };
+  const policy = { mode: 'approve' };
+  assert.equal(evaluateSessionBundle([current], policy).decision, 'fast-lane');
+  assert.equal(evaluateSessionBundle([current]).decision, 'hold');
+  assert.equal(evaluateSessionBundle([current, current], policy).decision, 'hold');
+  for (const changed of [{ headSha: SHA2 }, { headSha: undefined }, { repo: 'acme/web' }, { id: 10 }, { id: '' },
+    { id: '0' }, { id: '1e1' }, { id: '0'.repeat(100000) },
+    { result: evaluateAutoApproval(smallFix({ policy })) }]) {
+    const held = evaluateSessionBundle([{ ...current, ...changed }], policy);
+    assert.equal(held.decision, 'hold');
+    assert.ok(held.reasons.length);
+  }
+});
+
+test('approval details containing human text stay in a single Markdown table cell', () => {
+  const result = evaluateAutoApproval(smallFix({ pr: { reviewer: 'Ana\\\\|Ops\\nEditorial <team>'.replace('\\n', '\n') } }));
+  const markdown = formatApprovalReceipt(result);
+  const row = markdown.split('\n').find(line => line.startsWith('| independent-reviewer '));
+  assert.equal(row.split('|').length, 5);
+  assert.ok(row.includes('Editorial &#60;team&#62;'));
+  assert.ok(row.includes('&#92;&#124;'));
 });

@@ -24,10 +24,14 @@ export function deriveProofSignals(evidence = {}, stage) {
   if (evidence.version) signals.push({ label: 'Version', value: String(evidence.version) });
   if (evidence.hasWorkflows) {
     const n = (evidence.workflowFiles || []).length;
-    signals.push({ label: 'CI', value: n > 1 ? `${n} workflows` : 'GitHub Actions' });
+    signals.push({ label: 'Actions', value: n > 1 ? `${n} workflows` : 'workflow present' });
   }
-  if (evidence.hasTests) signals.push({ label: 'Tests', value: 'included' });
-  if (stage) signals.push({ label: 'Stage', value: String(stage).toUpperCase() });
+  if (evidence.testPaths?.length) {
+    signals.push({ label: 'Test directory', value: `${evidence.testPaths[0]}/` });
+  } else if (evidence.hasTests && typeof evidence.scripts?.test === 'string' && evidence.scripts.test.trim()) {
+    signals.push({ label: 'Test script', value: 'declared' });
+  }
+  if (stage) signals.push({ label: 'Target stage', value: String(stage).toUpperCase() });
   return signals;
 }
 
@@ -49,7 +53,7 @@ function shortList(items, max = 3) {
  * @returns {{id: string, label: string, items: string[], type: string}[] | null} null when nothing is known
  */
 export function deriveArchitectureNodes(evidence = {}, name = 'project') {
-  const root = new Set(evidence.structure?.rootFiles || []);
+  const root = new Set(evidence.topDirs ?? evidence.structure?.rootFiles ?? []);
   const entry = ENTRY_DIRS.filter((d) => root.has(d)).map((d) => `${d}/`);
   const packages = (evidence.workspacePackages || []).map((p) => p.split('/').pop()).filter(Boolean);
   const code = packages.length ? packages : SOURCE_DIRS.filter((d) => root.has(d)).map((d) => `${d}/`);
@@ -72,7 +76,7 @@ export function describeArchitecture(nodes) {
   const bits = [];
   if (part('entry')) bits.push(`entry points live in ${part('entry')}`);
   bits.push(`the code lives in ${part('code')}`);
-  if (part('checks')) bits.push(`checks run from ${part('checks')}`);
+  if (part('checks')) bits.push(`check locations include ${part('checks')}`);
   const text = bits.join('; ');
   return text.charAt(0).toUpperCase() + text.slice(1) + '.';
 }

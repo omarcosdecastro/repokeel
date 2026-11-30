@@ -32,7 +32,7 @@ export function renderGovernanceFile(relativePath, info) {
     case 'CODE_OF_CONDUCT.md':
       return templates.getCodeOfConductTemplate(info);
     case '.github/ISSUE_TEMPLATE/config.yml':
-      return templates.getIssueConfigTemplate();
+      return templates.getIssueConfigTemplate(info);
     case '.github/ISSUE_TEMPLATE/bug_report.yml':
       return templates.getBugReportTemplate();
     case '.github/ISSUE_TEMPLATE/feature_request.yml':

@@ -7,6 +7,7 @@
 
 export * from './types.js';
 export * from './detector.js';
+export { isProjectLicenseName } from './project-license.js';
 export * from './auditor.js';
 export * from './scorer.js';
 export * from './planner.js';
@@ -24,3 +25,4 @@ export * from './hop-circuit-breaker.js';
 export * from './event-dispatch.js';
 export * from './codemap.js';
 export * from './readme-quality.js';
+export { readCheckedBytes, readReadmeText } from './readme-file.js';

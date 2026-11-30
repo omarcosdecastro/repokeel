@@ -82,6 +82,16 @@ test('packages/content: assembler produces clean canonical README without placeh
   assert.ok(!readme.includes('## Configuration'));
 });
 
+test('assembler omits unsupported sections and keeps explicit author content', () => {
+  assert.strictEqual(assembleReadme({ name: 'draft' }), '# draft\n');
+  const content = assembleReadme({ name: 'draft', contributingText: 'Open a draft proposal.',
+    starCta: 'Bookmark this example.', maintainer: 'River', licenseType: 'MIT', usage: 'Read a local file.' });
+  for (const supplied of ['Open a draft proposal.', 'Bookmark this example.', 'River', 'MIT', 'Read a local file.']) {
+    assert.ok(content.includes(supplied));
+  }
+  assert.doesNotMatch(content, /\]\(LICENSE\)|CONTRIBUTING\.md|Active v0\.x|Requires Node\.js/);
+});
+
 test('packages/content: docs-sync extracts bloated sections to hub links', () => {
   const longParagraph = 'word '.repeat(300);
   const bloatedReadme = `
@@ -141,3 +151,38 @@ test('packages/content: docusaurus number prefix parsing and stripping', () => {
   assert.ok(frontmatter.endsWith('\n---'));
 });
 
+
+
+test('star CTA stays opt-in, preserves custom copy and uses a neutral bookmark default', () => {
+  for (const value of [undefined, false, '']) {
+    assert.doesNotMatch(assembleReadme({ name: 'sample', starCta: value }), /Bookmark|Star the Repository|starring/);
+  }
+  const defaultCopy = assembleReadme({ name: 'sample', starCta: true });
+  assert.match(defaultCopy, /bookmark/i);
+  assert.doesNotMatch(defaultCopy, /supports ongoing maintenance|helps other engineers|please consider/);
+  const custom = assembleReadme({ name: 'sample', starCta: 'Keep my custom wording.' });
+  assert.match(custom, /Keep my custom wording\./);
+});
+
+test('document frontmatter preserves each scalar and each list item on one YAML line', () => {
+  const value = 'C:\\notes\\ "Overview"\nPortuguês · 日本語\u2028Guide';
+  const fields = { title: value, description: value, sidebar_label: value, id: 'true', slug: '/v1: overview',
+    keywords: [value], tags: ['on', 'a: b'] };
+  const lines = formatDocFrontmatter(fields).split('\n');
+  for (const key of ['title', 'description', 'sidebar_label', 'id', 'slug']) {
+    assert.strictEqual(JSON.parse(lines.find(line => line.startsWith(key + ': ')).slice(key.length + 2)), fields[key]);
+  }
+  assert.deepEqual(lines.filter(line => line.startsWith('  - ')).map(line => JSON.parse(line.slice(4))), [value, 'on', 'a: b']);
+  assert.strictEqual(lines.filter(line => line === '---').length, 2);
+  assert.throws(() => formatDocFrontmatter({ tags: 'docs' }), TypeError);
+});
+
+test('docs extraction uses the same section body for the guide and its excerpt', () => {
+  const paragraph = 'ordinary prose '.repeat(260).trim();
+  const original = '# Demo\r\n\r\n## 日本語\r\n\r\n' + paragraph;
+  const { extracted, hubContent } = extractBloatedSections(original);
+  assert.equal(extracted.length, 1);
+  assert.ok(extracted[0].content.includes(paragraph));
+  assert.ok(hubContent.includes(paragraph.slice(0, 140)));
+  assert.ok(hubContent.includes('docs/日本語.md'));
+});

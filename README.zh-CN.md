@@ -1,188 +1,95 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=ca4d228c833b6d9d66922a54aa0925bff37be3730ac670e69216ebd37d686b78 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-> [!NOTE]
-> 本页是英文 README（[README.md](README.md)）的翻译。如两者不一致，以英文 README 为准。
-
-<div align="center">
-  <img src="assets/hero.svg" alt="RepoKeel：让 README 如实反映代码的仓库操作系统" width="100%" />
-</div>
-
 # RepoKeel
 
-> 仓库操作系统：创建、整理、验证、发布并持续完善 GitHub 仓库，绝不让主页对代码说谎。
+RepoKeel 是一个用于维护 GitHub 仓库的 CLI 和编程智能体技能。你可以发现 README 中过时的命令，在公开推送前检查文件，或预览智能体为项目提出的修改。
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-<div align="center">
-  <img src="assets/proof-strip.svg" alt="许可证：MIT，版本：0.1.0，CI：GitHub Actions，测试：已包含" />
-</div>
+## 看看审计能发现什么
 
-## 为什么选择
+[示例 README](examples/quick-start-drift/README.md#quick-start) 告诉新贡献者运行 `npm run dev`，但 [package.json](examples/quick-start-drift/package.json) 只定义了 `start`。RepoKeel 会在有人运行命令之前标出这一行。把 README 中的命令改为 `npm run start`，就能使用项目实际定义的脚本。
 
-- **主页如实**：防止 README 宣传未经验证的说法、没有来源的徽章或并不存在的功能。
-- **六层统一编排**：用一个引擎取代零散的单一用途工具，覆盖身份、内容、信号、治理、架构和生命周期。
-- **面向智能体的治理**：为 AI 编程助手提供严格的执行边界、确定性的预览暂存和机器可读的约定。
+![在 README.md 中，将 npm run dev 改为 npm run start，以匹配 package.json 中的脚本。](assets/quick-start-drift.svg)
 
 ## 快速开始
 
-```bash
-git clone https://github.com/omarcosdecastro/repokeel.git && cd repokeel
-corepack enable && pnpm install    # Node.js 20+; links the workspace packages
-pnpm test
-node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
-node packages/cli/bin/repokeel.js share check --path /path/to/your/repo   # before a first push
+安装 Git 和 Node.js 20 或更高版本后，即可在克隆的仓库中直接尝试 README 检查。此检查无需安装依赖，也不会执行项目脚本。
+
+```sh
+git clone https://github.com/omarcosdecastro/repokeel.git
+cd repokeel
+node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-## 功能介绍
+查找位于 `README.md:13` 的 `README_MISSING_PACKAGE_SCRIPT`。检查自己的项目时，将示例路径替换为项目本地检出目录的路径。供脚本使用时，添加 `--json`；如需让警告导致检查失败，添加 `--strict`。
 
-RepoKeel 从 6 个架构层面评估任意 GitHub 仓库，立即给出不夸张的评分和自动修复计划：
+## 分享前审查安全变更
 
-```text
-Composite Health Score: 100/100 (Stage: PUBLIC)
+| 检查 | 范围与证据 |
+| --- | --- |
+| **原生检查：`security review`** | 离线比较两个确切已提交版本之间的 GitHub 工作流和 action 配置，包括权限和不可变的 action 引用。区分新出现、持续存在和不再观察到的问题。[本地审查，以及使用可信固定版本审计器的只读 CI](docs/github-audit.md)。 |
+| **导入报告：`security summarize --file`** | 在本地读取已有的 SARIF 报告。空结果列表和扫描器运行失败是不同状态。RepoKeel 不运行扫描器。[读取报告及其执行状态](docs/security-reports.md)。 |
+| **应用代码** | GitHub CodeQL 在托管运行器上分析 JavaScript 和 TypeScript，RepoKeel 汇总报告。 [CodeQL 工作流](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
+| **发布前：`share check`** | 检查工作文件、Git 暂存区和 HEAD 中受支持的私密数据模式及原始安全报告。原始报告应保持私密；自定义文件名和旧提交需要单独审查。[分享检查及限制](docs/using-repokeel.md#check-files-before-a-public-push)。 |
 
-  Identity             [██████████] 100/100
-  Content              [██████████] 100/100
-  Signal & Trust       [██████████] 100/100
-  Governance           [██████████] 100/100
-  Architecture         [██████████] 100/100
-  Lifecycle            [██████████] 100/100
+按下文配置完整 CLI 后，在项目中比较上一个提交与 HEAD。将 `../my-project` 替换为项目的本地路径。将 SARIF 文件保存在单独的私密目录中。
 
-Audit Findings (0):
-  ✓ All 6 layers pass without any findings.
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
 ```
 
-### RepoKeel 借鉴的已有成果
+提交 PR 时，记录两个完整的版本 SHA，以及对确切提议版本运行的检查。由人工审查问题和建议的修复。原生审查读取工作流配置。请在受影响的版本上核实应用代码中的发现。
 
-- **oil-oil/beautify-github-readme**：借鉴了“先预览”的模式（整个 README 或仅资源文件），并把纯 SVG 与可搜索的 Markdown 分开。
-- **RichardLitt/standard-readme**：借鉴了标准的 12 节顺序和每节精简的写法。
-- **othneildrew/Best-README-Template**：借鉴了从问题陈述到快速开始的高效结构。
-- **kefranabg/readme-md-generator**：借鉴了从包清单和 Git 状态中自动收集证据的方法。
-- **badges/shields**：确立了徽章必须有真实来源的原则，禁止没有证据的孤立徽章。
-- **joelparkerhenderson/github-special-files-and-paths**：确立了治理文件的标准位置。
-- **cncf/project-template**：形成了社区治理的成熟度阶梯（MAINTAINERS、ADOPTERS、CONTRIBUTOR_LADDER）。
-- **microsoft/repo-templates**：借鉴了按项目类别复用模板的做法。
-- **pnpm / turborepo / nx**：借鉴了 monorepo 的工作区边界、模块化包结构和协调构建。
-- **renovatebot/renovate**：统一了依赖的自动分组和定期维护 lockfile 的方式。
-- **changesets/changesets**：确立了可验证、由人撰写的变更日志和协调的语义化版本。
+## 在你的项目中使用 RepoKeel
 
-## 架构设计
+| 你需要…… | 你会得到什么 |
+| --- | --- |
+| [为首次公开推送做准备](docs/using-repokeel.md#check-files-before-a-public-push) | 检查工作区、暂存文件和最新提交中是否有私有路径或凭据。报告会遮盖匹配的值。 |
+| [建立或修复仓库](docs/using-repokeel.md#preview-and-apply-fixes) | 在 `.repokeel/preview/` 中审阅建议的 README、项目规范和工作流文件。应用计划时，会保留已有的项目规范文件，并备份被替换的文件。 |
+| [准备拉取请求](docs/using-repokeel.md#draft-a-pull-request) | 检查提交消息，并起草 PR 正文，列明已运行和已跳过的检查。由你决定何时推送并创建 PR。 |
+| [审计拉取请求并执行每周检查](docs/github-audit.md) | 通过仅有仓库读取权限的 GitHub Actions 获取任务摘要。先使用报告模式，团队准备好后再切换到强制执行模式。 |
 
-```text
-repokeel/
-├── packages/
-│   ├── cli/          # Executable 'repokeel' binary and terminal interface
-│   ├── core/         # Project detector, audit engine, scorecard calculator, planner
-│   ├── content/      # 12-section README contract, markdown assembler, jargon filter
-│   ├── governance/   # File matrix by stage (seed -> public -> community -> governed)
-│   ├── identity/     # Pure SVG hero, proof-strip, and section-rule generators
-│   ├── lifecycle/    # GitHub Actions workflows, Renovate, Changesets configs
-│   ├── presets/      # Blueprint presets (seed, library, app, monorepo, profile, docs)
-│   └── repokeel/     # Agent skill: SKILL.md, references, scripts (folder = skill name)
-├── examples/
-│   └── demo-lib/     # Reference library generated with RepoKeel at stage 'public'
-└── docs/             # Technical specifications (Architecture, Section Contract, Scoring)
+如需使用完整 CLI，请先安装 **pnpm 10.33.0**。在 RepoKeel 的本地检出目录中，将 `../my-project` 替换为目标项目路径，再执行审计。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm repokeel audit --path ../my-project
 ```
 
-## 使用指南
+**正在使用编程智能体？** 将 [RepoKeel 技能](packages/repokeel/SKILL.md)、目标项目的本地检出目录和下面这样的请求交给它。
 
-```bash
-# Scaffold a new library repository
-repokeel init --preset library --stage public
+> 在首次公开推送前审计这个本地检出目录。最多列出三项优先处理的问题，并标明文件路径。预览修复内容，在修改项目文件或创建拉取请求之前，等待我审阅。
 
-# Audit repository health with optional JSON output
-repokeel audit
-repokeel audit --json
+点击 GitHub 的 **Star** 按钮收藏 RepoKeel，方便下次审查仓库时使用。
 
-# Inspect proposed modifications without modifying disk
-repokeel plan
+## 架构
 
-# Preview changes in .repokeel/preview/ before writing
-repokeel apply --preview
+CLI 读取项目文件。审计报告涵盖六个方面的问题。规划器准备供审阅的修改，应用器在收到请求后写入这些修改。[软件包架构](docs/architecture.md) · [命令参考](packages/repokeel/references/cli-commands.md)
 
-# Apply changes directly to workspace
-repokeel apply --write
+## 状态与限制
 
-# Generate deterministic SVG identity assets
-repokeel identity --out ./assets
+工作流文件说明项目配置了 CI。请查看需要验证的提交所对应的工作流运行结果。[版本](package.json) · [CI 运行结果](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [测试](packages/core/test/)
 
-# Offload bloated README sections into docs/
-repokeel docs sync --write
+## 文档
 
-# Check README clarity: plain language, alt text, first screen, badge walls
-repokeel readme check
+[任务指南](docs/using-repokeel.md) · [README 章节与无障碍图表](docs/section-contract.md) · [GitHub 工作流示例](examples/workflows/repokeel-audit.yml) · [审查安全报告](docs/security-reports.md)
 
-# Make the 1280x640 link-preview card (upload it in Settings > Social preview)
-repokeel identity social
+## 参与贡献
 
-# Read-only GitHub settings check: About box, security reporting, rulesets, releases
-repokeel github check --repo owner/name
+[贡献指南](CONTRIBUTING.md) · [行为准则](CODE_OF_CONDUCT.md) · [报告安全问题](SECURITY.md)
 
-# Before contributing to someone else's repository: rules, AI policy, duplicates, fork sync
-repokeel contrib check --repo owner/name --issue 123 --body-out pr-body.md
+## 许可证
 
-# Lint commit messages (Conventional Commits and DCO when the repository asks for them)
-repokeel commit check
+[MIT](LICENSE)。由 Marcos de Castro 维护。[许可证与署名](docs/license-and-credit.md) · [引用 RepoKeel](CITATION.cff)
 
-# At most 3 priorities for today from git and GitHub state; next morning: repokeel brief check
-repokeel brief --write
-
-# README in other languages: English stays the source; each translation records what it translates
-repokeel i18n add --recommended   # pt-BR, fr, es, de, zh-CN, ja, ko, marked not translated yet
-repokeel i18n stamp --all         # after translating; then repokeel i18n check
-
-# Before the first push: agent files, SKILL.md, llms.txt, pinned actions, translations,
-# invisible characters, private files, home paths, secrets and your private terms
-repokeel share check
-
-# Link the RepoKeel skill into the AI tools you have installed (prints the plan without --yes)
-repokeel skill install --yes
-```
-
-| 场景 | 用途 | 主要命令 |
-| :--- | :--- | :--- |
-| Build | 依据证据新建或重新设计仓库 | `init`, `plan`, `apply`, `identity`, `readme check` |
-| Maintain | 改动之后保持文档、codemap 和依赖准确 | `docs sync`, `codemap`, `deps check`, `brief` |
-| Ship | 发布版本并推进 pull request（从不合并） | `release check`, `commit check`, `pr next` |
-| Guard | 拦截有问题的发布和薄弱的设置 | `preflight`, `github check`, `gate` |
-| Contribute | 为他人的仓库准备 pull request | `contrib check` |
-| Share | 让本地项目可以安全地发布为公开仓库 | `share check`, `agents check`, `supply check`, `geo check`, `i18n` |
-
-## 配置选项
-
-| 选项 | 类型 | 默认值 | 说明 |
-| :--- | :--- | :--- | :--- |
-| `--preset` | `string` | `library` | 要应用的模板：`seed`、`library`、`app`、`monorepo`、`profile`、`docs`。 |
-| `--stage` | `string` | `public` | 成熟度阶段：`seed`、`public`、`community`、`governed`。 |
-| `--preview` | `boolean` | `false` | 安全预览模式，把文件写入 `.repokeel/preview/`。 |
-| `--write` | `boolean` | `false` | 直接在工作区中应用计划的更改。 |
-| `--json` | `boolean` | `false` | 以机器可读的 JSON 输出评分。 |
-| `--path` | `string` | `process.cwd()` | 要检查或搭建的目录。 |
-
-## 状态与局限性
-
-- **成熟度**：v0.1.0，正在积极开发。
-- **Node.js 要求**：需要 Node.js >= 20.0.0。
-- **没有网页负担**：只作为快速的命令行工具和智能体工具运行；v0 不需要网页界面或云服务。
-- **严格的证据规则**：RepoKeel 拒绝编造徽章、用户或性能数据。
-
-## 文档索引
-
-以下文档为英文。
-
-- [架构规范](docs/architecture.md)：包的拆分、设计理由和各层边界。
-- [章节约定规范](docs/section-contract.md)：12 个标准章节的规则和定义。
-- [评分方法](docs/scoring.md)：六层审计的权重、扣分规则和不夸张的评分模型。
-- [治理矩阵](docs/governance-matrix.md)：seed、public、community 和 governed 各阶段的要求。
-
-## 贡献指南
-
-请阅读[贡献指南](CONTRIBUTING.md)和[行为准则](CODE_OF_CONDUCT.md)。每个 pull request 都会在 CI 中运行完整的测试套件和 RepoKeel 自我审计。
-
-## 开源协议
-
-基于 [MIT 许可证](LICENSE)发布。由 Marcos de Castro 维护。
+本页是英文 README（[README.md](README.md)）的翻译。如两者不一致，以英文 README 为准。

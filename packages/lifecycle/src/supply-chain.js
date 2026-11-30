@@ -12,7 +12,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { scanHiddenUnicode } from './hidden-unicode.js';
 
-export const SHA40 = /^[0-9a-f]{40}$/;
+export const SHA40 = /^[0-9a-f]{40}$/i;
+export function actionPinKind(ref) {
+  if (ref.startsWith('./')) return 'local';
+  if (ref.startsWith('docker://')) return /@sha256:[0-9a-f]{64}$/.test(ref) ? 'pinned' : 'mutable-image';
+  const at = ref.lastIndexOf('@');
+  return at > 0 && SHA40.test(ref.slice(at + 1)) ? 'pinned' : 'mutable-action';
+}
+
 const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', 'dist', 'build', '.repokeel', 'coverage', '.venv', 'venv', '__pycache__']);
 const TEXT_EXT = /\.(md|markdown|mdx|sh|bash|zsh|ps1|ya?ml|txt|mk)$/i;
 const TEXT_NAMES = new Set(['Makefile', 'Dockerfile', 'Justfile', 'install', 'setup']);
@@ -68,20 +75,19 @@ export function scanText(rel, text) {
     if (fence) inFence = !inFence;
     if (/^\s*#/.test(line) && !isDoc) return;
     if (isWorkflow) {
-      const u = /^\s*-?\s*uses:\s*["']?([^\s"'#]+)/.exec(line);
+      const u = /^(?:-\s*)?uses:\s*["']?([^\s"'#]+)/.exec(line.trimStart());
       if (u) {
         const ref = u[1];
-        if (ref.startsWith('./')) return;
-        if (ref.startsWith('docker://')) {
-          if (!/@sha256:[0-9a-f]{64}$/.test(ref)) {
-            out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Container action not pinned by digest',
-              `${ref} can change under the same tag.`, 'Pin the image by digest: docker://image@sha256:<64 hex>.', rel, n));
-          }
+        const kind = actionPinKind(ref);
+        if (kind === 'local' || (kind === 'pinned' && ref.startsWith('docker://'))) return;
+        if (kind === 'mutable-image') {
+          out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Container action not pinned by digest',
+            `${ref} can change under the same tag.`, 'Pin the image by digest: docker://image@sha256:<64 hex>.', rel, n));
           return;
         }
-        const at = ref.lastIndexOf('@');
-        const pin = at > 0 ? ref.slice(at + 1) : '';
-        if (!SHA40.test(pin)) {
+        if (kind === 'mutable-action') {
+          const at = ref.lastIndexOf('@');
+          const pin = at > 0 ? ref.slice(at + 1) : '';
           out.push(finding('SC_ACTION_UNPINNED', 'warning', 'Action not pinned to a commit SHA',
             `${ref} uses a movable ref (${pin || 'none'}). Whoever controls that repository can change what runs here.`,
             'Pin to the full 40-character commit SHA and keep the tag as a comment: uses: owner/repo@<sha> # v4.2.1.', rel, n));
@@ -104,7 +110,9 @@ export function scanText(rel, text) {
       // Only commands count: a line inside a code block or an inline code span, never prose.
       const code = inFence ? line : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).join(' ');
       for (const m of code.matchAll(/\bnpx\s+(?:-y\s+|--yes\s+)?((?:@[\w.-]+\/)?[\w.-]+)(@[\w.^~<>=*-]+)?/g)) {
-        const name = m[1].replace(/\.+$/, '');
+        let end = m[1].length;
+        while (end && m[1][end - 1] === '.') end--;
+        const name = m[1].slice(0, end);
         if (name && (!m[2] || /@(latest|next|\*)$/.test(m[2]))) {
           out.push(finding('SC_NPX_UNPINNED', 'info', 'npx without a pinned version',
             `npx ${name} downloads whatever is newest, or a squatter's package if the name is unpublished.`,
@@ -157,16 +165,16 @@ export function scanPnpmVersionConflict(rel, text, packageManager) {
   return out;
 }
 
-function readPackageManager(base) {
+function readPackageManager(base, readText) {
   try {
-    const pm = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8')).packageManager;
+    const pm = JSON.parse(readText ? readText('package.json') : fs.readFileSync(path.join(base, 'package.json'), 'utf8')).packageManager;
     return typeof pm === 'string' ? pm : undefined;
   } catch { return undefined; }
 }
 
 /**
  * @param {string} root
- * @param {{files?: string[]}} [opts] repository-relative files to scan, for example what git would push
+ * @param {{files?: string[], readText?: (rel: string) => string | null}} [opts] repository-relative files to scan, for example what git would push
  * @returns {{findings: object[], scanned: number, truncated: boolean}}
  */
 export function scanSupplyChain(root, opts = {}) {
@@ -178,15 +186,18 @@ export function scanSupplyChain(root, opts = {}) {
     }
     : listScanFiles(base);
   const findings = [];
-  const packageManager = readPackageManager(base);
+  const packageManager = readPackageManager(base, opts.readText);
   for (const abs of files) {
+    const rel = path.relative(base, abs).split(path.sep).join('/');
     let text;
     try {
-      if (fs.statSync(abs).size > MAX_BYTES) continue;
-      text = fs.readFileSync(abs, 'utf8');
+      if (opts.readText) text = opts.readText(rel);
+      else {
+        if (fs.statSync(abs).size > MAX_BYTES) continue;
+        text = fs.readFileSync(abs, 'utf8');
+      }
     } catch { continue; }
-    if (text.slice(0, 8192).includes('\0')) continue;
-    const rel = path.relative(base, abs).split(path.sep).join('/');
+    if (text == null || text.slice(0, 8192).includes('\0')) continue;
     if (TEXT_EXT.test(rel) || TEXT_NAMES.has(path.basename(rel))) findings.push(...scanText(rel, text));
     if (/^\.github\/workflows\/[^/]+\.ya?ml$/i.test(rel)) findings.push(...scanPnpmVersionConflict(rel, text, packageManager));
     findings.push(...scanHiddenUnicode(rel, text));

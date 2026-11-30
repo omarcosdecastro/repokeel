@@ -109,7 +109,7 @@ ideographic variation sequences.
 ## Supply Chain
 
 - Pin every action to a full-length commit SHA and keep the version as a comment:
-  `uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0`. GitHub calls this the only
+  `uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1`. GitHub calls this the only
   way to use an action as an immutable release ([secure use reference](https://github.com/github/docs/blob/6dd875c27b0a1262bb71679e979059c80ff8de72/content/actions/reference/security/secure-use.md)).
   Let Dependabot or Renovate bump the SHA.
 - Pin remote code the same way: a `raw.githubusercontent.com/<owner>/<repo>/<sha>/...` URL, never `main`.
@@ -128,18 +128,39 @@ is a dash, a Markdown link, then optional `: notes`. A section named `Optional` 
 
 ## Before the First Push
 
-1. `repokeel share check` reports no errors and no warnings.
+1. Run `repokeel share check --strict`. Resolve errors and warnings. Review the reported binary assets.
 2. `.gitignore` covers tool state (`.repokeel/`, `.claude/settings.local.json`, `.aider*`), editor
    folders, `.env` files and build output. Patterns only your machine needs (a local launcher, a private
    notes folder) go in `.git/info/exclude`, which git reads but never pushes.
-3. Names that exist only on your machine (private tools, folders, hostnames) go one per line in
-   `.git/info/repokeel-private-terms`, or in `$XDG_CONFIG_HOME/repokeel/private-terms.txt` for all your
-   repositories. `share check` fails when a pushed file names one.
+3. List private names, including hostnames and tool names, one per line in
+   `info/repokeel-private-terms` under the directory printed by `git rev-parse --git-common-dir`.
+   Linked worktrees share this list. For all your repositories, use
+   `$XDG_CONFIG_HOME/repokeel/private-terms.txt` (default `~/.config/repokeel/private-terms.txt`).
+   An additional `--private-terms <file>` is relative to the selected `--path`.
+   Keep lists outside published files. Each list must be UTF-8 text of at most 1 MiB.
+   Matching ignores case, blank lines, comments starting with `#`, and terms shorter than three characters.
 4. Commits use the GitHub no-reply e-mail when the author's address is private.
 5. The user runs, or approves, `gh repo create` and `git push`.
 
 ## Limits
 
 - Pattern checks read text. They do not prove an action is safe, only that it cannot change silently.
-- `share check` sees the files git would push in the current work tree, not earlier commits. Rewrite
-  history before publishing if a secret was ever committed, and rotate it.
+- The privacy check starts at the Git root. It checks paths and distinct file versions in the current
+  `HEAD` tree, the index, and the working tree. It includes untracked files eligible for addition.
+  Ignored untracked files stay outside the check. Symlink checks inspect the stored destination string.
+  For recognized raw security artifacts it reports unique paths and their observed source sets in aggregate.
+  Findings from these artifacts retain their check ID and severity while omitting report-derived detail.
+  The other content and supply-chain validators use the selected working files.
+- Both text and JSON reports redact detected credentials, configured private terms and home paths
+  in findings. An error exits 1 in either mode. Examples include a missing explicit list, an unreadable
+  tracked file, a private name, a home path and a possible credential.
+- Text checks support UTF-8, including SVG. For recognized PNG, JPEG, GIF, WebP, ICO, PDF, ZIP, gzip
+  and WOFF files up to 1 MiB, `SHARE_BINARY_CONTENT` records the path, format and version count
+  unless the file is a recognized raw security artifact.
+  The privacy check searches their raw bytes for visible text. Review pixels, archives, embedded
+  objects and compressed metadata separately.
+- Unknown binary content, unsupported encodings, submodules and files larger than 1 MiB produce a
+  coverage warning. Warnings exit 1 with `--strict`. The scan reads live files and Git objects.
+  Rerun it after changes to the checkout, index or ref.
+- Earlier commits, commit messages, author metadata, other refs, Git LFS payloads and remote state
+  require separate review. Rotate exposed credentials and review history before publication.

@@ -147,3 +147,21 @@ test('packages/core/sanitizer: detectCsvFormulaInjection identifies unescaped fo
   assert.strictEqual(findings[1].column, 2);
   assert.strictEqual(findings[1].trigger, '-');
 });
+
+test('agent text removes draft metadata after normalization and preserves surrounding prose', () => {
+  assert.equal(sanitizeAgentInput('Start &#60;!-- draft note --> fin.'), 'Start  fin.');
+  assert.equal(stripHtmlComments('Before <!-- a note --!> after.'), 'Before  after.');
+  assert.equal(stripHtmlComments('Visible <!-- unfinished draft'), 'Visible ');
+  assert.equal(sanitizeAgentInput(''), '');
+  const chapter = '日本語 guide '.repeat(4096);
+  assert.equal(stripHtmlComments(chapter + '<!-- edited -->.'), chapter + '.');
+});
+
+test('image and link metadata stripping preserves nested labels and URL parentheses', () => {
+  const image = '[![Build [weekly]](ci(v2).svg "Weekly status")](guide.md)';
+  assert.equal(sanitizeAgentInput(image), '[![](ci(v2).svg)](guide.md)');
+  assert.equal(stripMarkdownImageAltText('See ![A [small] diagram][figure].'), 'See ![][figure].');
+  assert.equal(stripMarkdownLinkTitles("[See guide](setup(v2).md 'Part (1)')."), '[See guide](setup(v2).md).');
+  assert.equal(stripMarkdownImageAltText('![Hall](<gallery/wing(west.png>)'), '![](<gallery/wing(west.png>)');
+  assert.equal(stripMarkdownLinkTitles('[Guide](guide.md'), '[Guide](guide.md');
+});

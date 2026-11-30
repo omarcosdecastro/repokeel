@@ -1,0 +1,30 @@
+# RepoKeel by Marcos de Castro — https://github.com/omarcosdecastro/repokeel
+name: RepoKeel Health Audit
+
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repokeel-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 5000
+          persist-credentials: false
+      - name: Audit repository
+        uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6
+        with:
+          mode: report
+          stage: public

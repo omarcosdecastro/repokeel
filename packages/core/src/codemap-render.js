@@ -37,14 +37,13 @@ export function renderCodemapHtml(data, derived, lock, repoName) {
     layout,
     lock: {
       commit: lock?.commit || '',
-      dirty: Boolean(lock?.dirty),
+      dirty: lock?.dirty ?? null,
       generated_at: lock?.generated_at || data.generated_at || new Date().toISOString()
     }
   };
 
-  let page = CODEMAP_HTML_TEMPLATE;
-  page = page.replace('__TITLE__', `${repoName || 'Repository'} codemap`);
-  page = page.replace('__DATA__', embedJsonSafe(payload));
-
+  const title = payload.repo.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const page = CODEMAP_HTML_TEMPLATE.replace(/__TITLE__|__DATA__/g, (slot) =>
+    slot === '__TITLE__' ? `${title} codemap` : embedJsonSafe(payload));
   return { page, layout };
 }

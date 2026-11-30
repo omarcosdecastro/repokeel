@@ -35,7 +35,8 @@ function escapeXml(str) {
  * @returns {string} Clean SVG markup
  */
 export function renderProofStripSvg(signals = [], theme = DEFAULT_THEME) {
-  const activeSignals = signals.slice(0, 5);
+  const activeSignals = signals.filter((signal) => signal.verified !== false).slice(0, 5);
+  const title = activeSignals.map((signal) => `${signal.label}: ${signal.value}`).join(', ');
   const totalWidth = 960;
   const pillWidth = Math.floor((totalWidth - (activeSignals.length - 1) * 12) / Math.max(1, activeSignals.length));
 
@@ -49,13 +50,14 @@ export function renderProofStripSvg(signals = [], theme = DEFAULT_THEME) {
     <!-- Checkmark Icon -->
     <circle cx="20" cy="20" r="8" fill="${theme.accentGlow}"/>
     <path d="M 16 20 L 19 23 L 24 17" fill="none" stroke="${theme.accentGreen}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="36" y="17" font-family="${theme.fontMono}" font-size="9.5" font-weight="600" fill="${theme.textMuted}" letter-spacing="0.5">${label}</text>
+    <text x="36" y="17" font-family="${theme.fontMono}" font-size="9.5" font-weight="600" fill="${theme.textSecondary}" letter-spacing="0.5">${label}</text>
     <text x="36" y="30" font-family="${theme.fontDisplay}" font-size="12" font-weight="600" fill="${theme.textPrimary}">${val}</text>
   </g>`;
   }).join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} 48" width="100%" height="auto">
-  <rect width="100%" height="100%" rx="8" fill="${theme.background}" fill-opacity="0.5"/>
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} 48" width="100%" height="auto" role="img" aria-labelledby="facts">
+  <title id="facts">${escapeXml(title || 'Repository facts')}</title>
+  <rect width="100%" height="100%" rx="8" fill="${theme.bg}" fill-opacity="0.5"/>
 ${pills}
 </svg>
 `;

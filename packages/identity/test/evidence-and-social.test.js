@@ -21,21 +21,23 @@ function png(width, height, extraBytes = 0) {
 
 test('evidence-signals: only proven facts, never "Passing" or a default license', () => {
   assert.deepStrictEqual(deriveProofSignals({}), []);
-  const s = deriveProofSignals({ license: { type: 'Apache-2.0' }, version: '1.2.0', hasWorkflows: true, workflowFiles: ['ci.yml', 'release.yml'], hasTests: true }, 'public');
-  assert.deepStrictEqual(s.map((x) => `${x.label}=${x.value}`), ['License=Apache-2.0', 'Version=1.2.0', 'CI=2 workflows', 'Tests=included', 'Stage=PUBLIC']);
+  const s = deriveProofSignals({ license: { type: 'Apache-2.0' }, version: '1.2.0', hasWorkflows: true, workflowFiles: ['ci.yml', 'release.yml'], hasTests: true, testPaths: ['tests'] }, 'public');
+  assert.deepStrictEqual(s.map((x) => `${x.label}=${x.value}`), ['License=Apache-2.0', 'Version=1.2.0', 'Actions=2 workflows', 'Test directory=tests/', 'Target stage=PUBLIC']);
   assert.ok(!JSON.stringify(s).match(/passing|100%|MIT/i));
   assert.match(proofStripAlt(s), /Apache-2\.0/);
+  assert.deepStrictEqual(deriveProofSignals({ hasTests: true, scripts: { test: 'echo ok' } }),
+    [{ label: 'Test script', value: 'declared' }]);
+  assert.deepStrictEqual(deriveProofSignals({ hasTests: true }), []);
 });
 
 test('evidence-signals: architecture comes from real folders or is skipped', () => {
   assert.strictEqual(deriveArchitectureNodes({}, 'x'), null);
-  const nodes = deriveArchitectureNodes({ topLevelDirs: ['src', 'test', 'docs'], hasWorkflows: true }, 'x');
-  if (nodes) {
-    const text = JSON.stringify(nodes);
-    assert.match(text, /src/);
-    assert.ok(!/Claude Code|LLM|Agent/i.test(text), text);
-    assert.ok(describeArchitecture(nodes).length > 0);
-  }
+  const nodes = deriveArchitectureNodes({ topDirs: ['src', 'test', 'docs'], hasWorkflows: true }, 'x');
+  const text = JSON.stringify(nodes);
+  assert.match(text, /src/);
+  assert.ok(!/Claude Code|LLM|Agent/i.test(text), text);
+  assert.match(describeArchitecture(nodes), /test\//);
+  assert.strictEqual(deriveArchitectureNodes({ topDirs: [], structure: { rootFiles: ['src'] } }), null);
 });
 
 test('social-preview: wrapText respects width and line cap', () => {

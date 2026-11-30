@@ -1,56 +1,38 @@
-<div align="center">
-  <img src="assets/hero.svg" alt="@repokeel/demo-lib Hero" width="100%" />
-</div>
-
 # @repokeel/demo-lib
 
-> A demo library managed and governed by the RepoKeel Repository Operating System
-
-<div align="center">
-  <img src="assets/proof-strip.svg" alt="Verified Proof Strip" />
-</div>
-
-## Why
-
-- Solves recurring boilerplate with zero runtime dependencies
-- Deterministic behavior and strictly typed interfaces
-- Transparent governance and predictable release cadence
+> Format a repository name and its governance stage as a label. This example runs from the RepoKeel checkout.
 
 ## Quick Start
 
+From this example directory, run the two tests. They need Node.js and no external packages.
+
 ```bash
-npm install @repokeel/demo-lib
-# Import and run in your project
-import { init } from '@repokeel/demo-lib';
+npm test
 ```
 
 ## What It Does
 
-Provides an automated, verified operating system for @repokeel/demo-lib.
+```js
+import { formatRepositoryLabel } from './src/index.js';
+
+formatRepositoryLabel('garden', 'public'); // '[PUBLIC] garden'
+formatRepositoryLabel('garden');           // '[SEED] garden'
+```
 
 ## Architecture
 
-<div align="center">
-  <img src="assets/architecture.svg" alt="@repokeel/demo-lib Architecture Diagram" width="100%" />
-</div>
+The exported function lives in [src/index.js](src/index.js). [The tests](test/index.test.js) cover an explicit stage and the default stage.
 
-### Subsystem Verification Bench
-
-<div align="center">
-  <img src="assets/machine.svg" alt="@repokeel/demo-lib Physical Machine Explainer" width="100%" />
-</div>
-
-The architecture enforces strict separation between input surfaces, deterministic verification engines, and verified output deliverables.
+<img src="assets/architecture.svg" alt="Source in src/, tests in test/, CI workflow in .github/workflows/." width="100%" />
 
 ## Status & Limitations
 
-- Requires modern runtime environment (Node.js >= 20).
-- Browser bundles require an ESM-compatible bundler.
+An empty name raises an error. The stage is a display label supplied by the caller.
 
 ## Contributing
 
-Contributions and proposals are welcome. Follow the instructions in [CONTRIBUTING.md](CONTRIBUTING.md).
+See [the contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).
 
 ## License
 
-Released under the [MIT License](LICENSE). Maintained by Marcos de Castro.
+[MIT](LICENSE).

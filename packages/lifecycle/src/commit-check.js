@@ -42,17 +42,24 @@ export function lintCommitMessage(raw, opts = {}) {
   const lines = msg.split('\n');
   const subject = lines[0];
   const findings = [];
+  const conventional = HEADER.exec(subject);
+  const description = conventional?.groups.desc || subject;
+  if (/^(?:todo|tbd|updates?|changes?|misc|placeholder)\.?$/i.test(description.trim())) {
+    findings.push(f('COMMIT_PLACEHOLDER_SUBJECT', 'warning',
+      'The subject looks like a placeholder.',
+      'Name what the change does, for example "fix(parser): keep quoted values". Add why in the body when it helps.'));
+  }
   const merge = /^(Merge|Revert ")/.test(subject);
 
   if (/^(fixup!|squash!|amend!)\s/.test(subject) || /^wip\b/i.test(subject)) {
     findings.push(f('COMMIT_WIP', 'warning', `"${subject.slice(0, 40)}" is a work-in-progress commit.`, 'Squash it before merge: git rebase -i --autosquash.'));
   }
-  if (subject.length > 100) findings.push(f('COMMIT_SUBJECT_TOO_LONG', 'error', `Subject is ${subject.length} characters; tools cut it at 72.`, 'Keep the subject at 72 characters or fewer; move detail to the body.'));
-  else if (subject.length > 72) findings.push(f('COMMIT_SUBJECT_LONG', 'warning', `Subject is ${subject.length} characters (aim for 50, max 72).`, 'Shorten the subject; put the why in the body.'));
-  if (/[.]$/.test(subject) && !/\.\.\.$/.test(subject)) findings.push(f('COMMIT_SUBJECT_PERIOD', 'info', 'Subject ends with a period.', 'Drop the trailing period; the subject is a title.'));
+  if (subject.length > 100) findings.push(f('COMMIT_SUBJECT_TOO_LONG', 'error', `Subject is ${subject.length} characters; tools cut it at 72.`, 'Keep the subject at 72 characters or fewer. Move detail to the body.'));
+  else if (subject.length > 72) findings.push(f('COMMIT_SUBJECT_LONG', 'warning', `Subject is ${subject.length} characters (aim for 50, max 72).`, 'Shorten the subject. Explain why in the body.'));
+  if (/[.]$/.test(subject) && !/\.\.\.$/.test(subject)) findings.push(f('COMMIT_SUBJECT_PERIOD', 'info', 'Subject ends with a period.', 'Drop the trailing period.'));
   if (lines.length > 1 && lines[1] !== '') findings.push(f('COMMIT_NO_BLANK_LINE', 'error', 'Line 2 is not blank, so Git reads the body as part of the subject.', 'Leave one empty line between subject and body.'));
   const longBody = lines.slice(2).filter((l) => l.length > 100 && !/https?:\/\/|^\s{4}|^\s*[|>]/.test(l));
-  if (longBody.length) findings.push(f('COMMIT_BODY_WRAP', 'info', `${longBody.length} body line(s) exceed 100 characters.`, 'Wrap the body at 72 characters; leave URLs and code unwrapped.'));
+  if (longBody.length) findings.push(f('COMMIT_BODY_WRAP', 'info', `${longBody.length} body line(s) exceed 100 characters.`, 'Wrap prose at 72 characters. Keep URLs and code intact.'));
 
   // Trailers: the last paragraph when every line in it is "Key: value".
   const paras = msg.split(/\n\s*\n/);
@@ -75,13 +82,13 @@ export function lintCommitMessage(raw, opts = {}) {
   }
 
   if (opts.conventional && !merge) {
-    const m = HEADER.exec(subject);
+    const m = conventional;
     const types = opts.types || CONVENTIONAL_TYPES;
     if (!m) {
       findings.push(f('COMMIT_NOT_CONVENTIONAL', 'error', `"${subject.slice(0, 50)}" is not "type(scope): description".`, `Start with one of ${types.join(', ')}, e.g. "fix(parser): keep trailing newline".`));
     } else {
       if (!types.includes(m.groups.type)) findings.push(f('COMMIT_UNKNOWN_TYPE', 'warning', `Type "${m.groups.type}" is not in the allowed list.`, `Use one of ${types.join(', ')}.`));
-      if (/^[A-Z][a-z]/.test(m.groups.desc)) findings.push(f('COMMIT_DESC_CAPITAL', 'info', 'Description starts with a capital letter; most conventional configs expect lower case.', 'Write "fix: handle empty input", not "fix: Handle empty input".'));
+      if (/^[A-Z][a-z]/.test(m.groups.desc)) findings.push(f('COMMIT_DESC_CAPITAL', 'info', 'Description starts with a capital letter; most conventional configs expect lower case.', 'Use a lowercase verb, as in "fix: handle empty input". Keep the spelling of names and identifiers.'));
       const breakingFooter = keys.includes('BREAKING CHANGE') || keys.includes('BREAKING-CHANGE');
       if (m.groups.bang && !breakingFooter && lines.length < 3) {
         findings.push(f('COMMIT_BREAKING_UNEXPLAINED', 'warning', '"!" marks a breaking change but no body or footer says what breaks.', 'Add BREAKING CHANGE: <what breaks and how to migrate>.'));

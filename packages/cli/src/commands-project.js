@@ -8,10 +8,26 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { detectProject, auditRepository, scoreRepository, planRepository, applyPlan, runPreflight, compareArchitecture, verifyArchitectureComposition, generateRepoMap } from '@repokeel/core';
+import { REPOKEEL_GENERATOR, README_CREDIT_MODES } from '@repokeel/content';
 import { renderInteractiveArchitectureHtml } from '@repokeel/identity';
 import { c } from './colors.js';
 
+function validCreditOption(parsed) {
+  const count = parsed.rawArgs?.filter(arg => arg === '--credit' || arg.startsWith('--credit=')).length ?? 0;
+  if (count > 1) {
+    console.error('Specify --credit only once.');
+    return false;
+  }
+  const credit = parsed.options.credit;
+  if (parsed.flags.credit || (credit !== undefined && !README_CREDIT_MODES.includes(credit))) {
+    console.error(`--credit requires one of: ${README_CREDIT_MODES.join(', ')}.`);
+    return false;
+  }
+  return true;
+}
+
 export async function cmdInit(parsed, targetDir) {
+  if (!validCreditOption(parsed)) return 2;
   const preset = parsed.options.preset || 'library';
   const stage = parsed.options.stage;
   console.log(`${c.cyan}${c.bold}RepoKeel Init${c.reset} — Bootstrapping repository`);
@@ -19,7 +35,9 @@ export async function cmdInit(parsed, targetDir) {
   console.log(`${c.dim}Preset:${c.reset} ${preset}`);
 
   const evidence = await detectProject(targetDir);
-  const plan = planRepository(evidence, { preset, stage, license: parsed.options.license, agents: parsed.options.agents });
+  const plan = planRepository(evidence, {
+    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+  });
   
   console.log(`\nPlanned ${c.bold}${plan.files.length}${c.reset} files for stage '${plan.stage}':`);
   for (const file of plan.files) {
@@ -35,9 +53,11 @@ export async function cmdAudit(parsed, targetDir) {
   const findings = auditRepository(evidence, stage, parsed.options.preset || 'library');
   const scorecard = scoreRepository(findings, stage);
 
+  const strictFailure = parsed.flags.strict && findings.some(f => f.severity === 'warning' || f.severity === 'error');
+  const exitCode = strictFailure ? 1 : undefined;
   if (parsed.flags.json) {
-    console.log(JSON.stringify(scorecard, null, 2));
-    return;
+    console.log(JSON.stringify({ ...scorecard, generator: REPOKEEL_GENERATOR }, null, 2));
+    return exitCode;
   }
 
   console.log(`\n${c.cyan}${c.bold}RepoKeel Repository Scorecard${c.reset} ${c.dim}[${evidence.name}]${c.reset}`);
@@ -65,6 +85,7 @@ export async function cmdAudit(parsed, targetDir) {
     }
   }
   console.log('');
+  return exitCode;
 }
 
 export async function cmdScore(parsed, targetDir) {
@@ -90,15 +111,15 @@ export async function cmdPreflight(parsed, targetDir) {
     return;
   }
 
-  console.log(`\n${c.cyan}${c.bold}RepoKeel Pre-Flight Publication Gate${c.reset}`);
+  console.log(`\n${c.cyan}${c.bold}RepoKeel Local Preflight Checks${c.reset}`);
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
   
   const verdictColor = report.verdict === 'APPROVED_FOR_PUBLISH' ? c.green : report.verdict === 'BLOCKED' ? c.red : c.yellow;
   const verdictIcon = report.verdict === 'APPROVED_FOR_PUBLISH' ? '✓' : report.verdict === 'BLOCKED' ? '✖' : '▲';
-  console.log(`Publication Verdict: ${verdictColor}${c.bold}${verdictIcon} ${report.verdict.replace(/_/g, ' ')}${c.reset} (Target: ${stage.toUpperCase()})\n`);
+  console.log(`Local Check Verdict: ${verdictColor}${c.bold}${verdictIcon} ${report.verdict.replace(/_/g, ' ')}${c.reset} (Target: ${stage.toUpperCase()})\n`);
   console.log(`${report.summary}\n`);
 
-  console.log(`${c.bold}Universal Hard Gates (Non-Compensable):${c.reset}`);
+  console.log(`${c.bold}Local checks (each must pass):${c.reset}`);
   for (const gate of report.hardGates) {
     const icon = gate.passed ? `${c.green}✓ PASS${c.reset}` : `${c.red}✖ FAIL${c.reset}`;
     console.log(`  [${icon}] ${c.bold}${gate.name}${c.reset}`);
@@ -110,29 +131,37 @@ export async function cmdPreflight(parsed, targetDir) {
     }
   }
 
-  console.log(`\n${c.bold}Conversion Psychology Index (CPI / Star Magnet):${c.reset} ${report.conversionIndex.score >= 80 ? c.green : c.yellow}${c.bold}${report.conversionIndex.score}/100${c.reset}`);
+  console.log(`\n${c.bold}README presentation signals (advisory):${c.reset} ${report.conversionIndex.score >= 80 ? c.green : c.yellow}${c.bold}${report.conversionIndex.score}/100${c.reset}`);
+  console.log('  This heuristic score does not predict stars or adoption and does not control the verdict.');
+  const presentationLabels = {
+    aboveTheFold: 'Opening clarity', quickStart: 'Quick Start example',
+    credibility: 'Architecture and limits', starEngagement: 'Useful next step', scannability: 'Section structure'
+  };
   for (const [key, item] of Object.entries(report.conversionIndex.criteria)) {
     const itemIcon = item.passed ? `${c.green}✓${c.reset}` : `${c.yellow}▲${c.reset}`;
-    console.log(`  ${itemIcon} ${key.padEnd(16)}: ${item.score}/${item.maxScore} ${c.gray}(${item.hint || ''})${c.reset}`);
+    console.log(`  ${itemIcon} ${presentationLabels[key].padEnd(23)}: ${item.score}/${item.maxScore} ${c.gray}(${item.hint || ''})${c.reset}`);
   }
 
   if (report.blockers.length > 0) {
-    console.log(`\n${c.red}${c.bold}Publication Blockers (${report.blockers.length}):${c.reset}`);
+    console.log(`\n${c.red}${c.bold}Local Check Blockers (${report.blockers.length}):${c.reset}`);
     for (const b of report.blockers) {
       console.log(`  ${c.red}✖${c.reset} ${b}`);
     }
-    console.log(`\n${c.yellow}Resolve blockers with \`repokeel apply\` before publishing to GitHub.${c.reset}\n`);
+    console.log(`\n${c.yellow}Inspect each blocker and its evidence. Use \`repokeel plan\` and \`repokeel apply --preview\` for supported changes.${c.reset}\n`);
     process.exit(1);
   } else {
-    console.log(`\n${c.green}✓ Repository meets all publication criteria and is ready for release!${c.reset}\n`);
+    console.log(`\n${c.green}✓ Local checks passed. A person must still verify tests, CI, license terms, and release requirements.${c.reset}\n`);
   }
 }
 
 export async function cmdPlan(parsed, targetDir) {
+  if (!validCreditOption(parsed)) return 2;
   const evidence = await detectProject(targetDir);
   const preset = parsed.options.preset || (evidence.isMonorepo ? 'monorepo' : 'library');
   const stage = parsed.options.stage;
-  const plan = planRepository(evidence, { preset, stage, license: parsed.options.license, agents: parsed.options.agents });
+  const plan = planRepository(evidence, {
+    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+  });
 
   console.log(`\n${c.cyan}${c.bold}RepoKeel Execution Plan${c.reset} — Preset: ${plan.preset} | Stage: ${plan.stage}`);
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
@@ -146,6 +175,7 @@ export async function cmdPlan(parsed, targetDir) {
 }
 
 export async function cmdApply(parsed, targetDir) {
+  if (!validCreditOption(parsed)) return 2;
   const isPreview = parsed.flags.preview;
   const isWrite = parsed.flags.write;
 
@@ -157,7 +187,9 @@ export async function cmdApply(parsed, targetDir) {
   const evidence = await detectProject(targetDir);
   const preset = parsed.options.preset || (evidence.isMonorepo ? 'monorepo' : 'library');
   const stage = parsed.options.stage;
-  const plan = planRepository(evidence, { preset, stage, license: parsed.options.license, agents: parsed.options.agents });
+  const plan = planRepository(evidence, {
+    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+  });
   const result = await applyPlan(plan, { rootDir: targetDir, preview: isPreview, write: isWrite });
 
   console.log(`\n${c.green}${c.bold}Applied RepoKeel Plan [${result.mode.toUpperCase()}]${c.reset}`);
@@ -165,6 +197,7 @@ export async function cmdApply(parsed, targetDir) {
   for (const f of result.filesWritten) {
     console.log(`  ${c.cyan}✓${c.reset} ${f}`);
   }
+  if (result.archivedPreview) console.log(`Previous preview kept at ${result.archivedPreview}`);
   if (result.skipped?.length) console.log(`${c.gray}Kept ${result.skipped.length} existing file(s): ${result.skipped.join(', ')}${c.reset}`);
   if (result.backups?.length) console.log(`${c.gray}Saved ${result.backups.length} original(s) under .repokeel/backup/ before replacing them${c.reset}`);
   for (const w of plan.warnings || []) console.log(`${c.yellow}! ${w}${c.reset}`);

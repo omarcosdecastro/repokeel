@@ -1,13 +1,13 @@
 # RepoKeel
 
-> RepoKeel is a Node.js CLI and agent skill that audits, scaffolds and guards GitHub repositories so the README, badges, agent files and CI state only what the code proves.
+> RepoKeel is a CLI and coding-agent skill for maintaining GitHub repositories. Check README instructions against project files, preview repairs and run read-only audits on GitHub.
 
 Keywords: repository-management, developer-tools, github-actions, governance, cli, agent-skills, supply-chain, llms-txt
 
 ### What it does
 
-- Scores a repository across 6 layers (Identity, Content, Signal, Governance, Architecture, Lifecycle) and lists findings with fixes.
-- Stages every change in `.repokeel/preview/` before writing; keeps existing governance files and never picks a license.
+- Scores a repository across six areas and lists findings with suggested fixes.
+- `apply --preview` stages drafts in `.repokeel/preview/`. `apply --write` keeps existing governance files and backs up files it replaces. A new license requires an explicit choice.
 - Checks a repository before the first push: lean `AGENTS.md`, `llms.txt`, actions pinned to commit SHAs, no private files, home-folder paths or secrets.
 - Reads GitHub state without writing: settings, contribution rules of other projects, a daily brief, a pull-request loop that never merges.
 
@@ -16,16 +16,21 @@ Keywords: repository-management, developer-tools, github-actions, governance, cl
 ```bash
 git clone https://github.com/omarcosdecastro/repokeel.git
 cd repokeel
-corepack enable && pnpm install
-node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
+node bin/readme-check.mjs --path examples/quick-start-drift --json
 ```
+
+The example reports a missing `dev` script in the root README. Use Node.js 20 or later. The full CLI also needs pnpm 10.33.0 and `pnpm install --frozen-lockfile`.
 
 ## Docs
 
 - [README](README.md): overview, quick start and command list
+- [Using RepoKeel](docs/using-repokeel.md): audit, repair, commit checks and draft pull requests on an explicit target
+- [GitHub audit](docs/github-audit.md): install and operate continuous read-only audits
+- [Security review](docs/security-reports.md): compare committed workflow configurations offline, run optional JavaScript/TypeScript analysis with GitHub CodeQL, or summarize existing SARIF privately
+- [License and credit](docs/license-and-credit.md): project attribution and citation
 - [Architecture](docs/architecture.md): packages and boundaries
 - [Pre-flight gate](docs/preflight-gate.md): the hard gates checked before a release
-- [Section contract](docs/section-contract.md): the README section order
+- [Section contract](docs/section-contract.md): README navigation, accessible visuals and clear explanations
 - [Scoring](docs/scoring.md): how findings lower each layer's score
 - [Governance matrix](docs/governance-matrix.md): files required at each maturity stage
 - [Agent skill](packages/repokeel/SKILL.md): lanes and recipes for coding agents
@@ -33,4 +38,6 @@ node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
 
 ## Optional
 
+- [README script mismatch](examples/quick-start-drift/README.md): a runnable missing-command example
+- [Example library](examples/demo-lib/README.md): one exported function and its verified use
 - [Full context](llms-full.txt): package list and operating contracts in one file

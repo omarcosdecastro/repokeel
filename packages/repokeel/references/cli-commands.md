@@ -13,15 +13,15 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 
 | Command | Writes? | Purpose |
 |---|---|---|
-| `init [--preset P] [--stage S]` | yes | Scaffold repository architecture (English default) |
-| `audit [--json] [--stage S]` | no | Score the 6 layers and list findings |
+| `init [--preset P] [--stage S]` | no | Show the proposed scaffold for the target project |
+| `audit [--json] [--stage S] [--strict]` | no | Score the 6 layers and list findings. JSON includes `generator` metadata |
 | `score` | no | Quick 0-100 breakdown |
 | `plan [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
-| `apply --preview` / `apply --write` | preview: `.repokeel/preview/` only | Stage, then apply. Write keeps existing governance files and backs up replaced files to `.repokeel/backup/` |
+| `apply --preview` / `apply --write` | preview: drafts and previous preview archive | Stage in `.repokeel/preview/`. The prior draft is kept in `.repokeel/preview-history/`. Write preserves existing governance and backs up replaced files to `.repokeel/backup/` |
 | `identity [--out DIR] [--extras]` | yes | SVG hero; proof strip and architecture only from evidence |
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
-| `readme check [--file F] [--lang L] [--strict]` | no | Plain language, alt text, first screen, badge walls, wide tables, heavy images, code blocks without a language, alerts GitHub will not render, broken table-of-contents anchors, README front matter |
+| `readme check [--file F] [--lang L] [--strict]` | no | README clarity, accessibility, GitHub formatting and documented package scripts. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
 | `map [--write] [--out FILE]` | with `--write` | Grounded repo map: Start Here, Main Flow, Ignore First |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
 | `geo check` | no | `llms.txt` against llmstxt.org: H1, summary, H2 sections that are link lists, links that exist |
@@ -31,6 +31,11 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `i18n check [--strict] [--json]` | no | Pending, stale, unmarked or unlinked translations; README.md not in English |
 | `launch [--write]` | with `--write` | Multi-channel launch playbook |
 
+`init`, `plan` and `apply` accept `--credit source|visible|off`. New generated READMEs default to
+an HTML comment (`source`). Use `visible` for a rendered credit or `off` to omit generated credit.
+Without a flag, an existing README keeps its credit state. Use identical options for preview and write.
+The source checkout has `CITATION.cff` for author credit.
+
 ## Maintain
 
 | Command | Writes? | Purpose |
@@ -39,10 +44,17 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `codemap status / build / validate / stale / infer` | `build`, `infer --write` | Evidence-checked codemap and vocabulary drift |
 | `compare arch BASE HEAD` | no | Architecture drift, topology and scope between two models |
 | `deps check / config / status` | `config --write` | Pin safety, loose ranges, monorepo drift, bot configs |
+| `integrate github [--stage S] [--schedule daily/weekly/off] [--mode report/enforce] [--write]` | `--write`: `.github/workflows/repokeel-audit.yml` | Print a GitHub Actions caller workflow. Weekly and report are the defaults. Enforce fails on warnings or errors |
 | `github status` | no | GitHub CLI and token authentication |
 | `github check [--repo o/r] [--stage S]` | no | About box, social preview, license, security reporting, rulesets, release immutability |
 | `brief [--write] [--no-gh] [--since D]` | `--write`: `.repokeel/briefs/` (self-ignoring) | At most 3 priorities from git and GitHub state |
 | `brief check` | no | Morning check: saved priorities done, still open, new risks |
+
+`integrate github` prepares a local file. It takes a separate Git commit and push to publish the workflow.
+
+`codemap infer` maps local packages and their declared `workspace:` dependencies. It leaves runtime flows and documentation aliases empty until they have source evidence.
+
+An interrupted codemap build can leave a `.repokeel-codemap-write` directory under `docs/codemap/`. It holds recovery files. Inspect it before starting another build. The `stale` command compares both the map data and its HTML with the lock.
 
 ## Contribute
 
@@ -55,28 +67,61 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | Command | Writes? | Purpose |
 |---|---|---|
 | `release check [--stage S] [--strict] [--json]` | no | Version vs CHANGELOG, migration notes on major bumps, tags, pending changesets |
-| `pr risk [--base B] [--files a,b] [--one-way/--two-way]` | no | Five-dimension weighted merge risk |
-| `pr format` | no | Standard PR description markdown |
-| `pr approve --input F [--mode observe/approve]` | no (prints a decision; posts nothing) | Fail-closed auto-approval policy: `label`, `review-approve` or `none` |
-| `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion |
+| `pr risk [--base B] [--files a,b] [--one-way/--two-way]` | no | Five-dimension merge risk estimate based on changed paths |
+| `pr format [--summary TEXT] [--why TEXT] [--check-command CMD] [--check-result OUTCOME]` | `--output` only | Draft a PR description from supplied evidence |
+| `pr approve --input F [--policy TRUSTED] [--mode observe/approve]` | no (prints a decision; posts nothing) | Defaults to observe. Select policy from a trusted source. A checkout policy requires explicit selection. Evidence JSON must omit `policy`. Supply the full head and tested Git IDs, changed paths, additions and deletions. For session bundles, also supply the positive PR number in `pr.id`. |
+| `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion. Invalid records block promotion. |
 | `pr next --pr N / --input F` | no | One PR follow-up iteration: the single next action; never merges |
-| `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Commit messages: Git shape, Conventional Commits, DCO, trailers |
-| `commit hook [--write]` | `--write`: a new `commit-msg` hook only | Run `commit check` before Git records each commit |
+| `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Find Git message format, Conventional Commits, DCO and trailer issues |
+| `commit hook [--preview \| --write]` | `--write`: a new `commit-msg` hook only | Check messages with the installing CLI in the clone’s private hooks directory. Existing or custom hooks get manual instructions |
+
+Give `pr format` the smallest diagram that explains the change. Pass text or a text file
+with `--diagram` and explain it in words with `--diagram-description`.
+
+- Record the check command and observed result. Use `passed`, `failed`, `skipped` or
+  `not-run` for `--check-result`. Add logs with `--evidence` and gaps with `--limitations`.
+- Use `--before` and `--after` to describe the observed behavior. Add an HTTP(S) link
+  with `--visual` when you have a visual comparison. The descriptions provide a text equivalent.
+- A command with a reported pass or failure gets A-Tier for reported execution. A visual link
+  with both descriptions gets S-Tier for supplied visual evidence. You can choose `--tier A-Tier`
+  when both qualify. The command formats supplied evidence and leaves missing evidence ungraded.
+- With no `--base` or `--files`, the commands compare the working tree with HEAD and include untracked paths.
+  A comparison with no changed paths or a comparison Git cannot read gives no risk score.
+- Write a short commit subject that names the change. If the project uses Conventional
+  Commits, use a subject such as `fix(parser): keep quoted values`. Add a blank line before
+  a body that explains why, keeping the spelling of names, paths and quoted text.
+
+The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the current repository, positive PR number (`id`), head SHA (`headSha`) and stored `result` for each member. Supply membership and revision data from a trusted current source. Select the current policy independently, or omit it for the built-in policy. Reissue legacy receipts with `pr.id` before using them in a bundle.
 
 ## Guard
 
 | Command | Writes? | Purpose |
 |---|---|---|
-| `preflight [--json] [--stage S]` | no | 5 Universal Hard Gates plus the Conversion Psychology Index |
+| `preflight [--json] [--stage S]` | no | Five local publication gates and an advisory README presentation checklist |
 | `share check [--strict] [--json]` | no | Before the first push: README, translations, agent files and SKILL.md, `llms.txt`, supply chain and invisible characters, private files, home-folder paths, secrets and private terms (`--private-terms FILE`, `.git/info/repokeel-private-terms`, `$XDG_CONFIG_HOME/repokeel/private-terms.txt`) in the files git would push |
 | `agents check [--strict]` | no | `AGENTS.md` under 100 lines and 32 KiB, with commands, no machine paths; Copilot file does not repeat it; every `SKILL.md` follows the Agent Skills specification |
-| `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned `npx` in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
+| `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned package execution commands in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
 
+### Security review
+
+Run `security review --base SHA --head SHA [--path DIR] [--json] [--strict]` with two full commit IDs from a checkout with its own Git object store. The standalone command is `node bin/security-review.mjs` with the same flags, run from a RepoKeel checkout.
+
+The native check reads committed GitHub Actions workflows and action manifests. It flags mutable remote action references and explicit `write-all` permissions on workflows or jobs. Inspect the diff for findings counted as introduced, persisting or removed. A removed record means the checker no longer sees that binding in the same file. Use a workflow validator for YAML syntax and GitHub Actions schema checks. [Supported inputs and size limits](../../../docs/security-reports.md#compare-committed-workflow-configurations)
+
+### Scanner reports
+
+For JavaScript or TypeScript source, eligible projects can opt into GitHub CodeQL. CodeQL performs the analysis on a GitHub-hosted runner. The workflow keeps raw SARIF on the runner and publishes aggregate counts in its log and job summary. A successful job can contain findings. [Workflow](../../../.github/workflows/application-security.yml) · [Setup and eligibility](../../../docs/security-reports.md#scan-javascript-or-typescript-with-codeql)
+
+For an existing private SARIF 2.1.0 report, run `security summarize --path DIR --file REPORT [--json]`. Give the report filename relative to its private directory. The command prints counts and a SHA-256 digest. It records `localAnalysis: NOT_RUN` because it reads the report without invoking a scanner. Record the scanner version, configuration and scanned commit separately. [Security report guide](../../../docs/security-reports.md#read-the-report)
+
 ## Exit Codes
 
+- `security review` returns 0 for `compared`, or 1 for `compared` with introduced findings under `--strict`. Exit 2 means `invalid` input or an `incomplete` comparison. Inspect the reported reason.
+- `security summarize` returns 0 for `reported`, 1 for `partial` run evidence and 2 for `invalid` input. A reported run can contain findings.
 - `pr next`: 0 for `stop`, `wait` or `ready`; 1 when the agent has an action; 2 for bad input.
+- `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.
 - `release check`: 0 clean or warnings only; 1 errors, or warnings with `--strict`; 2 usage error.
 - `deps check --strict`: 1 when safety issues or drift exist.
 - `github check`: 0 no errors; 1 errors; 2 usage error.

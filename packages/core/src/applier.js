@@ -6,65 +6,200 @@
  */
 
 import fs from 'node:fs/promises';
+import { constants } from 'node:fs';
 import path from 'node:path';
+import { STAGE_FILE_MATRIX } from '@repokeel/governance';
+import { isProjectLicenseName } from './project-license.js';
+import { safePath } from './codemap-path.js';
+
+// The matrix also identifies governance paths in plans saved by earlier versions.
+const governancePaths = new Set(Object.values(STAGE_FILE_MATRIX).flat().map(name => name.toLowerCase()));
+
+async function statIfPresent(file) {
+  try {
+    return await fs.lstat(file);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+// Create and inspect one component at a time so an existing directory symlink is never followed.
+async function ensureDirectory(base, dir) {
+  let current = base;
+  for (const part of path.relative(base, dir).split(path.sep).filter(Boolean)) {
+    current = path.join(current, part);
+    try {
+      await fs.mkdir(current);
+    } catch (err) {
+      if (err.code !== 'EEXIST') throw err;
+    }
+    if (!(await fs.lstat(current)).isDirectory()) throw new Error(`Expected a directory, not a link or file: ${current}`);
+  }
+}
+
+function checkPlan(root, files) {
+  const paths = new Set();
+  for (const file of files) {
+    const target = safePath(root, file.relativePath);
+    if (!target || target === root) throw new Error(`Refusing to write outside ${root}: ${file.relativePath}`);
+    const relative = path.relative(root, target);
+    const parts = relative.split(path.sep);
+    if ((relative !== file.relativePath && parts.join('/') !== file.relativePath) || parts[0].toLowerCase() === '.repokeel') {
+      throw new Error(`Invalid or reserved plan path: ${file.relativePath}`);
+    }
+    if (paths.has(target)) throw new Error(`Duplicate plan path: ${file.relativePath}`);
+    if (typeof file.content !== 'string') throw new Error(`Expected text content for ${file.relativePath}`);
+    paths.add(target);
+  }
+}
+
+async function publishPreview(files, state) {
+  const preview = path.join(state, 'preview');
+  const previous = await statIfPresent(preview);
+  if (previous && !previous.isDirectory()) throw new Error(`Expected a preview directory: ${preview}`);
+  const stage = await fs.mkdtemp(path.join(state, '.preview-'));
+  let archivedPreview;
+  try {
+    for (const file of files) {
+      const target = path.join(stage, file.relativePath);
+      await ensureDirectory(stage, path.dirname(target));
+      await fs.writeFile(target, file.content, { flag: 'wx' });
+    }
+    if (previous) {
+      const history = path.join(state, 'preview-history');
+      await ensureDirectory(state, history);
+      const archive = await fs.mkdtemp(path.join(history, 'snapshot-'));
+      archivedPreview = path.join(archive, 'preview');
+      await fs.rename(preview, archivedPreview);
+    }
+    try {
+      await fs.rename(stage, preview);
+    } catch (err) {
+      if (archivedPreview) {
+        try {
+          if (await statIfPresent(preview)) throw new Error('destination is occupied');
+          await fs.rename(archivedPreview, preview);
+        } catch (restoreError) {
+          throw new Error(`Preview publication failed (${err.message}). Previous preview at ${archivedPreview}: ${restoreError.message}`);
+        }
+      }
+      throw err;
+    }
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
+  }
+  return {
+    mode: 'preview', filesWritten: files.map(file => path.join(preview, file.relativePath)), skipped: [], backups: [],
+    ...(archivedPreview && { archivedPreview })
+  };
+}
+
+async function readOriginal(target) {
+  const stat = await statIfPresent(target);
+  if (!stat) return null;
+  if (!stat.isFile()) throw new Error(`Refusing to replace a link or non-regular file: ${target}`);
+  const handle = await fs.open(target, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile()) throw new Error(`Expected a regular file: ${target}`);
+    return { bytes: await handle.readFile(), mode: opened.mode & 0o777, ino: opened.ino, dev: opened.dev };
+  } finally {
+    await handle.close();
+  }
+}
+
+async function writeProject(files, root, state) {
+  const filesWritten = [];
+  const skipped = [];
+  const backups = [];
+  let backupBase;
+  for (const file of files) {
+    if (file.action === 'noop') {
+      skipped.push(file.relativePath);
+      continue;
+    }
+    const target = path.join(root, file.relativePath);
+    const parent = path.dirname(target);
+    await ensureDirectory(root, parent);
+    const license = isProjectLicenseName(file.relativePath);
+    const keepExisting = license || governancePaths.has(file.relativePath.toLowerCase());
+    if (license && (await fs.readdir(root, { withFileTypes: true })).some(
+      entry => (entry.isFile() || entry.isSymbolicLink()) && isProjectLicenseName(entry.name)
+    )) {
+      skipped.push(file.relativePath);
+      continue;
+    }
+    // For governance, publish only by exclusive link. Never read or replace an existing target.
+    const original = keepExisting ? null : await readOriginal(target);
+    const bytes = Buffer.from(file.content);
+    if (!original || !original.bytes.equals(bytes)) {
+      if (original) {
+        if (!backupBase) {
+          const backupsDir = path.join(state, 'backup');
+          await ensureDirectory(root, backupsDir);
+          const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+          backupBase = await fs.mkdtemp(path.join(backupsDir, stamp + '-'));
+        }
+        const copy = path.join(backupBase, file.relativePath);
+        await ensureDirectory(root, path.dirname(copy));
+        await fs.writeFile(copy, original.bytes, { flag: 'wx', mode: 0o600 });
+        backups.push(copy);
+      }
+      const stage = await fs.mkdtemp(path.join(parent, '.repokeel-write-'));
+      try {
+        const ready = path.join(stage, 'ready');
+        await fs.writeFile(ready, bytes, { mode: original?.mode });
+        if (original) {
+          await fs.chmod(ready, original.mode);
+          const current = await readOriginal(target);
+          if (!current || current.ino !== original.ino || current.dev !== original.dev || !current.bytes.equals(original.bytes)) {
+            throw new Error(`Original changed during apply: ${target}`);
+          }
+          await fs.rename(ready, target);
+        } else {
+          try {
+            await fs.link(ready, target);
+          } catch (err) {
+            if (!keepExisting || err.code !== 'EEXIST') throw err;
+            skipped.push(file.relativePath);
+            continue;
+          }
+        }
+      } finally {
+        await fs.rm(stage, { recursive: true, force: true });
+      }
+    }
+    filesWritten.push(target);
+  }
+  return { mode: 'write', filesWritten, skipped, backups };
+}
 
 /**
- * Applies a plan safely, supporting --preview or --write.
- * @param {import('./types.js').PlanResult} plan 
- * @param {Object} options
- * @param {string} options.rootDir Target directory
- * @param {boolean} [options.preview=false] Write into .repokeel/preview
- * @param {boolean} [options.write=false] Write directly to project
- * @returns {Promise<{ mode: 'preview' | 'write', filesWritten: string[] }>}
+ * Applies a plan in preview or write mode. A new preview archives the previous tree in preview-history.
+ * Write mode publishes each file separately and keeps changed originals under .repokeel/backup.
+ * @param {import('./types.js').PlanResult} plan
+ * @param {{rootDir: string, preview?: boolean, write?: boolean}} options
  */
 export async function applyPlan(plan, options) {
   if (!options.preview && !options.write) {
     throw new Error('Safety check: You must explicitly pass --preview (to stage in .repokeel/preview) or --write (to apply directly).');
   }
-
-  const mode = options.preview ? 'preview' : 'write';
-  const targetBase = options.preview 
-    ? path.join(options.rootDir, '.repokeel', 'preview') 
-    : path.resolve(options.rootDir);
-
-  const filesWritten = [];
-  const skipped = [];
-  const backups = [];
-  const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const backupBase = path.join(path.resolve(options.rootDir), '.repokeel', 'backup', stamp);
-  const base = path.resolve(targetBase);
-
-  for (const file of plan.files) {
-    const destination = path.resolve(base, file.relativePath);
-    // Defense in depth: a plan path must stay inside the target folder.
-    if (!destination.startsWith(base + path.sep)) {
-      throw new Error(`Refusing to write outside ${base}: ${file.relativePath}`);
-    }
-    // Write mode keeps files the plan marks noop (existing governance text).
-    if (mode === 'write' && file.action === 'noop') {
-      skipped.push(file.relativePath);
-      continue;
-    }
-    // Write mode never loses the original: copy it to .repokeel/backup/<time>/ before replacing it.
-    if (mode === 'write') {
-      let original = null;
-      try { original = await fs.readFile(destination); } catch { original = null; }
-      if (original !== null && !original.equals(Buffer.from(file.content, 'utf8'))) {
-        const copy = path.join(backupBase, file.relativePath);
-        await fs.mkdir(path.dirname(copy), { recursive: true });
-        await fs.writeFile(copy, original);
-        backups.push(copy);
-      }
-    }
-    await fs.mkdir(path.dirname(destination), { recursive: true });
-    await fs.writeFile(destination, file.content, 'utf8');
-    filesWritten.push(destination);
+  const root = path.resolve(options.rootDir);
+  if (!(await fs.lstat(root)).isDirectory()) throw new Error(`Expected a project directory: ${root}`);
+  checkPlan(root, plan.files);
+  const state = path.join(root, '.repokeel');
+  await ensureDirectory(root, state);
+  const lock = path.join(state, 'apply.lock');
+  try {
+    await fs.mkdir(lock);
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+    throw new Error(`Apply lock exists at ${lock}. Retry after the active apply finishes. If it was interrupted, inspect the lock and preview-history before removing the lock.`);
   }
-
-  return {
-    mode,
-    filesWritten,
-    skipped,
-    backups
-  };
+  try {
+    return options.preview ? await publishPreview(plan.files, state) : await writeProject(plan.files, root, state);
+  } finally {
+    await fs.rmdir(lock);
+  }
 }

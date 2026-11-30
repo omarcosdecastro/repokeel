@@ -1,7 +1,7 @@
 {
   "name": "@repokeel/demo-lib",
   "version": "1.0.0",
-  "description": "A demo library managed and governed by the RepoKeel Repository Operating System",
+  "description": "Format a repository name and its governance stage as a display label.",
   "type": "module",
   "main": "src/index.js",
   "scripts": {

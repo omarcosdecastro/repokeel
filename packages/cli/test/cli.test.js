@@ -7,11 +7,20 @@ import test from 'node:test';
 import assert from 'node:assert';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, runCli } from '../src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.resolve(__dirname, '../../core/fixtures/good-repo');
+
+function runBin(...args) {
+  const bin = path.resolve(__dirname, '../bin/repokeel.js');
+  const result = spawnSync(process.execPath, [bin, ...args], { encoding: 'utf8' });
+  assert.ifError(result.error);
+  return result;
+}
 
 test('packages/cli: parses args accurately', () => {
   const parsed = parseArgs(['init', '--preset', 'library', '--stage', 'public', '--preview']);
@@ -166,6 +175,101 @@ test('packages/cli: pr format outputs formatted PR markdown JSON', async () => {
   } finally {
     console.log = originalLog;
   }
+});
+
+test('packages/cli: a PR draft with missing Git evidence stays ungraded', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-pr-draft-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const absent = runBin('pr', 'format', '--path', dir, '--tier', 'A-Tier', '--json');
+  assert.strictEqual(absent.status, 0);
+  const json = JSON.parse(absent.stdout);
+  assert.deepStrictEqual(Object.keys(json), ['markdown']);
+  assert.match(json.markdown, /Evidence Grade: Ungraded/);
+  assert.match(json.markdown, /Changed paths are unavailable/);
+  assert.match(json.markdown, /Reversibility\*\* — Unknown/);
+  assert.doesNotMatch(json.markdown, /pass|Low Risk/i);
+});
+
+test('packages/cli: a PR draft records check outcomes and before-and-after evidence', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-pr-evidence-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  await fs.writeFile(path.join(dir, 'flow.txt'), 'Input -> parseValue() -> Result\n');
+  const result = runBin('pr', 'format', '--path', dir, '--files', 'src/parser.js',
+    '--summary', 'Keep `parseValue()` output', '--why', 'Quoted values lost their delimiters.',
+    '--diagram', 'flow.txt', '--diagram-description', 'The parser transforms input into a result.',
+    '--check-command', 'pnpm test', '--check-result', 'passed',
+    '--before', 'The parser dropped quotes.', '--after', 'The parser preserves quotes.',
+    '--visual', 'https://example.com/comparison', '--tier', 'A-Tier',
+    '--limitations', 'The browser flow was not tested.', '--json', '--output', 'draft.md');
+  assert.strictEqual(result.status, 0);
+  const { markdown } = JSON.parse(result.stdout);
+  assert.match(markdown, /Keep `parseValue\(\)` output/);
+  assert.match(markdown, /Input -> parseValue\(\) -> Result/);
+  assert.match(markdown, /The parser transforms input into a result/);
+  assert.match(markdown, /Evidence Grade: A-Tier/);
+  assert.match(markdown, /Reported result\*\* — Passed/);
+  assert.match(markdown, /pnpm test/);
+  assert.match(markdown, /The parser dropped quotes/);
+  assert.match(markdown, /The parser preserves quotes/);
+  assert.match(markdown, /The browser flow was not tested/);
+  assert.match(markdown, /line counts unavailable/);
+  await assert.rejects(fs.stat(path.join(dir, 'draft.md')), { code: 'ENOENT' });
+
+  const write = runBin('pr', 'format', '--path', dir, '--files', 'src/parser.js',
+    '--check-result', 'not-run', '--output', 'draft.md');
+  assert.strictEqual(write.status, 0);
+  assert.match(await fs.readFile(path.join(dir, 'draft.md'), 'utf8'), /Not run\. Check command not supplied/);
+});
+
+test('packages/cli: PR format handles blank, malformed and oversized evidence inputs', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-pr-invalid-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const args = ['pr', 'format', '--path', dir, '--json'];
+  const blank = runBin(...args, '--summary= ', '--files= ', '--check-result= ');
+  assert.strictEqual(blank.status, 0);
+  assert.match(JSON.parse(blank.stdout).markdown, /Change description not supplied/);
+
+  const partial = runBin(...args, '--files', 'src/parser.js', '--check-command', 'pnpm test', '--before', 'Old behavior');
+  assert.strictEqual(partial.status, 0);
+  assert.match(JSON.parse(partial.stdout).markdown, /Evidence Grade: Ungraded/);
+  assert.match(JSON.parse(partial.stdout).markdown, /After description not supplied/);
+
+  const malformed = runBin(...args, '--check-result', 'almost-passed');
+  assert.strictEqual(malformed.status, 2);
+  assert.match(malformed.stderr, /--check-result must be/);
+
+  await fs.writeFile(path.join(dir, 'large.txt'), 'x'.repeat(65537));
+  const oversized = runBin(...args, '--diagram', 'large.txt');
+  assert.strictEqual(oversized.status, 2);
+  assert.match(oversized.stderr, /at most 64 KiB/);
+});
+
+test('packages/cli: commit check reports placeholder, blank and oversized inputs', async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-commit-message-'));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const message = path.join(dir, 'message.txt');
+  const args = ['commit', 'check', '--path', dir, '--message-file', 'message.txt', '--json'];
+
+  await fs.writeFile(message, 'fix: update\n');
+  const placeholder = runBin(...args, '--strict', '--conventional');
+  assert.strictEqual(placeholder.status, 1);
+  const json = JSON.parse(placeholder.stdout);
+  assert.strictEqual(json.commits[0].subject, 'fix: update');
+  assert.strictEqual(json.commits[0].findings[0].id, 'COMMIT_PLACEHOLDER_SUBJECT');
+
+  await fs.writeFile(message, ' \n# A comment only\n');
+  const blank = runBin(...args);
+  assert.strictEqual(blank.status, 1);
+  assert.strictEqual(JSON.parse(blank.stdout).commits[0].findings[0].id, 'COMMIT_EMPTY');
+
+  await fs.writeFile(message, 'x'.repeat(65537));
+  const oversized = runBin(...args);
+  assert.strictEqual(oversized.status, 2);
+  assert.match(oversized.stderr, /at most 64 KiB/);
+
+  const malformed = runBin('commit', 'check', '--path', dir, '--message-file= ');
+  assert.strictEqual(malformed.status, 2);
+  assert.match(malformed.stderr, /provide one nonempty/);
 });
 
 test('packages/cli: deps status outputs JSON structure', async () => {

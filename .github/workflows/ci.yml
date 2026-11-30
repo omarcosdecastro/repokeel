@@ -8,13 +8,88 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 (version from package.json)
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create two synthetic local commits for the action contract
+        id: review_fixture
+        env:
+          GIT_AUTHOR_NAME: CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_NAME: CI
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+        run: |
+          tree=$(git mktree < /dev/null)
+          base=$(git commit-tree "$tree" -m 'Synthetic base')
+          blob=$(printf '%s\n' 'on: push' 'permissions: write-all' 'jobs:' '  example:' '    runs-on: ubuntu-latest' '    steps:' '      - run: echo example' | git hash-object -w --stdin)
+          workflows=$(printf '100644 blob %s\texample.yml\n' "$blob" | git mktree)
+          github=$(printf '040000 tree %s\tworkflows\n' "$workflows" | git mktree)
+          updated=$(printf '040000 tree %s\t.github\n' "$github" | git mktree)
+          head=$(git commit-tree "$updated" -p "$base" -m 'Synthetic head')
+          printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
+      - name: Test the candidate security review action on the synthetic history
+        id: review
+        uses: ./security-review
+        with:
+          base: ${{ steps.review_fixture.outputs.base }}
+          head: ${{ steps.review_fixture.outputs.head }}
+          strict: 'false'
+      - name: Compare the same synthetic history with the pinned consumer security Action
+        id: pinned_review
+        uses: omarcosdecastro/repokeel/security-review@4b1dda31c4732ad543a1774627d14e53391091e6
+        with:
+          base: ${{ steps.review_fixture.outputs.base }}
+          head: ${{ steps.review_fixture.outputs.head }}
+      - name: Check the security review action outputs
+        env:
+          INTRODUCED: ${{ steps.review.outputs.introduced }}
+          PERSISTING: ${{ steps.review.outputs.persisting }}
+          REMOVED: ${{ steps.review.outputs.removed }}
+          PIN_INTRODUCED: ${{ steps.pinned_review.outputs.introduced }}
+          PIN_PERSISTING: ${{ steps.pinned_review.outputs.persisting }}
+          PIN_REMOVED: ${{ steps.pinned_review.outputs.removed }}
+        run: |
+          test "$INTRODUCED" = 1
+          test "$PERSISTING" = 0
+          test "$REMOVED" = 0
+          test "$PIN_INTRODUCED" = "$INTRODUCED"
+          test "$PIN_PERSISTING" = "$PERSISTING"
+          test "$PIN_REMOVED" = "$REMOVED"
+      - name: Audit the example without installing dependencies
+        uses: ./
+        with:
+          path: examples/demo-lib
+      - name: Verify the pinned action a consumer installs
+        id: consumer
+        uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6
+        with:
+          path: examples/demo-lib
+          mode: enforce
+      - name: Reproduce the documented README finding without installing packages
+        run: node bin/readme-check.mjs --path examples/quick-start-drift --json
+      - name: Audit the full example repository with the pinned action
+        uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6
+        with:
+          path: examples/quick-start-drift
+          mode: report
+      - name: Check the consumer outputs
+        env:
+          AUDIT_SCORE: ${{ steps.consumer.outputs.score }}
+          AUDIT_ERRORS: ${{ steps.consumer.outputs.errors }}
+          AUDIT_WARNINGS: ${{ steps.consumer.outputs.warnings }}
+        run: |
+          [[ "$AUDIT_SCORE" =~ ^[0-9]+$ && "$AUDIT_SCORE" -le 100 ]]
+          test "$AUDIT_ERRORS" = 0
+          test "$AUDIT_WARNINGS" = 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from package.json)
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: 'pnpm'
@@ -23,4 +98,6 @@ jobs:
       - name: Run tests
         run: pnpm test
       - name: RepoKeel Audit
-        run: node ./packages/cli/bin/repokeel.js audit
+        run: node ./packages/cli/bin/repokeel.js audit --strict
+      - name: Check files for sharing
+        run: node ./packages/cli/bin/repokeel.js share check --strict

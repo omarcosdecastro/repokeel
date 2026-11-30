@@ -19,18 +19,20 @@
  * @returns {{ hubContent: string, extracted: ExtractedSection[] }}
  */
 export function extractBloatedSections(readmeContent) {
-  const sections = readmeContent.split(/\n(?=##\s+)/);
+  const sections = readmeContent.split(/\n(?=##[ \t])/);
   const extracted = [];
   const processedSections = [];
+  const usedSlugs = new Set();
 
   for (const rawSection of sections) {
-    const headingMatch = rawSection.match(/^##\s+([^\n]+)/);
-    if (!headingMatch) {
+    const end = rawSection.indexOf('\n');
+    const heading = end === -1 ? rawSection : rawSection.slice(0, end);
+    const title = /^##[ \t]/.test(heading) ? heading.slice(2).trim() : '';
+    if (!title) {
       processedSections.push(rawSection);
       continue;
     }
 
-    const title = headingMatch[1].trim();
     // Do not extract essential high-frequency hub sections
     if (/quick\s*start|why|contributing|license|status/i.test(title)) {
       processedSections.push(rawSection);
@@ -39,19 +41,24 @@ export function extractBloatedSections(readmeContent) {
 
     const words = rawSection.trim().split(/\s+/).filter(Boolean);
     if (words.length > 250) {
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      // Bound the filename even for headings made entirely of multi-byte characters.
+      const letters = title.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+      const base = Array.from(letters.replace(/^-|-$/g, '')).slice(0, 48).join('') || 'section';
+      let slug = base;
+      for (let n = 2; usedSlugs.has(slug); n++) slug = `${base}-${n}`;
+      usedSlugs.add(slug);
       const docPath = `docs/${slug}.md`;
 
+      const body = end === -1 ? rawSection : rawSection.slice(end + 1).replace(/^\n+/, '');
       extracted.push({
         title,
         slug,
-        content: `# ${title}\n\n${rawSection.replace(/^##\s+[^\n]+\n+/, '')}`,
+        content: `# ${title}\n\n${body}`,
         wordCount: words.length
       });
 
       // Retain a concise hub summary with link
-      const firstParagraph = rawSection
-        .replace(/^##\s+[^\n]+\n+/, '')
+      const firstParagraph = body
         .split('\n\n')[0]
         .slice(0, 200);
 
@@ -119,19 +126,23 @@ export function stripNumberPrefix(filename) {
  */
 export function formatDocFrontmatter(options) {
   const lines = ['---'];
-  if (options.id) lines.push(`id: ${options.id}`);
-  if (options.title) lines.push(`title: "${options.title.replace(/"/g, '\\"')}"`);
-  if (options.description) lines.push(`description: "${options.description.replace(/"/g, '\\"')}"`);
-  if (options.slug) lines.push(`slug: ${options.slug}`);
-  if (typeof options.sidebar_position === 'number') lines.push(`sidebar_position: ${options.sidebar_position}`);
-  if (options.sidebar_label) lines.push(`sidebar_label: "${options.sidebar_label.replace(/"/g, '\\"')}"`);
-  if (options.keywords && options.keywords.length > 0) {
-    lines.push('keywords:');
-    options.keywords.forEach(k => lines.push(`  - "${k}"`));
-  }
-  if (options.tags && options.tags.length > 0) {
-    lines.push('tags:');
-    options.tags.forEach(t => lines.push(`  - "${t}"`));
+  // JSON double-quoted strings are YAML scalars. Keep simple document paths readable.
+  const quote = value => JSON.stringify(String(value)).replace(/[\u007f-\u009f\u2028\u2029\ufffe\uffff]/g,
+    char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'));
+  const pathScalar = value => {
+    const plainPath = typeof value === 'string' && /^[a-z/][a-z0-9_./-]*$/i.test(value);
+    return plainPath && !/^(?:y|n|yes|no|true|false|on|off|null)$/i.test(value) ? value : quote(value);
+  };
+  if (options.id) lines.push('id: ' + pathScalar(options.id));
+  if (options.title) lines.push('title: ' + quote(options.title));
+  if (options.description) lines.push('description: ' + quote(options.description));
+  if (options.slug) lines.push('slug: ' + pathScalar(options.slug));
+  if (Number.isFinite(options.sidebar_position)) lines.push('sidebar_position: ' + options.sidebar_position);
+  if (options.sidebar_label) lines.push('sidebar_label: ' + quote(options.sidebar_label));
+  for (const key of ['keywords', 'tags']) {
+    if (!options[key]?.length) continue;
+    lines.push(key + ':');
+    options[key].forEach(value => lines.push('  - ' + quote(value)));
   }
   lines.push('---');
   return lines.join('\n');

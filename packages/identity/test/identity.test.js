@@ -33,14 +33,15 @@ test('packages/identity: hero SVG is clean, GitHub-safe and contains project met
 test('packages/identity: proof-strip SVG renders verified pills', () => {
   const svg = renderProofStripSvg([
     { label: 'License', value: 'MIT' },
-    { label: 'CI', value: 'Passing' },
-    { label: 'Tests', value: '100% Pass' }
+    { label: 'CI', value: 'GitHub Actions' },
+    { label: 'Unconfirmed', value: 'not checked', verified: false }
   ]);
 
   assert.ok(svg.startsWith('<svg'));
   assert.ok(svg.includes('LICENSE'));
   assert.ok(svg.includes('MIT'));
-  assert.ok(svg.includes('Passing'));
+  assert.ok(svg.includes('License: MIT, CI: GitHub Actions'));
+  assert.doesNotMatch(svg, /undefined|Unconfirmed|not checked/);
 });
 
 test('packages/identity: section-rule SVG is valid', () => {

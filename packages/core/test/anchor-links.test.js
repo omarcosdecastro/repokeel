@@ -69,3 +69,20 @@ Check [Section One](./guide.md#section-one) or [Self Section](#overview).
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('link checks inspect internal symlinks and skip destinations outside the repository', async (t) => {
+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-linked-docs-'));
+  t.after(() => fs.rm(parent, { recursive: true, force: true }));
+  const root = path.join(parent, 'repo');
+  await fs.mkdir(root);
+  await fs.writeFile(path.join(root, 'guide.md'), 'Notes\n\n'.repeat(155000) + '# Contents\n');
+  await fs.writeFile(path.join(parent, 'notes.md'), '# Contents\n');
+  await fs.symlink(path.join(root, 'guide.md'), path.join(root, 'alias.md'), 'file');
+  await fs.symlink(path.join(parent, 'notes.md'), path.join(root, 'elsewhere.md'), 'file');
+  const links = ['guide.md#contents', 'alias.md#contents', '../notes.md#absent', 'elsewhere.md#absent', 'missing.md#next'];
+  const unchecked = [];
+  const broken = await findBrokenRelativeLinks(links.map(link => '[Read](' + link + ')').join('\n'), root,
+    link => unchecked.push(link));
+  assert.deepEqual(broken, ['missing.md#next']);
+  assert.deepEqual(unchecked, ['../notes.md#absent', 'elsewhere.md#absent']);
+});

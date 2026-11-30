@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" viewBox="0 0 480 212" role="img" aria-labelledby="title desc">
+  <title id="title">RepoKeel · package.json / README.md</title>
+  <desc id="desc">package.json: scripts { "start": "node index.js" }. README.md: - npm run dev; + npm run start.</desc>
+  <rect x="1" y="1" width="478" height="210" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <g fill="none" stroke="#38bdf8" stroke-width="3" stroke-linejoin="round">
+    <path d="M24 20 L37 26 L50 20 M24 28 L37 39 L50 28 M37 26 V39"/>
+  </g>
+  <text x="65" y="35" font-family="ui-sans-serif, system-ui, sans-serif" font-size="19" font-weight="700" letter-spacing="1" fill="#f8fafc">REPOKEEL</text>
+  <path d="M24 51 H456 M24 112 H456" stroke="#334155"/>
+  <g font-family="ui-monospace, monospace">
+    <g font-size="14" fill="#cbd5e1">
+      <text x="24" y="73">package.json / scripts</text>
+      <text x="24" y="134">README.md</text>
+    </g>
+    <g font-size="20">
+      <text x="24" y="98" fill="#f8fafc">"start": "node index.js"</text>
+      <text x="24" y="162" fill="#cbd5e1">- npm run dev</text>
+      <text x="24" y="190" fill="#38bdf8" font-weight="700">+ npm run start</text>
+    </g>
+  </g>
+</svg>

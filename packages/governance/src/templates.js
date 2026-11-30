@@ -5,6 +5,8 @@
  * License: MIT
  */
 
+import { projectCommandGroups } from './project-commands.js';
+
 /**
  * @typedef {Object} ProjectInfo
  * @property {string} name
@@ -12,6 +14,8 @@
  * @property {string} [author]
  * @property {string} [year]
  * @property {string} [securityEmail]
+ * @property {string} [conductEmail]
+ * @property {string} [discussionsUrl]
  * @property {string} [repoUrl]
  * @property {string} [ownerHandle]
  */
@@ -55,6 +59,10 @@ build/
 
 # RepoKeel preview & staging
 .repokeel/preview/
+.repokeel/preview-history/
+.repokeel/.preview-*/
+.repokeel/backup/
+.repokeel/apply.lock/
 .repokeel/cache/
 
 # Logs
@@ -83,7 +91,7 @@ export function getAgentsTemplate(info) {
   return `# AGENTS.md — Instructions for AI Coding Assistants
 
 Project: ${info.name}
-Description: ${info.description || 'Open source project managed with RepoKeel'}
+${info.description ? 'Description: ' + info.description : ''}
 
 ## Prime Directives
 1. **Never Hallucinate Evidence**: Do not invent badges, statistics, adopters, or performance claims.
@@ -146,88 +154,80 @@ Description: ${info.description || 'Open source project managed with RepoKeel'}
 4. **Session Units & Human Merge**: PRs from one agent session are evaluated together and never half-approved; cross-repo sessions always need a human. An automated approval never replaces the human approval required for agent-authored PRs, and a person controls the merge.
 
 ## Standard Commands
-- Run verification tests: \`npm test\`
-- Audit repository health: \`repokeel audit\`
-- Plan repository updates: \`repokeel plan\`
-- Preview changes: \`repokeel apply --preview\`
+${contributorCommands(info)}
 `;
+}
+
+function contributorCommands(info) {
+  const groups = projectCommandGroups(info);
+  const group = groups.find((item) => item.verification) || groups.find((item) => item.quickStart.length);
+  if (!group) return 'Ask a maintainer which checks apply to your change. Record what you checked and the result.';
+  const commands = group.verification
+    ? [...group.quickStart.slice(0, -1), group.verification]
+    : group.quickStart;
+  const intro = [`Run these commands from the directory containing \`${group.source}\`.`, group.note].filter(Boolean).join(' ');
+  return `${intro}\n\n\`\`\`sh\n${commands.join('\n')}\n\`\`\``;
+}
+
+function emailAddress(value) {
+  return typeof value === 'string' && value.length <= 254 && /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim()) ? value.trim() : undefined;
+}
+
+function discussionsUrl(info) {
+  const url = info.discussionsUrl;
+  if (typeof url !== 'string' || url.length > 250) return undefined;
+  return /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/discussions$/.test(url) && !url.includes('..') ? url : undefined;
 }
 
 export function getContributingTemplate(info) {
   return `# Contributing to ${info.name}
 
-Thank you for investing your time in contributing to ${info.name}!
+1. Start with the [README](README.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+2. Make a focused change. Add a test or an example when it helps someone verify the result.
+3. In your pull request, explain what changed, why, and how you checked it.
 
-## Code of Conduct
-By participating in this project, you agree to abide by our [Code of Conduct](CODE_OF_CONDUCT.md).
+## Local checks
 
-## Development Process
-1. Fork the repository and create your branch from \`main\`.
-2. Install dependencies: \`pnpm install\` or \`npm install\`.
-3. Add tests for any new features or bug fixes.
-4. Ensure the test suite passes: \`npm test\`.
-5. Run \`repokeel audit\` to ensure governance and documentation standards are met.
-6. Submit a pull request with a descriptive title following Conventional Commits.
-
-## Commit Conventions
-We adhere to Conventional Commits:
-- \`feat:\` New feature
-- \`fix:\` Bug fix
-- \`docs:\` Documentation changes
-- \`test:\` Adding or refactoring tests
-- \`chore:\` Tooling, dependencies, or maintenance
+${contributorCommands(info)}
 `;
 }
 
 export function getSecurityTemplate(info) {
-  const email = info.securityEmail || 'security@example.com';
-  return `# Security Policy
+  const email = emailAddress(info.securityEmail);
+  const securityPage = /^https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(info.repoUrl || '') && !info.repoUrl.includes('..')
+    ? `[Security tab](${info.repoUrl}/security)` : 'Security tab';
+  const route = email ? `Email ${email} privately.` :
+    `If the repository's ${securityPage} offers **Report a vulnerability**, use that form. Otherwise, ask a maintainer for a private contact without sharing the details.`;
+  return `# Reporting a vulnerability
 
-## Supported Versions
-We actively maintain and release security patches for the latest major version.
+${route}
 
-| Version | Supported          |
-| ------- | ------------------ |
-| latest  | :white_check_mark: |
-| < latest| :x:                |
+Use the private route to share the affected version or revision, the observed behavior, and the potential impact. Share only the sanitized evidence needed to explain the finding.
 
-## Reporting a Vulnerability
-If you discover a potential security vulnerability in ${info.name}, please do **NOT** open a public issue.
-
-Instead, please send an email to **${email}** with:
-- Description of the vulnerability
-- Steps to reproduce or proof-of-concept
-- Potential impact
-
-We will acknowledge receipt within 48 hours and coordinate a private patch and disclosure timeline.
+Do not post vulnerability details, raw scan reports, diagnostic bundles, patches that reveal a vulnerability, credentials, or private data in public issues or pull requests. Review and redact sensitive material before sharing it privately too.
 `;
 }
 
 export function getCodeOfConductTemplate(info) {
-  const email = info.securityEmail || 'conduct@example.com';
-  return `# Contributor Covenant Code of Conduct
+  const email = emailAddress(info.conductEmail);
+  const route = email ? `Contact ${email} privately.` : 'Ask a maintainer for a private way to report the incident.';
+  return `# Code of conduct
 
-## Our Pledge
-We as members, contributors, and leaders pledge to make participation in our
-community a harassment-free experience for everyone, regardless of age, body
-size, visible or invisible disability, ethnicity, sex characteristics, gender
-identity and expression, level of experience, education, socio-economic status,
-nationality, personal appearance, race, caste, color, religion, or sexual identity
-and orientation.
+Treat participants with respect. Discuss the work and give specific feedback. Harassment, threats, personal attacks, and sharing private information are unacceptable.
 
-## Enforcement
-Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project leadership at **${email}**.
+## Reporting an incident
+
+${route} Share only the information needed to explain what happened.
 `;
 }
 
-export function getIssueConfigTemplate() {
-  return `blank_issues_enabled: false
-contact_links:
+export function getIssueConfigTemplate(info = {}) {
+  const url = discussionsUrl(info);
+  return 'blank_issues_enabled: false\n' + (url ? `contact_links:
   - name: GitHub Discussions
-    url: https://github.com
-    about: Please ask questions and discuss ideas here
-`;
+    url: ${url}
+    about: Ask questions and discuss ideas here.
+` : '');
 }
 
 export function getBugReportTemplate() {
@@ -237,7 +237,12 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Thank you for reporting a bug. Please provide reproducible steps.
+      value: >-
+        Use this form for ordinary bugs. For security findings, follow this repository's
+        security policy and use its private reporting route. If no private route is listed,
+        ask a maintainer for a private contact without sharing the details.
+        Do not post vulnerability details, raw scan reports, diagnostic bundles, credentials,
+        or private data here. Provide minimal reproducible steps with sensitive data removed.
   - type: textarea
     id: description
     attributes:
@@ -249,14 +254,14 @@ body:
     id: reproduction
     attributes:
       label: Steps to Reproduce
-      description: Exact commands or code snippet to reproduce.
+      description: Minimal commands or code to reproduce, with credentials and private data removed.
     validations:
       required: true
   - type: textarea
     id: environment
     attributes:
       label: Environment Info
-      description: OS version, Node version, package manager version.
+      description: Include the project version and relevant operating system or tool versions.
     validations:
       required: true
 `;
@@ -285,88 +290,61 @@ body:
 }
 
 export function getPullRequestTemplate() {
-  return `## Description
-Provide a brief summary of the changes proposed in this pull request.
+  return `## Summary
+<!-- Describe what changed and why. Name the behavior or outcome a reviewer can check. -->
 
-## Related Issue / Decision Map
-Fixes #
+## Related issue
+<!-- Use \`Fixes #123\` if this PR closes an issue. Otherwise link relevant context or leave this blank. -->
 
-## Visual & Grounded Evidence
-<!-- For visual, frontend, or structural changes, include screenshots, ASCII diagrams, or before/after diffs -->
-| Before | After |
-| --- | --- |
-| <!-- screenshot or description --> | <!-- screenshot or description --> |
+## Diagram and evidence
+<!-- Include the smallest flow, tree or diff that explains the change. If it is unavailable, say why. -->
+<!-- Explain the diagram in words. Add alt text and describe the observed difference for before-and-after screenshots. -->
+<!-- Record the test command and its observed result. Say which checks were skipped or not run, and why. -->
+<!-- Use S-Tier for supplied visual evidence or A-Tier for reported test execution. Leave the grade open if evidence is missing. -->
+<!-- State what remains unverified or where verification stopped. -->
 
-## Verification Checklist
-- [ ] Tests added / updated and passing (\`npm test\`)
-- [ ] RepoKeel audit passes (\`repokeel audit\`)
-- [ ] Documentation updated to reflect changes
-- [ ] Cleaned any temporary debug logs
-- [ ] Follows project commit conventions
+## Merge danger
+<!-- Say whether you can undo the change and how. If you cannot tell, say what would establish that. -->
+<!-- Include the merge-risk estimate or say what information is missing. -->
 `;
 }
 
 export function getCodeownersTemplate(info) {
-  const handle = info.ownerHandle ? `@${info.ownerHandle.replace(/^@/, '')}` : '@maintainer';
-  return `# CODEOWNERS
-# See: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
-
-* ${handle}
-`;
+  const handle = String(info.ownerHandle || '').replace(/^@/, '');
+  const owner = /^[A-Za-z0-9-]+(?:\/[A-Za-z0-9_-]+)?$/.test(handle) ? `* @${handle}\n` : '';
+  return '# Code owners\n# Add a rule for a person or team with write access, after confirming ownership.\n' + owner;
 }
 
 export function getSupportTemplate(info) {
+  const url = discussionsUrl(info);
   return `# Support for ${info.name}
 
-## Getting Help
-1. **Documentation**: First check the [docs/](docs/) directory.
-2. **Discussions**: Ask questions in GitHub Discussions.
-3. **Issue Tracker**: Search existing issues before opening a new one.
-
-## Commercial / Priority Support
-If your organization requires dedicated support or consulting, contact the maintainers.
+Start with the [README](README.md).${info.hasDocs ? ' See the [project documentation](docs/) for more detail.' : ''}
+${url ? `\nAsk questions in [GitHub Discussions](${url}).\n` : ''}
+When asking for help, include the project version, what you tried, and what happened. Use the [security policy](SECURITY.md) for a suspected vulnerability.
 `;
 }
 
 export function getChangelogTemplate(info) {
-  return `# Changelog
+  return `# Changelog for ${info.name}
 
-All notable changes to ${info.name} will be documented in this file.
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+## Unreleased
 
-## [Unreleased]
-### Added
-- Initial project scaffolding with RepoKeel.
+<!-- Record changes that users need to know about. -->
 `;
 }
 
 export function getGovernanceTemplate(info) {
-  return `# Project Governance
+  return `# Project governance
 
-## Overview
-${info.name} is an open-source project committed to transparency, meritocracy, and open collaboration.
-
-## Roles
-- **Users**: Community members who use the software and report feedback.
-- **Contributors**: Members who submit code, documentation, or design improvements.
-- **Maintainers**: Core members with write and release permissions who shepherd architectural decisions.
-
-## Decision Making
-Decisions are consensus-seeking. Technical disagreements are resolved through design proposals (RFCs) in \`DESIGN-PROPOSALS.md\`.
+Record how ${info.name} makes decisions. Include who can review changes, approve a release, or resolve a disagreement.
 `;
 }
 
 export function getMaintainersTemplate(info) {
-  const author = info.author || 'Project Lead';
-  const handle = info.ownerHandle || '@maintainer';
-  return `# Project Maintainers
+  return `# Maintainers of ${info.name}
 
-The following individuals are active maintainers responsible for reviewing code and publishing releases:
-
-| Name | Role | GitHub |
-| :--- | :--- | :--- |
-| ${author} | Lead Architect | ${handle} |
+List maintainers who agree to be named, the areas they maintain, and their preferred public contact.
 `;
 }
 
@@ -379,37 +357,20 @@ export function getFundingTemplate() {
 export function getAdoptersTemplate(info) {
   return `# Adopters of ${info.name}
 
-This document tracks organizations and projects utilizing ${info.name} in development or production.
-
-| Organization / Project | Use Case | Contact |
-| :--- | :--- | :--- |
-| Example Org | Repository Governance | @maintainer |
+List a project here only after its owner confirms the use and agrees to be named.
 `;
 }
 
 export function getContributorLadderTemplate(info) {
   return `# Contributor Ladder
 
-## 1. Contributor
-Anyone who submits issues, reviews PRs, or contributes code.
-
-## 2. Reviewer
-Active contributors invited to review pull requests and triage incoming issues.
-
-## 3. Maintainer
-Core leadership with merge rights, release responsibility, and governance voting power.
+Document the responsibilities and selection process for roles the project uses. For a first contribution, follow the [contribution guide](${info.contributingPath || 'CONTRIBUTING.md'}).
 `;
 }
 
 export function getDesignProposalsTemplate(info) {
   return `# Design Proposals (RFC Process)
 
-Significant architectural changes to ${info.name} should begin with a Design Proposal.
-
-## Process
-1. Copy the proposal template.
-2. Formulate the motivation, trade-offs, and alternatives considered.
-3. Submit a PR against \`docs/proposals/\`.
-4. Gather feedback from maintainers and the community.
+For a proposed change to ${info.name}, describe the problem, possible solutions, trade-offs, and how to check the result. Ask a maintainer where to share the proposal.
 `;
 }

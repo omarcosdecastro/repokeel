@@ -1,0 +1,33 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: RepoKeel repository audit
+description: Audit a checkout for README, governance, and CI findings, with optional enforcement.
+author: Marcos de Castro
+branding:
+  icon: anchor
+  color: blue
+inputs:
+  mode:
+    description: Report findings or enforce the CLI strict policy (report or enforce).
+    required: false
+    default: report
+  stage:
+    description: Maturity stage to audit (seed, public, community, or governed).
+    required: false
+    default: public
+  path:
+    description: Directory to audit, relative to the checked-out workspace.
+    required: false
+    default: '.'
+outputs:
+  score:
+    description: Composite audit score from 0 to 100.
+  errors:
+    description: Number of error findings.
+  warnings:
+    description: Number of warning findings.
+  infos:
+    description: Number of informational findings.
+runs:
+  using: node24
+  main: action/audit.mjs
