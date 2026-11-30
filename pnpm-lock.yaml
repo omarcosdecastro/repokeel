@@ -10,6 +10,8 @@ importers:
 
   examples/demo-lib: {}
 
+  examples/quick-start-drift: {}
+
   packages/cli:
     dependencies:
       '@repokeel/content':

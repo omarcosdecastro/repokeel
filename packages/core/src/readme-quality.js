@@ -10,6 +10,7 @@
  */
 
 import { ALERT_TYPES, lintGfm, maskInlineCode, rawHtmlLines, scanFences } from './markdown-gfm.js';
+import { missingPackageScripts } from './readme-scripts.js';
 import { hasLabel, localImageSize, scanImages, scanTables } from './readme-visuals.js';
 
 const VAGUE_LINK = /^(?:here|click here|this|link|this link|read more|more|aqui|clique aqui|este link|leia mais|saiba mais)$/i;
@@ -131,7 +132,8 @@ export function lintReadme(md, opts = {}) {
   const file = opts.file || 'README.md';
   const findings = [];
   const raw = String(md || '');
-  const { lines: sourceLines, visibleLines, fences } = scanFences(raw);
+  const scan = scanFences(raw);
+  const { lines: sourceLines, visibleLines, fences } = scan;
   const lines = visibleLines.map(maskInlineCode);
   const prose = lines.join('\n');
   const html = rawHtmlLines(visibleLines);
@@ -257,6 +259,7 @@ export function lintReadme(md, opts = {}) {
 
   // 11. GitHub-specific structure: code languages, alerts, anchors, front matter.
   findings.push(...lintGfm(raw, { file }));
+  findings.push(...missingPackageScripts(scan, { rootDir: opts.rootDir, file }));
 
   metrics.images = images.length;
   metrics.badges = badges;

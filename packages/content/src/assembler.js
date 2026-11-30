@@ -150,11 +150,11 @@ export function assembleReadme(data) {
     sections.push(`## Documentation\n\n${links}\n`);
   }
 
-  // Star Magnet & Community Engagement Callout
+  // Optional author-requested repository callout
   if (data.starCta) {
     const customPrompt = typeof data.starCta === 'string' 
       ? data.starCta 
-      : `If **${data.name}** helps your workflow, please consider starring the repository on GitHub — it directly supports ongoing maintenance and helps other engineers discover the project!`;
+      : `You can bookmark **${data.name}** with a GitHub star if you want to find it again.`;
     sections.push(`> [!TIP]\n> **Star the Repository**: ${customPrompt}\n`);
   }
 

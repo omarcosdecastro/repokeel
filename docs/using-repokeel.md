@@ -5,13 +5,25 @@ X/Twitter: @oMarcosdeCastro
 
 # Using RepoKeel
 
-Choose a task below. Run the commands from the RepoKeel checkout after the [quick start](../README.md#quick-start). Set `REPO` to the absolute path of the project you want to inspect or change.
+Choose a task below. Run the commands from the RepoKeel checkout after the [full CLI setup](../README.md#use-repokeel-on-your-project). Set `REPO` to the absolute path of the project you want to inspect or change.
 
 ```bash
 REPO="/path/to/my-project"
 ```
 
 You can also give an agent the example request under each task. Point the agent to the [RepoKeel skill](../packages/repokeel/SKILL.md) and name the target checkout.
+
+## Check a README without installing packages
+
+From the RepoKeel checkout, run the following with Node.js 20 or later.
+
+```sh
+node bin/readme-check.mjs --path examples/quick-start-drift --json
+```
+
+The [example](../examples/quick-start-drift/README.md#quick-start) refers to `npm run dev`. Its [package.json](../examples/quick-start-drift/package.json) defines `start`. The check reports `README_MISSING_PACKAGE_SCRIPT` at `README.md:13`. On a copy of the example, change that line to `npm run start` and repeat the check. The warning disappears. To use the same check on your project, give `--path` the path to your checkout.
+
+The rule compares literal `npm run NAME` and `pnpm run NAME` examples in shell code blocks under Quick Start or Getting Started headings with the root package scripts. The seven translated Quick Start headings used by RepoKeel also work. The standalone command reads regular README files up to 1 MiB inside the selected checkout. It skips ambiguous shell or workspace contexts and unavailable manifest evidence, including manifests above 256 KiB. The check reads the instructions and manifest. Run a documented command separately when you need to verify what it does.
 
 ## Audit a Checkout
 
@@ -24,7 +36,17 @@ pnpm --silent repokeel audit --path "${REPO:?}" --json
 
 Use the text report to review findings or the JSON report for a script. The audit reads the local files. Add `--strict` to make audit warnings and errors fail the command. The JSON report also names RepoKeel and its author in `generator`.
 
-For a closer look at the README, run `pnpm repokeel readme check --path "${REPO:?}"`. Before sharing the repository, run `pnpm repokeel share check --path "${REPO:?}"`. For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
+For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
+
+## Check Files Before a Public Push
+
+Run this from the RepoKeel checkout, with `REPO` set to the Git project you plan to share.
+
+```sh
+pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
+```
+
+Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. Earlier commits need a separate history review.
 
 ## Preview and Apply Fixes
 

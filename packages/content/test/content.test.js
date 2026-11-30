@@ -151,3 +151,15 @@ test('packages/content: docusaurus number prefix parsing and stripping', () => {
   assert.ok(frontmatter.endsWith('\n---'));
 });
 
+
+
+test('star CTA stays opt-in, preserves custom copy and uses a neutral bookmark default', () => {
+  for (const value of [undefined, false, '']) {
+    assert.doesNotMatch(assembleReadme({ name: 'sample', starCta: value }), /Bookmark|Star the Repository|starring/);
+  }
+  const defaultCopy = assembleReadme({ name: 'sample', starCta: true });
+  assert.match(defaultCopy, /bookmark/i);
+  assert.doesNotMatch(defaultCopy, /supports ongoing maintenance|helps other engineers|please consider/);
+  const custom = assembleReadme({ name: 'sample', starCta: 'Keep my custom wording.' });
+  assert.match(custom, /Keep my custom wording\./);
+});

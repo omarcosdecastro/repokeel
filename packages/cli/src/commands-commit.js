@@ -16,7 +16,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { lintCommitMessage, detectCommitPolicy, runGit } from '@repokeel/lifecycle';
-import { lintReadme } from '@repokeel/core';
+import { lintReadme, readReadmeText } from '@repokeel/core';
+import { runReadmeCheck } from './commands-readme.js';
 import { c } from './colors.js';
 
 const MAX_MSG = 64 * 1024;
@@ -224,29 +225,5 @@ function cmdCommitHook(parsed, targetDir) {
 }
 
 export function cmdReadme(parsed, targetDir) {
-  if (parsed.subcommand !== 'check') {
-    console.log('Usage: repokeel readme check [--file README.md] [--lang en|pt|...] [--strict] [--json]');
-    return parsed.subcommand ? 2 : 0;
-  }
-  const file = parsed.options.file || 'README.md';
-  let md;
-  try { md = fs.readFileSync(path.resolve(targetDir, file), 'utf8'); } catch (err) {
-    console.error(`${c.red}repokeel readme check: cannot read ${file}: ${err.code || err.message}${c.reset}`);
-    return 2;
-  }
-  const { findings, metrics } = lintReadme(md, { rootDir: targetDir, lang: parsed.options.lang, file });
-  if (wantJson(parsed)) {
-    console.log(JSON.stringify({ file, metrics, findings }, null, 2));
-  } else {
-    console.log(`\n${c.cyan}${c.bold}RepoKeel README Check${c.reset} ${file}`);
-    const m = metrics;
-    const ease = m.fleschReadingEase == null ? '' : `, reading ease ${m.fleschReadingEase}`;
-    console.log(`  ${c.gray}${m.words} words, ${m.sentences} sentences, ${m.avgSentenceWords} words per sentence, longest paragraph ${m.longestParagraphWords} words${ease}${c.reset}`);
-    for (const f of findings) console.log(`  ${sev(f.severity)}${f.severity.toUpperCase()}${c.reset} ${f.id}: ${f.message}\n    ${c.gray}fix: ${f.fixHint}${c.reset}`);
-    if (!findings.length) console.log(`  ${c.green}clean${c.reset}`);
-    console.log('');
-  }
-  const errors = findings.filter((f) => f.severity === 'error').length;
-  const warnings = findings.filter((f) => f.severity === 'warning').length;
-  return errors > 0 || (parsed.flags.strict && warnings > 0) ? 1 : 0;
+  return runReadmeCheck(parsed, targetDir, { readReadmeText, lintReadme });
 }

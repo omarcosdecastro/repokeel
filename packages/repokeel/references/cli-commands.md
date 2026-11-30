@@ -21,7 +21,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `identity [--out DIR] [--extras]` | yes | SVG hero; proof strip and architecture only from evidence |
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
-| `readme check [--file F] [--lang L] [--strict]` | no | Plain language, alt text, first screen, badge walls, wide tables, heavy images, code blocks without a language, alerts GitHub will not render, broken table-of-contents anchors, README front matter |
+| `readme check [--file F] [--lang L] [--strict]` | no | README clarity, accessibility, GitHub formatting and documented package scripts. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
 | `map [--write] [--out FILE]` | with `--write` | Grounded repo map: Start Here, Main Flow, Ignore First |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
 | `geo check` | no | `llms.txt` against llmstxt.org: H1, summary, H2 sections that are link lists, links that exist |
@@ -95,7 +95,7 @@ with `--diagram` and explain it in words with `--diagram-description`.
 
 | Command | Writes? | Purpose |
 |---|---|---|
-| `preflight [--json] [--stage S]` | no | 5 Universal Hard Gates plus the Conversion Psychology Index |
+| `preflight [--json] [--stage S]` | no | Five local publication gates and an advisory README presentation checklist |
 | `share check [--strict] [--json]` | no | Before the first push: README, translations, agent files and SKILL.md, `llms.txt`, supply chain and invisible characters, private files, home-folder paths, secrets and private terms (`--private-terms FILE`, `.git/info/repokeel-private-terms`, `$XDG_CONFIG_HOME/repokeel/private-terms.txt`) in the files git would push |
 | `agents check [--strict]` | no | `AGENTS.md` under 100 lines and 32 KiB, with commands, no machine paths; Copilot file does not repeat it; every `SKILL.md` follows the Agent Skills specification |
 | `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned package execution commands in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |

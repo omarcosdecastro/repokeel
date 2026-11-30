@@ -22,6 +22,12 @@ result. Use the reader's terms and the repository's evidence.
 5. Run `repokeel readme check`, then read flagged passages in context. Treat
    length and reading ease as editing cues. Use your judgment about clarity.
 
+## Give a developer a way to decide
+
+Lead with the maintenance task the reader recognizes. Show one input, the finding or output it produces and the change that resolves it. Link directly to the example and the evidence. State the prerequisites where the reader chooses how to try it. A useful workflow table tells readers when to use each option and what it reads or writes.
+
+An author who wants a bookmark invitation can place one after the example. Use the platform’s own Star button. Measure visits, clones and stars separately when evaluating a launch. These counts alone cannot tell you which readers adopted the tool or why they starred it. [GitHub stars](https://docs.github.com/en/get-started/exploring-projects-on-github/saving-repositories-with-stars) · [Stack Overflow Developer Survey, knowledge sources and trust](https://survey.stackoverflow.co/2026/knowledge/data)
+
 ## Examples
 
 | Before | After | Check first |

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Check a README directly from a clone with `node bin/readme-check.mjs`. The README checker and repository audit can identify a documented package script missing from the root manifest. The homepage links to a runnable example and its one-line correction.
+- Preflight reports observable README presentation signals. The existing JSON field `conversionIndex` is available to consumers. Launch templates now ask for project evidence when describing features and results.
+
 - Run RepoKeel on pull requests, on demand or on a schedule through a read-only GitHub Action pinned by commit. Preview or install the caller workflow with `integrate github`.
 - Audit JSON identifies its generator. New generated READMEs support source, visible and omitted credit. RepoKeel includes a software citation for Marcos de Castro.
 - The commit message hook runs the CLI that installed it in a clone’s private Git hooks directory. Teams with managed hook paths receive manual instructions.

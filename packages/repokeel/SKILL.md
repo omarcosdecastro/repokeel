@@ -140,7 +140,7 @@ When asked: *"Use RepoKeel to redesign the README homepage from real project evi
 1. Inspect: `repokeel plan --preset library`.
 2. Stage: `repokeel apply --preview --preset library`; review the new `.repokeel/preview/`. A previous preview moves to `.repokeel/preview-history/`.
 3. Check `.repokeel/preview/README.md` and `.repokeel/preview/assets/hero.svg`:
-   - quick start has <= 5 commands to first success;
+   - run the quick start and link one example to its input and observed result;
    - every badge has a backing workflow, license or registry;
    - deep sections link to `docs/`.
 4. Show the diff. After the user confirms: `repokeel apply --write --preset library`.
@@ -173,9 +173,7 @@ When asked: *"Is this ready to release?"*
 1. `repokeel release check --stage public` (add `--strict` to fail on warnings, `--json` for data).
 2. Fix each finding: a missing `## X.Y.Z` heading, an empty entry, a major bump without
    breaking-change or migration notes, a missing tag, pending changesets.
-3. `repokeel preflight --stage public`: the 5 Universal Hard Gates (no exposed credentials, clean tree
-   and `.gitignore`, valid OSI license, zero uncorroborated badges, zero broken links) plus the
-   Conversion Psychology Index (>= 80).
+3. `repokeel preflight --stage public`: inspect the five local gates and the README presentation checklist. The checklist is advisory. Verify the CI run and release permissions separately.
 4. Verdict `APPROVED_FOR_PUBLISH`: hand the release step to the user. `BLOCKED`: fix and re-run.
 
 ### Recipe 6: PR Follow-Up Loop (Never Merges)

@@ -1,66 +1,67 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-> [!NOTE]
-> 本页是英文 README（[README.md](README.md)）的翻译。如两者不一致，以英文 README 为准。
-
 # RepoKeel
 
-> RepoKeel 根据 GitHub 仓库自身的文件检查项目。维护者可以先审阅对 README、项目规范和持续集成（CI）工作流的修改建议，再决定是否应用。
+RepoKeel 是一个用于维护 GitHub 仓库的 CLI 和编程智能体技能。你可以发现 README 中过时的命令，在公开推送前检查文件，或预览智能体为项目提出的修改。
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <b>简体中文</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-<div align="center">
-  <img src="assets/hero.svg" alt="示例流程：检查文件、审阅草稿、应用修改" width="100%" />
-</div>
+## 看看审计能发现什么
+
+[示例 README](examples/quick-start-drift/README.md#quick-start) 告诉新贡献者运行 `npm run dev`，但 [package.json](examples/quick-start-drift/package.json) 只定义了 `start`。RepoKeel 会在有人运行命令之前标出这一行。只需修改一个词，贡献者就能使用项目实际提供的命令。
+
+![在 README.md 中，将 npm run dev 改为 npm run start，以匹配 package.json 中的脚本。](assets/quick-start-drift.svg)
 
 ## 快速开始
 
-使用 Node.js 20 或更高版本和 pnpm 10.33.0。在终端中检查仓库自带的示例项目。
+安装 Git 和 Node.js 20 或更高版本后，即可在克隆的仓库中直接尝试 README 检查。此检查无需安装依赖，也不会执行项目脚本。
 
-```bash
+```sh
 git clone https://github.com/omarcosdecastro/repokeel.git
 cd repokeel
-pnpm install --frozen-lockfile
-node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
+node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-JSON 报告给出六个方面的评分，并在 `findings` 中列出检查结果。如果能确定涉及的文件，每条结果都会标明文件。
+查找位于 `README.md:13` 的 `README_MISSING_PACKAGE_SCRIPT`。检查自己的项目时，将示例路径替换为项目本地检出目录的路径。供脚本使用时，添加 `--json`；如需让警告导致检查失败，添加 `--strict`。
 
-## 按任务开始
+## 在你的项目中使用 RepoKeel
 
-请在 RepoKeel 的本地检出目录中运行这些命令。将 `REPO` 设为目标项目本地检出目录的绝对路径。
-
-| 任务 | 起步方法 |
+| 你需要…… | 你会得到什么 |
 | --- | --- |
-| 审计本地检出目录，不修改文件 | `pnpm repokeel audit --path "${REPO:?}"` |
-| 查看建议的修改 | `pnpm repokeel apply --path "${REPO:?}" --preview` |
-| 检查提交消息 | `pnpm repokeel commit check --path "${REPO:?}"` |
-| 根据测试结果起草拉取请求 | [拉取请求操作指南（英文）](docs/using-repokeel.md#draft-a-pull-request) |
-| 在 GitHub 上每周运行一次审计 | [配置 GitHub 审计（英文）](docs/github-audit.md) |
+| [为首次公开推送做准备](docs/using-repokeel.md#check-files-before-a-public-push) | 检查工作区、暂存文件和最新提交中是否有私有路径或凭据。报告会遮盖匹配的值。 |
+| [建立或修复仓库](docs/using-repokeel.md#preview-and-apply-fixes) | 在 `.repokeel/preview/` 中审阅建议的 README、项目规范和工作流文件。应用计划时，会保留已有的项目规范文件，并备份被替换的文件。 |
+| [准备拉取请求](docs/using-repokeel.md#draft-a-pull-request) | 检查提交消息，并起草 PR 正文，列明已运行和已跳过的检查。由你决定何时推送并创建 PR。 |
+| [审计拉取请求并执行每周检查](docs/github-audit.md) | 通过仅有仓库读取权限的 GitHub Actions 获取任务摘要。先使用报告模式，团队准备好后再切换到强制执行模式。 |
 
-[任务指南（英文）](docs/using-repokeel.md)提供了命令示例，也有可以交给智能体的任务描述示例。
+如需使用完整 CLI，请先安装 **pnpm 10.33.0**。在 RepoKeel 的本地检出目录中，将 `../my-project` 替换为目标项目路径，再执行审计。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm repokeel audit --path ../my-project
+```
+
+**正在使用编程智能体？** 将 [RepoKeel 技能](packages/repokeel/SKILL.md)、目标项目的本地检出目录和下面这样的请求交给它。
+
+> 在首次公开推送前审计这个本地检出目录。最多列出三项优先处理的问题，并标明文件路径。预览修复内容，在修改项目文件或创建拉取请求之前，等待我审阅。
+
+点击 GitHub 的 **Star** 按钮收藏 RepoKeel，方便下次审查仓库时使用。
 
 ## 架构
 
-命令行工具读取项目文件并收集依据。规划器据此准备修改。`apply --preview` 将草稿写入 `.repokeel/preview/`。审阅后，运行 `apply --write` 即可更新目标项目并备份被替换的文件。
+CLI 读取项目文件。审计报告涵盖六个方面的问题。规划器准备供审阅的修改，应用器在收到请求后写入这些修改。[软件包架构](docs/architecture.md) · [命令参考](packages/repokeel/references/cli-commands.md)
 
 ## 状态与限制
 
-[0.1.0](package.json) · [许可证 MIT](LICENSE) · [GitHub Actions](.github/workflows/ci.yml) · [测试](packages/core/test/)
-
-存在工作流文件说明项目配置了 CI。要确认某次提交是否通过检查，请查看对应的工作流运行结果。检查 GitHub 设置和拉取请求需要目标仓库的访问权限。
+工作流文件说明项目配置了 CI。请查看需要验证的提交所对应的工作流运行结果。[版本](package.json) · [CI 工作流](.github/workflows/ci.yml) · [测试](packages/core/test/)
 
 ## 文档
 
-- [CLI 命令及其写入行为](packages/repokeel/references/cli-commands.md)
-- [README 章节和无障碍图表](docs/section-contract.md)
-- [智能体技能及使用步骤](packages/repokeel/SKILL.md)
-- [软件包架构](docs/architecture.md)
+[任务指南](docs/using-repokeel.md) · [README 章节与无障碍图表](docs/section-contract.md) · [GitHub 工作流示例](examples/workflows/repokeel-audit.yml)
 
 ## 参与贡献
 
@@ -68,6 +69,6 @@ JSON 报告给出六个方面的评分，并在 `findings` 中列出检查结果
 
 ## 许可证
 
-[MIT](LICENSE). 项目由 Marcos de Castro 维护。
+[MIT](LICENSE)。由 Marcos de Castro 维护。[许可证与署名](docs/license-and-credit.md) · [引用 RepoKeel](CITATION.cff)
 
-请参阅[许可证与署名（英文）](docs/license-and-credit.md)，或使用 [CITATION.cff](CITATION.cff) 引用 RepoKeel。
+本页是英文 README（[README.md](README.md)）的翻译。如两者不一致，以英文 README 为准。

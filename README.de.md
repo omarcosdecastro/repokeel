@@ -1,73 +1,74 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-> [!NOTE]
-> Diese Seite ist eine Übersetzung der englischen README ([README.md](README.md)). Bei Abweichungen gilt die englische README.
-
 # RepoKeel
 
-> RepoKeel prüft ein GitHub-Repository anhand seiner eigenen Dateien. Wer das Projekt betreut, kann vorgeschlagene Änderungen am README, an den Projektrichtlinien und an CI-Workflows vor der Übernahme prüfen.
+RepoKeel ist eine CLI und ein Skill für Programmieragenten zur Pflege von GitHub-Repositories. Finden Sie veraltete README-Befehle, prüfen Sie Dateien vor einem öffentlichen Push oder sehen Sie sich die Änderungen an, die ein Agent für Ihr Projekt vorschlägt.
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <b>Deutsch</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-<div align="center">
-  <img src="assets/hero.svg" alt="Beispielablauf von der Prüfung der Dateien über die Vorschau bis zur Übernahme" width="100%" />
-</div>
+## Was ein Audit erkennt
+
+Die [Beispiel-README](examples/quick-start-drift/README.md#quick-start) fordert neue Mitwirkende auf, `npm run dev` auszuführen. Die [package.json](examples/quick-start-drift/package.json) definiert nur `start`. RepoKeel meldet die Zeile, bevor jemand den Befehl ausführt. Ein geändertes Wort liefert den Mitwirkenden den Befehl, den das Projekt tatsächlich bereitstellt.
+
+![In README.md npm run dev durch npm run start ersetzen, damit der Befehl zum Skript in package.json passt.](assets/quick-start-drift.svg)
 
 ## Schnellstart
 
-Verwende Node.js ab Version 20 und pnpm 10.33.0. Prüfe im Terminal das Beispiel aus diesem Repository.
+Mit Git und Node.js 20 oder neuer können Sie die README-Prüfung direkt in einem Klon ausprobieren. Sie läuft ohne die Installation von Abhängigkeiten oder die Ausführung von Projektskripten.
 
-```bash
+```sh
 git clone https://github.com/omarcosdecastro/repokeel.git
 cd repokeel
-pnpm install --frozen-lockfile
-node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
+node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-Der JSON-Bericht enthält für jeden der sechs Bereiche eine Punktzahl und die Liste `findings`. Jeder Befund nennt die betroffene Datei, sofern sie bekannt ist.
+Achten Sie auf `README_MISSING_PACKAGE_SCRIPT` bei `README.md:13`. Ersetzen Sie den Beispielpfad durch den Pfad Ihrer lokalen Projektkopie, um Ihr eigenes Projekt zu prüfen. Ergänzen Sie `--json` zur Verwendung in einem Skript oder `--strict`, damit eine Warnung zum Fehlschlagen der Prüfung führt.
 
-## Aufgaben
+## RepoKeel für Ihr Projekt verwenden
 
-Führe diese Befehle im RepoKeel-Checkout aus. Setze `REPO` auf den absoluten Pfad zum lokalen Checkout deines Projekts.
-
-| Aufgabe | Erster Schritt |
+| Wenn Sie … möchten | Das erhalten Sie |
 | --- | --- |
-| Den lokalen Checkout ohne Änderungen prüfen | `pnpm repokeel audit --path "${REPO:?}"` |
-| Vorgeschlagene Änderungen ansehen | `pnpm repokeel apply --path "${REPO:?}" --preview` |
-| Commit-Nachrichten prüfen | `pnpm repokeel commit check --path "${REPO:?}"` |
-| Einen Pull Request anhand der Testergebnisse vorbereiten | [Anleitung für Pull Requests (Englisch)](docs/using-repokeel.md#draft-a-pull-request) |
-| Einmal pro Woche ein Audit auf GitHub ausführen | [GitHub-Audit einrichten (Englisch)](docs/github-audit.md) |
+| [Den ersten öffentlichen Push vorbereiten](docs/using-repokeel.md#check-files-before-a-public-push) | Prüfen Sie Arbeitsverzeichnis, vorgemerkte Dateien und den letzten Commit auf private Pfade oder Zugangsdaten. Der Bericht blendet gefundene Werte aus. |
+| [Ein Repository einrichten oder reparieren](docs/using-repokeel.md#preview-and-apply-fixes) | Prüfen Sie vorgeschlagene README-, Governance- und Workflow-Dateien in `.repokeel/preview/`. Beim Anwenden des Plans bleiben vorhandene Governance-Dateien erhalten. Ersetzte Dateien werden zuvor gesichert. |
+| [Einen Pull Request vorbereiten](docs/using-repokeel.md#draft-a-pull-request) | Prüfen Sie Commit-Nachrichten und entwerfen Sie eine PR-Beschreibung mit ausgeführten und ausgelassenen Prüfungen. Sie entscheiden, wann Sie pushen und den PR öffnen. |
+| [Pull Requests auditieren und wöchentliche Prüfungen ausführen](docs/github-audit.md) | Erhalten Sie eine Job-Zusammenfassung in GitHub Actions mit Repository-Berechtigungen nur zum Lesen. Beginnen Sie im Berichtsmodus und aktivieren Sie die Durchsetzung der Regeln, sobald Ihr Team bereit ist. |
 
-Der [Aufgabenleitfaden (Englisch)](docs/using-repokeel.md) enthält Befehle und Beispiele dafür, wie du einem Agenten einen Auftrag geben kannst.
+Installieren Sie für die vollständige CLI zuerst **pnpm 10.33.0**. Auditieren Sie Ihr Projekt aus der lokalen RepoKeel-Kopie. Ersetzen Sie dafür `../my-project` durch den Projektpfad.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm repokeel audit --path ../my-project
+```
+
+**Arbeiten Sie mit einem Programmieragenten?** Geben Sie ihm den [RepoKeel-Skill](packages/repokeel/SKILL.md), die lokale Zielkopie und eine Anfrage wie diese.
+
+> Prüfe diese lokale Projektkopie vor ihrem ersten öffentlichen Push. Zeige mir bis zu drei vorrangige Befunde mit ihren Dateipfaden. Erstelle eine Vorschau der Korrekturen und warte auf meine Prüfung, bevor du Projektdateien bearbeitest oder einen Pull Request öffnest.
+
+Nutzen Sie die **Star**-Schaltfläche von GitHub, um RepoKeel für Ihre nächste Repository-Prüfung zu speichern.
 
 ## Architektur
 
-Die CLI liest Informationen aus den Projektdateien. Der Planer leitet daraus Änderungen ab. `apply --preview` legt Entwürfe unter `.repokeel/preview/` ab. Nach der Prüfung aktualisiert `apply --write` das Zielprojekt und sichert die ersetzten Dateien.
+Die CLI liest Projektdateien. Das Audit meldet Befunde in sechs Bereichen. Der Planer bereitet Änderungen zur Prüfung vor, und der Applier schreibt sie auf Anforderung. [Paketarchitektur](docs/architecture.md) · [Befehlsreferenz](packages/repokeel/references/cli-commands.md)
 
-## Stand und Grenzen
+## Status und Grenzen
 
-[0.1.0](package.json) · [Lizenz MIT](LICENSE) · [GitHub Actions](.github/workflows/ci.yml) · [Tests](packages/core/test/)
-
-Eine Workflow-Datei zeigt, dass CI eingerichtet ist. Ob ein bestimmter Commit die Prüfungen bestanden hat, steht im zugehörigen Workflow-Lauf. Für Abfragen zu GitHub-Einstellungen und Pull Requests brauchst du Zugriff auf das Ziel-Repository.
+Eine Workflow-Datei zeigt, dass CI konfiguriert ist. Prüfen Sie den Workflow-Lauf für den Commit, den Sie verifizieren müssen. [Version](package.json) · [CI-Workflow](.github/workflows/ci.yml) · [Tests](packages/core/test/)
 
 ## Dokumentation
 
-- [CLI-Befehle und Schreibzugriffe](packages/repokeel/references/cli-commands.md)
-- [README-Abschnitte und barrierefreie Abbildungen](docs/section-contract.md)
-- [Agenten-Skill und Arbeitsabläufe](packages/repokeel/SKILL.md)
-- [Paketarchitektur](docs/architecture.md)
+[Aufgabenleitfaden](docs/using-repokeel.md) · [README-Abschnitte und barrierefreie Grafiken](docs/section-contract.md) · [Beispiel für einen GitHub-Workflow](examples/workflows/repokeel-audit.yml)
 
 ## Mitwirken
 
-[Leitfaden für Beiträge](CONTRIBUTING.md) · [Verhaltenskodex](CODE_OF_CONDUCT.md) · [Sicherheitsproblem melden](SECURITY.md)
+[Leitfaden für Beiträge](CONTRIBUTING.md) · [Verhaltenskodex](CODE_OF_CONDUCT.md) · [Ein Sicherheitsproblem melden](SECURITY.md)
 
 ## Lizenz
 
-[MIT](LICENSE). Marcos de Castro betreut das Projekt.
+[MIT](LICENSE). Gepflegt von Marcos de Castro. [Lizenz und Danksagung](docs/license-and-credit.md) · [RepoKeel zitieren](CITATION.cff)
 
-Siehe [Lizenz und Quellenangabe (Englisch)](docs/license-and-credit.md). Zum Zitieren von RepoKeel nutze [CITATION.cff](CITATION.cff).
+Diese Seite ist eine Übersetzung der englischen README ([README.md](README.md)). Bei Abweichungen gilt die englische README.

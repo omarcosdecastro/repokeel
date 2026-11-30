@@ -124,6 +124,71 @@ test('default inputs never execute consumer scripts or expose repository text in
   assert.equal(digest(dir), before);
 });
 
+test('the standalone action detects missing Quick Start scripts and redacts their details', suite, () => {
+  const name = 'quick-start-script';
+  const dir = path.join(checkout, name);
+  fs.cpSync(path.join(root, 'packages/core/fixtures/good-repo'), dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({
+    name: 'PRIVATE_FIXTURE', scripts: { start: 'touch PRIVATE_FIXTURE_EXECUTED' }
+  }));
+  const readme = path.join(dir, 'README.md');
+  const original = fs.readFileSync(readme, 'utf8');
+  let missingWarnings;
+  for (const script of ['dev', 'start']) {
+    fs.writeFileSync(readme, original + '\n## Quick Start\n\n```sh\nnpm run ' + script + '\n```\n');
+    const before = digest(dir);
+    const wanted = expected(dir, 'public');
+    const result = run({ INPUT_PATH: name });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outputs, wanted.outputs);
+    if (script === 'dev') {
+      assert.match(result.summary, /\| warning \| `README_MISSING_PACKAGE_SCRIPT` \| 1 \|/);
+      missingWarnings = Number(/^warnings=(\d+)$/m.exec(result.outputs)[1]);
+    } else {
+      assert.doesNotMatch(result.summary, /README_MISSING_PACKAGE_SCRIPT/);
+      assert.equal(Number(/^warnings=(\d+)$/m.exec(result.outputs)[1]), missingWarnings - 1);
+    }
+    assert.doesNotMatch(result.outputs + result.stdout + result.stderr,
+      /README_MISSING_PACKAGE_SCRIPT/);
+    assert.doesNotMatch(result.summary + result.outputs + result.stdout + result.stderr,
+      /PRIVATE_FIXTURE|npm run (?:dev|start)|Quick Start references|absent from root package\.json/);
+    assert.equal(digest(dir), before);
+  }
+});
+
+test('optional manifest evidence skips safely and unsafe manifest files fail closed', suite, () => {
+  const name = 'optional-manifest';
+  const dir = path.join(checkout, name);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'README.md'),
+    '# Private example\n\nThis project documents a portable command line tool.\n\n## Quick Start\n\n```sh\nnpm run dev\n```\n');
+  const manifest = path.join(dir, 'package.json');
+  for (const content of [null, '', '{', JSON.stringify({ padding: 'x'.repeat(256 * 1024), scripts: { start: 'unused' } })]) {
+    if (content !== null) fs.writeFileSync(manifest, content);
+    const before = digest(dir);
+    const wanted = expected(dir, 'public');
+    const result = run({ INPUT_PATH: name });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outputs, wanted.outputs);
+    assert.doesNotMatch(result.summary, /README_MISSING_PACKAGE_SCRIPT/);
+    assert.equal(digest(dir), before);
+  }
+  fs.unlinkSync(manifest);
+  fs.mkdirSync(manifest);
+  invalid({ INPUT_PATH: name });
+  fs.rmdirSync(manifest);
+  const victim = path.join(temp, 'PRIVATE_FIXTURE_PACKAGE');
+  fs.writeFileSync(victim, '{"scripts":{}}');
+  fs.symlinkSync(victim, manifest);
+  invalid({ INPUT_PATH: name });
+  assert.equal(fs.readFileSync(victim, 'utf8'), '{"scripts":{}}');
+  fs.unlinkSync(manifest);
+  if (process.platform !== 'win32') {
+    execFileSync('mkfifo', [manifest]);
+    invalid({ INPUT_PATH: name });
+  }
+});
+
 test('blank, malformed, oversized and escaping inputs fail in report mode', suite, () => {
   const absent = path.join(checkout, 'absent');
   for (const input of [

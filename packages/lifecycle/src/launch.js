@@ -1,15 +1,35 @@
 /**
- * @fileoverview RepoKeel Launch Playbook & Distribution Sequence Generator
- * Generates an actionable, high-converting launch playbook for developer repositories.
+ * @fileoverview RepoKeel launch planning and evidence-led submission drafts.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
  */
 
+import { OWNER_REPO } from './gh-runner.js';
 import { LAUNCH_CHANNELS } from './channels.js';
 
+/** Keep only ordinary HTTPS references or the standard GitHub SSH clone spelling. */
+export function shareableReference(value) {
+  if (typeof value !== 'string' || value.length > 2048 || /[\s\\?#]/.test(value)) return null;
+  const ssh = /^(?:git@github\.com:|ssh:\/\/git@github\.com\/)([a-z\d-]+\/[a-z\d._-]+)$/i.exec(value);
+  if (ssh) {
+    const slug = ssh[1].replace(/\.git$/, '');
+    return OWNER_REPO.test(slug) && !slug.includes('..') ? 'https://github.com/' + slug : null;
+  }
+  // Refuse credentials and signed URL components entirely, including encoded delimiters.
+  const https = /^https:\/\/([a-z\d.-]+)((?:\/[a-z\d._~/-]*)?)$/i.exec(value);
+  if (!https) return null;
+  const host = https[1].toLowerCase();
+  if (!/^(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,63}$/i.test(host) ||
+      /(?:^|\.)(?:localhost|local|internal|lan|home|arpa)$/.test(host)) return null;
+  const pathname = https[2];
+  if (pathname.split('/').some(segment => segment === '.' || segment === '..')) return null;
+  return 'https://' + host + pathname;
+}
+
 /**
- * Generates a tailored Launch Playbook Markdown document.
+ * Generates a launch planning document. Supplied metadata is author-declared,
+ * not evidence of public access, licensing, technical behavior or adoption.
  * @param {Object} options
  * @param {string} options.name
  * @param {string} [options.description]
@@ -19,159 +39,155 @@ import { LAUNCH_CHANNELS } from './channels.js';
  * @param {string} [options.homepageUrl]
  * @returns {string} Markdown content
  */
-export function generateLaunchPlaybook(options) {
+export function generateLaunchPlaybook(options = {}) {
   const name = options.name || 'my-project';
-  const desc = options.description || 'An open source project built for excellence.';
+  const desc = options.description || '[Describe the concrete task and intended user.]';
   const preset = options.preset || 'library';
   const topics = options.topics || [];
-  const repoUrl = options.repoUrl || `https://github.com/owner/${name}`;
-  const homepageUrl = options.homepageUrl || repoUrl;
+  const repoUrl = shareableReference(options.repoUrl) || 'No repository URL supplied; add one after confirming public access.';
+  const homepageUrl = shareableReference(options.homepageUrl);
+  const isAiProject = topics.some(t => /(^|[-_\s])(ai|llm|agents?|gpt|models?|bots?|ml)($|[-_\s])/i.test(t))
+    || /\b(ai|agents?|llm)\b/i.test(desc);
 
-  const isAiProject = topics.some(t => /ai|llm|agent|gpt|model|bot|ml/i.test(t)) || /ai|agent|llm/i.test(desc);
+  const groups = [
+    ['Developer Communities', 'developer-communities'],
+    ['Product Launchpads', 'product-launchpads'],
+    ['Open Source & Tool Directories', 'open-source-directories'],
+    ...(isAiProject ? [['AI & Agent Aggregators', 'ai-aggregators']] : []),
+    ['Indie Directories', 'indie-directories']
+  ];
+  const directory = groups.map(([title, category]) => `### ${title}
 
-  // Group channels
-  const devChannels = LAUNCH_CHANNELS.filter(c => c.category === 'developer-communities');
-  const launchpadChannels = LAUNCH_CHANNELS.filter(c => c.category === 'product-launchpads');
-  const dirChannels = LAUNCH_CHANNELS.filter(c => c.category === 'open-source-directories');
-  const aiChannels = isAiProject ? LAUNCH_CHANNELS.filter(c => c.category === 'ai-aggregators') : [];
-  const indieChannels = LAUNCH_CHANNELS.filter(c => c.category === 'indie-directories');
+| Platform | Intended Audience | Planning Phase | Link |
+| --- | --- | --- | --- |
+${LAUNCH_CHANNELS.filter(c => c.category === category).map(c => `| ${c.name} | ${c.targetAudience} | ${c.recommendedStage} | [Review](${c.submissionUrl}) |`).join('\n')}`).join('\n\n');
 
-  return `# ${name} — Launch Playbook & First 1,000 Users Distribution Sequence
+  return `# ${name} — Launch Playbook & Distribution Sequence
 
-> **Objective:** Execute a structured, multi-channel distribution campaign to acquire your first 1,000 active users, contributors, and stars without spamming or triggering platform anti-abuse filters.
+> **Objective:** Help a relevant reader understand the project, reproduce one useful example, and decide whether it fits their work.
 
----
+Drafts only. Review every field before posting. Nothing in this playbook sends messages or establishes that a project is public or ready to release.
 
 ## 1. The 4-Phase Launch Sequence
 
-Successful developer tools do not launch everywhere simultaneously. Launch in coordinated waves:
+Use these phases as a checklist, not a calendar or an audience-growth forecast.
 
-\`\`\`text
-Phase 0: Polish & Pre-Flight ──> Phase 1: Community Day 1 ──> Phase 2: Launchpads ──> Phase 3: Evergreen Directories
-(Private Alpha, 100/100 CPI)    (Show HN, Reddit, Dev.to)      (Product Hunt, BetaList) (AlternativeTo, Awesome Lists)
-\`\`\`
+1. Pre-flight: establish what works and what remains unknown.
+2. Community: share one reproducible example where it is welcome.
+3. Launchpads: consider a showcase when it helps the intended audience.
+4. Directories: maintain a few relevant listings when eligible.
 
-### Phase 0: Pre-Flight Polish & Private Alpha (Days -7 to 0)
-- [ ] Run \`repokeel preflight\` and confirm **100/100 CPI (Conversion Psychology Index)** and **5/5 Hard Gates**.
-- [ ] Ensure README has a single clear H1, SVG hero banner, instant Quick Start (\`<= 5\` commands), and radical transparency section.
-- [ ] Share with 5-10 friendly developers in private DMs or developer Slacks/Discords to get unfiltered feedback and fix edge cases before public launch.
+### Phase 0: Pre-Flight Polish & Evidence
 
-### Phase 1: Developer Community Launch (Day 1)
-- [ ] **Hacker News (Show HN)**: Submit between 07:00 and 09:00 AM Eastern Time (ET).
-- [ ] **Reddit**: Post to r/SideProject and relevant language subreddits (r/webdev, r/opensource, r/node).
-- [ ] **DEV.to & Hashnode**: Publish a technical "Why I Built This" deep-dive with code samples and link to the repo.
-- [ ] Engage in comments immediately: reply to every comment with humility, technical depth, and zero defensive posture.
+- [ ] Confirm which repository, examples and assets are public and authorized to share. Keep private or unknown details out of public drafts.
+- [ ] Run the relevant project checks. Record the command, revision, environment, observed output and limitations. A repository score is not evidence of adoption or release readiness.
+- [ ] Reproduce the Quick Start from a clean checkout. Show the input, command and expected output; label anything not yet run.
+- [ ] Link each technical claim to source, documentation or a reproducible check. State license, stack, telemetry or coverage only when verified.
+- [ ] If feedback is needed, use an existing opt-in discussion with a specific technical question. Do not turn the checklist into unsolicited outreach.
 
-### Phase 2: Product Aggregator Launchpads (Day 2–3)
-- [ ] **Product Hunt**: Launch at 00:01 AM Pacific Time (PT) on Tuesday or Wednesday.
-- [ ] **BetaList & Peerlist**: Submit the project showcase with high-res screenshots and live demo links.
-- [ ] **MicroLaunch**: Post to indie developer showcase.
+### Phase 1: Developer Community Launch
 
-### Phase 3: Evergreen Directories & SEO Compounders (Weeks 2–4)
-- [ ] **AlternativeTo**: Submit as an alternative to proprietary or legacy software in your category.
-- [ ] **Awesome Lists**: Open PRs against relevant GitHub \`awesome-*\` lists (strictly following their contributing guidelines).
-- [ ] **Open Source & Tool Directories**: Submit to SaaSHub, LibHunt, and curated topic lists.
-${isAiProject ? '- [ ] **AI Aggregators**: Submit to Futurepedia, There\'s An AI For That (TAAFT), and Toolify.ai.\n' : ''}
----
+- [ ] Choose one relevant community from the directory. Read its current submission and self-promotion rules before posting.
+- [ ] For **Hacker News (Show HN)**, demonstrate something readers can try and describe its limits.
+- [ ] For **Reddit**, check the specific community's topic and posting rules. Use the template only where such posts are welcome.
+- [ ] For **DEV.to, Hashnode or TabNews**, explain a concrete task with example input and observed output.
+- [ ] Answer technical questions when available. Update the project documentation when feedback exposes a gap.
+
+### Phase 2: Product Aggregator Launchpads
+
+- [ ] Consider **Product Hunt, BetaList or Peerlist** only if the audience matches the project.
+- [ ] Check current eligibility, pricing, asset requirements and submission terms on the platform itself.
+- [ ] Use screenshots or a demo from the actual revision. Identify mock data and unimplemented behavior.
+- [ ] Schedule only when you can support readers. No posting time guarantees discovery or adoption.
+
+### Phase 3: Evergreen Directories
+
+- [ ] Consider **AlternativeTo, LibHunt or SaaSHub** when the listing criteria match what the project does.
+- [ ] For **Awesome Lists**, read the contribution rules and confirm the project qualifies before proposing an entry. A listed channel is not permission to open a pull request.
+${isAiProject ? '- [ ] **AI Aggregators** are optional candidates based on the supplied topics or description. Confirm the actual functionality fits before using them.\n' : ''}- [ ] Record where you submitted, what you claimed and which revision supports it. Update or remove stale claims.
 
 ## 2. Tailored Copywriting & Submission Templates
 
+Project description supplied by the author: ${desc}
+Project preset supplied to the generator: ${preset}
+Repository reference supplied to the generator: ${repoUrl}
+${homepageUrl && homepageUrl !== repoUrl ? `Homepage reference supplied to the generator: ${homepageUrl}\n` : ''}
+Replace the bracketed fields with verified details, or remove them. Do not publish an unfinished draft. A URL alone does not establish public access.
+
 ### A. Hacker News (Show HN) Template
+
 - **Title:** \`Show HN: ${name} – ${desc}\`
-- **First Comment:**
+- **First Comment draft:**
+
 \`\`\`markdown
-Hey HN,
+${name}: ${desc}
 
-I built ${name} because [explain the exact pain point or frustration you faced].
+It is intended for [specific reader] who needs to [specific task].
 
-Most existing tools either [limitation 1] or [limitation 2]. I wanted something that [core unique benefit, e.g., zero external dependencies / operates 10x faster / runs entirely locally].
+Example input: [small public example]
+Command or steps: [reproducible instructions]
+Observed output: [actual result, revision and environment]
+Evidence: [public source, example or test link]
 
-Key architectural highlights:
-- [Technical feature 1]
-- [Technical feature 2]
-- [Zero telemetry / Open source under MIT]
-
+Current limitation: [known constraint or unverified behavior]
 Repository: ${repoUrl}
-${homepageUrl !== repoUrl ? `Live Demo: ${homepageUrl}\n` : ''}
-I would love your thoughts on the architecture, where it breaks, and what you'd like to see added.
+${homepageUrl && homepageUrl !== repoUrl ? `Documentation or demo: ${homepageUrl}\n` : ''}
+Technical question: [one question that this community can help answer]
 \`\`\`
 
 ### B. Reddit (r/SideProject) Template
-- **Title:** \`I built ${name}, a ${preset} that ${desc.toLowerCase()}\`
-- **Post Body:**
+
+- **Title:** \`${name}: ${desc}\`
+- **Post Body draft:**
+
 \`\`\`markdown
-Hey r/SideProject!
+I maintain ${name}. It is intended for [specific audience and task].
 
-Like many of you, I was frustrated with [problem]. Over the past [timeframe], I built **${name}** to solve this.
+What it does: ${desc}
 
-**What it does:**
-${desc}
+Here is one example:
+- Input and command: [public example and exact steps]
+- Observed output: [actual result and tested revision]
+- Evidence: [source or reproducible example link]
 
-**Tech Stack:**
-- Pure ESM Node.js / TypeScript
-- [Key library or design principle]
+Known limitation: [constraint]
+Engineering detail: [one source-backed design choice and its tradeoff]
+Repository: ${repoUrl}
 
-**What I learned building it:**
-[1-2 honest engineering lessons or challenges you solved]
-
-The project is 100% open source: ${repoUrl}
-
-Try it out and let me know what you think! Any feedback or critique is welcome.
+Question: [specific technical feedback request]
 \`\`\`
+
+Use the first-person sentence only if it describes your role accurately.
 
 ### C. X (Twitter) Launch Thread Formula
+
 \`\`\`text
-1/ Hook: Stop struggling with [pain point].
-Today I'm open-sourcing ${name}: ${desc}.
+1/ ${name}: ${desc}
+For [intended reader] working on [specific task].
 
-Here's why existing solutions fall short and how ${name} fixes it 🧵👇
+2/ Example: [input and exact command or steps]
+Observed output: [actual result, tested revision and environment]
+[Link to the reproducible example]
 
-2/ The Problem: [Explain the friction in 2 sentences].
-[Insert video demo or architecture diagram]
+3/ Tradeoff: [one design choice with a source link]
+Known limitation: [constraint or unverified behavior]
 
-3/ How it works: [3 bullet points on key features]
-
-4/ Built with radical transparency:
-- Zero telemetry
-- Clean architecture
-- Complete test coverage
-
-5/ Try it out:
-GitHub: ${repoUrl}
-⭐ If this saves you time, consider dropping a star!
+4/ Source and instructions: ${repoUrl}
 \`\`\`
 
----
+Shorten the draft if one post is enough. Omit claims about speed, coverage, privacy, licensing, adoption or competing tools unless the evidence supports them.
 
 ## 3. Curated Channel Directory
 
-### Developer Communities
-| Platform | Target Audience | Cost | Recommended Timing | Link |
-| --- | --- | --- | --- | --- |
-${devChannels.map(c => `| ${c.name} | ${c.targetAudience} | ${c.cost} | ${c.recommendedStage} | [Submit](${c.submissionUrl}) |`).join('\n')}
+This is a candidate index, not a recommendation to submit everywhere. Phase labels organize planning; they do not prescribe dates. Links, eligibility and pricing can change. Check each platform before use. Audience descriptions are broad categories, not traffic or reach estimates.
 
-### Product Launchpads
-| Platform | Target Audience | Cost | Recommended Timing | Link |
-| --- | --- | --- | --- | --- |
-${launchpadChannels.map(c => `| ${c.name} | ${c.targetAudience} | ${c.cost} | ${c.recommendedStage} | [Submit](${c.submissionUrl}) |`).join('\n')}
-
-### Open Source & Tool Directories
-| Platform | Target Audience | Cost | Recommended Timing | Link |
-| --- | --- | --- | --- | --- |
-${dirChannels.map(c => `| ${c.name} | ${c.targetAudience} | ${c.cost} | ${c.recommendedStage} | [Submit](${c.submissionUrl}) |`).join('\n')}
-${aiChannels.length > 0 ? `\n### AI & Agent Aggregators\n| Platform | Target Audience | Cost | Recommended Timing | Link |\n| --- | --- | --- | --- | --- |\n${aiChannels.map(c => `| ${c.name} | ${c.targetAudience} | ${c.cost} | ${c.recommendedStage} | [Submit](${c.submissionUrl}) |`).join('\n')}\n` : ''}
-### Indie Directories
-| Platform | Target Audience | Cost | Recommended Timing | Link |
-| --- | --- | --- | --- | --- |
-${indieChannels.map(c => `| ${c.name} | ${c.targetAudience} | ${c.cost} | ${c.recommendedStage} | [Submit](${c.submissionUrl}) |`).join('\n')}
-
----
+${directory}
 
 ## 4. Community Etiquette & Anti-Spam Guidelines
 
-1. **Never Ask for Upvotes**: Requesting upvotes on Reddit, Hacker News, or Product Hunt triggers algorithmic anti-vote rings detection and results in immediate shadowbanning.
-2. **Be the First to Admit Limitations**: Community respect comes from honesty. Clearly document what your project *cannot* do yet in your README.
-3. **Engage in the Comments**: Answer questions within minutes during the first 3 hours of launching. Technical depth converts skeptical developers into star stargazers and contributors.
-4. **Stagger Your Outreach**: Spread evergreen directory submissions across 2-3 weeks to create a steady baseline of incoming backlinks and SEO referral traffic.
+1. Follow the current community rules. Do not request votes or coordinate engagement.
+2. Share evidence and limitations. Disclose your relationship to the project and any required AI assistance.
+3. Use consent-based discussions. Do not send bulk DMs or repeat the same pitch across unrelated communities.
+4. Evaluate useful outcomes: whether readers reproduce the example, identify a gap or explain a relevant use case. Do not promise users, contributors, stars or rankings.
 `;
 }

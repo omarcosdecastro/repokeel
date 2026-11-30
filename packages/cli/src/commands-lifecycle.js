@@ -8,7 +8,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { detectProject } from '@repokeel/core';
-import { checkGitHubAuth, getLocalTopics, getGitRemoteUrl, generateLaunchPlaybook } from '@repokeel/lifecycle';
+import { checkGitHubAuth, getLocalTopics, getGitRemoteUrl, generateLaunchPlaybook, shareableReference } from '@repokeel/lifecycle';
 import { c } from './colors.js';
 
 export async function cmdGithub(parsed, targetDir) {
@@ -19,8 +19,10 @@ export async function cmdGithub(parsed, targetDir) {
   console.log(`Method: ${auth.method} (${auth.details})`);
   if (auth.user) console.log(`User:   ${auth.user}`);
 
-  const remoteUrl = getGitRemoteUrl(targetDir);
-  console.log(`Remote: ${remoteUrl ? c.cyan + remoteUrl + c.reset : c.gray + 'No remote origin configured' + c.reset}`);
+  const origin = getGitRemoteUrl(targetDir);
+  const remoteUrl = shareableReference(origin);
+  const unavailable = origin ? 'No shareable origin reference' : 'No remote origin configured';
+  console.log(`Remote: ${remoteUrl ? c.cyan + remoteUrl + c.reset : c.gray + unavailable + c.reset}`);
 
   const topics = await getLocalTopics(targetDir);
   if (topics.length > 0) {
@@ -47,7 +49,7 @@ export async function cmdLaunch(parsed, targetDir) {
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
   
   const evidence = await detectProject(targetDir);
-  const remoteUrl = await getGitRemoteUrl(targetDir);
+  const remoteUrl = getGitRemoteUrl(targetDir);
   const localTopics = await getLocalTopics(targetDir);
   const preset = parsed.options.preset || 'library';
   
@@ -56,7 +58,7 @@ export async function cmdLaunch(parsed, targetDir) {
     description: evidence.description,
     preset,
     topics: localTopics,
-    repoUrl: remoteUrl || `https://github.com/owner/${evidence.name}`
+    repoUrl: remoteUrl || undefined
   });
 
   if (parsed.flags.write) {
@@ -65,7 +67,7 @@ export async function cmdLaunch(parsed, targetDir) {
     const targetFile = path.join(docsDir, 'launch-playbook.md');
     await fs.writeFile(targetFile, playbook, 'utf8');
     console.log(`\n${c.green}✓ Successfully generated:${c.reset} docs/launch-playbook.md`);
-    console.log(`${c.dim}Action plan ready for 4-phase rollout across 300+ distribution channels.${c.reset}\n`);
+    console.log(`${c.dim}Draft checklist ready. Review the facts and current channel rules before sharing.${c.reset}\n`);
   } else {
     console.log(playbook);
     console.log(`\n${c.yellow}Run \`repokeel launch --write\` to persist this playbook to docs/launch-playbook.md.${c.reset}\n`);

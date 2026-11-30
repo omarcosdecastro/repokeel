@@ -25,3 +25,4 @@ export * from './hop-circuit-breaker.js';
 export * from './event-dispatch.js';
 export * from './codemap.js';
 export * from './readme-quality.js';
+export { readReadmeText } from './readme-file.js';

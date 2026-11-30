@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { LAUNCH_CHANNELS, getChannels, generateLaunchPlaybook } from '../src/index.js';
 
-test('packages/lifecycle: LAUNCH_CHANNELS contains verified channels and valid schemas', () => {
+test('packages/lifecycle: LAUNCH_CHANNELS contains channel records with valid schemas', () => {
   assert.ok(LAUNCH_CHANNELS.length >= 15, 'Should have at least 15 curated channels');
   
   const ids = new Set();
@@ -71,4 +71,64 @@ test('packages/lifecycle: generateLaunchPlaybook outputs complete 4-phase rollou
   assert.ok(playbook.includes('Hacker News (Show HN)'));
   assert.ok(playbook.includes('Product Hunt'));
   assert.ok(playbook.includes('AlternativeTo'));
+});
+
+
+test('launch drafts require evidence instead of inventing project facts or acquisition targets', () => {
+  const playbook = generateLaunchPlaybook({ name: 'private-project' });
+  assert.doesNotMatch(playbook, /1,000|100\/100|100% open source|Zero telemetry|Complete test coverage|00:01|07:00|github\.com\/owner|private DMs|dropping a star/);
+  assert.match(playbook, /confirm.*public/i);
+  assert.match(playbook, /observed output/i);
+  assert.match(playbook, /Drafts only/);
+  assert.match(playbook, /No repository URL supplied/);
+  assert.doesNotMatch(playbook, /AI & Agent Aggregators/);
+});
+
+test('launch preserves supplied metadata and includes only relevant optional AI directory', () => {
+  const options = { name: 'mail-tools', description: 'Maintain mail archives.', preset: 'app',
+    topics: ['email', 'html'], repoUrl: 'https://example.test/source', homepageUrl: 'https://example.test/docs' };
+  const playbook = generateLaunchPlaybook(options);
+  for (const value of [options.name, options.description, options.preset, options.repoUrl, options.homepageUrl]) {
+    assert.ok(playbook.includes(value));
+  }
+  assert.doesNotMatch(playbook, /AI & Agent Aggregators/);
+  assert.match(generateLaunchPlaybook({ ...options, topics: ['llm'] }), /AI & Agent Aggregators/);
+});
+
+test('launch handles empty and unusually long supplied text without inventing facts', () => {
+  assert.equal(generateLaunchPlaybook(), generateLaunchPlaybook({}));
+  const blank = generateLaunchPlaybook({ name: '', description: '', topics: [], repoUrl: '' });
+  assert.match(blank, /my-project/);
+  assert.match(blank, /No repository URL supplied/);
+  const unusual = 'Draft [not verified] <unknown> '.repeat(2000);
+  const output = generateLaunchPlaybook({ name: 'scratch', description: unusual });
+  assert.ok(output.includes(unusual));
+  assert.doesNotMatch(output, /Zero telemetry|100% open source|Complete test coverage/);
+});
+
+
+test('channel guidance does not prescribe unsupported traffic, timing or project claims', () => {
+  const copy = LAUNCH_CHANNELS.map(c => `${c.targetAudience} ${c.submissionTips}`).join('\n');
+  assert.doesNotMatch(copy, /million monthly|zero telemetry|00:01|2-4 weeks|consistent stars|high search volume|upvoting competition/i);
+});
+
+test('launch drafts omit private URL components, filesystem paths and unknown remote formats', () => {
+  const token = 'PRIVATE_FIXTURE_MARKER';
+  for (const url of [
+    'file:///tmp/' + token, '/Users/' + token + '/repo', 'C:\\' + token + '\\repo', '../' + token,
+    'https://user:' + token + '@example.test/org/repo', 'https://example.test/source?key=' + token,
+    'https://example.test/docs#' + token, 'git@private.test:' + token, 'ext::' + token,
+    'https://localhost/' + token, 'https://127.0.0.1/' + token,
+    'https://example.test/project/../' + token, 'https://example.test/%40' + token
+  ]) {
+    const playbook = generateLaunchPlaybook({ name: 'example', repoUrl: url, homepageUrl: url });
+    assert.ok(!playbook.includes(token), url);
+    assert.match(playbook, /No repository URL supplied/);
+    assert.doesNotMatch(playbook, /Homepage reference supplied/);
+  }
+  for (const ref of ['git@github.com:sample/tool.git', 'ssh://git@github.com/sample/tool.git']) {
+    const text = generateLaunchPlaybook({ repoUrl: ref, homepageUrl: 'https://github.com/sample/tool' });
+    assert.match(text, /Repository: https:\/\/github\.com\/sample\/tool\n/);
+    assert.doesNotMatch(text, /git@|Homepage reference supplied/);
+  }
 });

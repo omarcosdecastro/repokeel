@@ -77,6 +77,7 @@ export const sync = {
   openSync: trackErrors(openRead),
   fstatSync: fs.fstatSync,
   closeSync: fs.closeSync,
+  readSync: trackErrors(fs.readSync),
   readFileSync: trackErrors(readFile)
 };
 

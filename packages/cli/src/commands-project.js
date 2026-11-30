@@ -111,15 +111,15 @@ export async function cmdPreflight(parsed, targetDir) {
     return;
   }
 
-  console.log(`\n${c.cyan}${c.bold}RepoKeel Pre-Flight Publication Gate${c.reset}`);
+  console.log(`\n${c.cyan}${c.bold}RepoKeel Local Preflight Checks${c.reset}`);
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
   
   const verdictColor = report.verdict === 'APPROVED_FOR_PUBLISH' ? c.green : report.verdict === 'BLOCKED' ? c.red : c.yellow;
   const verdictIcon = report.verdict === 'APPROVED_FOR_PUBLISH' ? '✓' : report.verdict === 'BLOCKED' ? '✖' : '▲';
-  console.log(`Publication Verdict: ${verdictColor}${c.bold}${verdictIcon} ${report.verdict.replace(/_/g, ' ')}${c.reset} (Target: ${stage.toUpperCase()})\n`);
+  console.log(`Local Check Verdict: ${verdictColor}${c.bold}${verdictIcon} ${report.verdict.replace(/_/g, ' ')}${c.reset} (Target: ${stage.toUpperCase()})\n`);
   console.log(`${report.summary}\n`);
 
-  console.log(`${c.bold}Universal Hard Gates (Non-Compensable):${c.reset}`);
+  console.log(`${c.bold}Local checks (each must pass):${c.reset}`);
   for (const gate of report.hardGates) {
     const icon = gate.passed ? `${c.green}✓ PASS${c.reset}` : `${c.red}✖ FAIL${c.reset}`;
     console.log(`  [${icon}] ${c.bold}${gate.name}${c.reset}`);
@@ -131,21 +131,26 @@ export async function cmdPreflight(parsed, targetDir) {
     }
   }
 
-  console.log(`\n${c.bold}Conversion Psychology Index (CPI / Star Magnet):${c.reset} ${report.conversionIndex.score >= 80 ? c.green : c.yellow}${c.bold}${report.conversionIndex.score}/100${c.reset}`);
+  console.log(`\n${c.bold}README presentation signals (advisory):${c.reset} ${report.conversionIndex.score >= 80 ? c.green : c.yellow}${c.bold}${report.conversionIndex.score}/100${c.reset}`);
+  console.log('  This heuristic score does not predict stars or adoption and does not control the verdict.');
+  const presentationLabels = {
+    aboveTheFold: 'Opening clarity', quickStart: 'Quick Start example',
+    credibility: 'Architecture and limits', starEngagement: 'Useful next step', scannability: 'Section structure'
+  };
   for (const [key, item] of Object.entries(report.conversionIndex.criteria)) {
     const itemIcon = item.passed ? `${c.green}✓${c.reset}` : `${c.yellow}▲${c.reset}`;
-    console.log(`  ${itemIcon} ${key.padEnd(16)}: ${item.score}/${item.maxScore} ${c.gray}(${item.hint || ''})${c.reset}`);
+    console.log(`  ${itemIcon} ${presentationLabels[key].padEnd(23)}: ${item.score}/${item.maxScore} ${c.gray}(${item.hint || ''})${c.reset}`);
   }
 
   if (report.blockers.length > 0) {
-    console.log(`\n${c.red}${c.bold}Publication Blockers (${report.blockers.length}):${c.reset}`);
+    console.log(`\n${c.red}${c.bold}Local Check Blockers (${report.blockers.length}):${c.reset}`);
     for (const b of report.blockers) {
       console.log(`  ${c.red}✖${c.reset} ${b}`);
     }
-    console.log(`\n${c.yellow}Resolve blockers with \`repokeel apply\` before publishing to GitHub.${c.reset}\n`);
+    console.log(`\n${c.yellow}Inspect each blocker and its evidence. Use \`repokeel plan\` and \`repokeel apply --preview\` for supported changes.${c.reset}\n`);
     process.exit(1);
   } else {
-    console.log(`\n${c.green}✓ Repository meets all publication criteria and is ready for release!${c.reset}\n`);
+    console.log(`\n${c.green}✓ Local checks passed. A person must still verify tests, CI, license terms, and release requirements.${c.reset}\n`);
   }
 }
 

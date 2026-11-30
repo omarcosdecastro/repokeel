@@ -1,73 +1,74 @@
-<!-- repokeel:translation lang=es source=README.md source-sha256=f7e4c93d46695c0b8df2798a04c3b31b87b69ec2639133cfff7dc70d1f07b9b7 -->
+<!-- repokeel:translation lang=es source=README.md source-sha256=3febd44c75bc9b8c80ffe807df5babb9533624647ec3e2dd0ece87d93d5d63c3 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-> [!NOTE]
-> Esta página es una traducción del README en inglés ([README.md](README.md)). Si ambas versiones difieren, prevalece el README en inglés.
-
 # RepoKeel
 
-> RepoKeel comprueba un repositorio de GitHub a partir de sus propios archivos. Quienes mantienen el proyecto pueden revisar los cambios propuestos en el README, las guías y los flujos de CI antes de aplicarlos.
+RepoKeel es una CLI y una skill para agentes de programación que ayuda a mantener repositorios de GitHub. Detecta un comando desactualizado en el README, comprueba archivos antes de un push público o revisa una vista previa de los cambios que un agente propone para tu proyecto.
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.fr.md">Français</a> · <b>Español</b> · <a href="README.de.md">Deutsch</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a></p>
 <!-- /repokeel:langs -->
 
-<div align="center">
-  <img src="assets/hero.svg" alt="Ejemplo del proceso de auditoría, revisión y aplicación de cambios" width="100%" />
-</div>
+## Mira lo que detecta una auditoría
+
+El [README de ejemplo](examples/quick-start-drift/README.md#quick-start) indica a una persona que empieza a colaborar que ejecute `npm run dev`. El [package.json](examples/quick-start-drift/package.json) solo define `start`. RepoKeel señala la línea antes de que alguien ejecute el comando. Cambiar una palabra proporciona el comando que el proyecto realmente ofrece.
+
+![En README.md, cambia npm run dev por npm run start para que coincida con el script de package.json.](assets/quick-start-drift.svg)
 
 ## Inicio rápido
 
-Usa Node.js 20 o posterior y pnpm 10.33.0. Desde una terminal, audita el ejemplo incluido en este repositorio.
+Con Git y Node.js 20 o posterior, prueba la comprobación del README directamente desde un clon. Funciona sin instalar dependencias ni ejecutar scripts del proyecto.
 
-```bash
+```sh
 git clone https://github.com/omarcosdecastro/repokeel.git
 cd repokeel
-pnpm install --frozen-lockfile
-node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
+node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-El informe JSON contiene una puntuación para cada una de las seis áreas y una lista `findings`. Cada hallazgo indica el archivo afectado cuando se conoce.
+Busca `README_MISSING_PACKAGE_SCRIPT` en `README.md:13`. Para comprobar tu propio proyecto, sustituye la ruta del ejemplo por la de tu copia local. Añade `--json` para usar el resultado en un script o `--strict` para que una advertencia haga fallar la comprobación.
 
-## Elige una tarea
+## Usa RepoKeel en tu proyecto
 
-Ejecuta estos comandos desde la copia local de RepoKeel. Asigna a `REPO` la ruta absoluta a la copia local de tu proyecto.
-
-| Tarea | Por dónde empezar |
+| Cuando necesitas… | Qué obtienes |
 | --- | --- |
-| Auditar tu copia local sin modificarla | `pnpm repokeel audit --path "${REPO:?}"` |
-| Revisar las correcciones propuestas | `pnpm repokeel apply --path "${REPO:?}" --preview` |
-| Comprobar los mensajes de commit | `pnpm repokeel commit check --path "${REPO:?}"` |
-| Preparar un pull request con los resultados de tus pruebas | [Guía para preparar un pull request (en inglés)](docs/using-repokeel.md#draft-a-pull-request) |
-| Ejecutar una auditoría semanal en GitHub | [Configurar la auditoría en GitHub (en inglés)](docs/github-audit.md) |
+| [Preparar el primer push público](docs/using-repokeel.md#check-files-before-a-public-push) | Comprueba el árbol de trabajo, los archivos preparados para commit y el último commit para detectar rutas privadas o credenciales. El informe oculta los valores coincidentes. |
+| [Configurar o reparar un repositorio](docs/using-repokeel.md#preview-and-apply-fixes) | Revisa los archivos propuestos de README, gobernanza y workflows en `.repokeel/preview/`. Al aplicar el plan, se conservan los archivos de gobernanza existentes y se crean copias de seguridad de los archivos sustituidos. |
+| [Preparar un pull request](docs/using-repokeel.md#draft-a-pull-request) | Comprueba los mensajes de commit y redacta la descripción de un PR con las comprobaciones realizadas y las omitidas. Tú decides cuándo hacer el push y abrir el PR. |
+| [Auditar pull requests y ejecutar comprobaciones semanales](docs/github-audit.md) | Recibe un resumen de job de GitHub Actions con permisos de repositorio de solo lectura. Empieza en modo de informe y activa la aplicación de las reglas cuando tu equipo esté preparado. |
 
-La [guía de tareas (en inglés)](docs/using-repokeel.md) incluye comandos y ejemplos de lo que puedes pedirle a un agente.
+Para usar la CLI completa, instala primero **pnpm 10.33.0**. Desde la copia local de RepoKeel, audita tu proyecto sustituyendo `../my-project` por su ruta.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm repokeel audit --path ../my-project
+```
+
+**¿Trabajas con un agente de programación?** Dale la [skill de RepoKeel](packages/repokeel/SKILL.md), la copia local de destino y una petición como esta.
+
+> Audita esta copia local antes de su primer push público. Muéstrame hasta tres hallazgos prioritarios con las rutas de sus archivos. Genera una vista previa de las correcciones y espera mi revisión antes de editar archivos del proyecto o abrir un pull request.
+
+Usa el botón **Star** de GitHub para guardar RepoKeel para tu próxima revisión de repositorio.
 
 ## Arquitectura
 
-La CLI reúne datos de los archivos del proyecto. El planificador usa esos datos para preparar cambios. `apply --preview` guarda los borradores en `.repokeel/preview/`. Tras revisarlos, `apply --write` actualiza el proyecto y guarda una copia de los archivos que sustituye.
+La CLI lee los archivos del proyecto. La auditoría informa de hallazgos en seis áreas. El planificador prepara cambios para su revisión y el aplicador los escribe cuando se solicita. [Arquitectura de los paquetes](docs/architecture.md) · [Referencia de comandos](packages/repokeel/references/cli-commands.md)
 
 ## Estado y limitaciones
 
-[0.1.0](package.json) · [Licencia MIT](LICENSE) · [GitHub Actions](.github/workflows/ci.yml) · [Pruebas](packages/core/test/)
-
-Un archivo de flujo de trabajo indica que la CI está configurada. Consulta la ejecución correspondiente para ver si un commit superó las pruebas. Las consultas sobre la configuración de GitHub y las pull requests requieren acceso al repositorio de destino.
+Un archivo de workflow muestra que la CI está configurada. Consulta la ejecución del workflow para el commit que necesitas verificar. [Versión](package.json) · [Workflow de CI](.github/workflows/ci.yml) · [Pruebas](packages/core/test/)
 
 ## Documentación
 
-- [Comandos de la CLI y archivos que modifican](packages/repokeel/references/cli-commands.md)
-- [Secciones del README y elementos visuales accesibles](docs/section-contract.md)
-- [Skill para agentes y procedimientos](packages/repokeel/SKILL.md)
-- [Arquitectura de los paquetes](docs/architecture.md)
+[Guía de tareas](docs/using-repokeel.md) · [Secciones del README y elementos visuales accesibles](docs/section-contract.md) · [Ejemplo de workflow de GitHub](examples/workflows/repokeel-audit.yml)
 
-## Cómo contribuir
+## Contribuir
 
-[Guía de contribución](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Comunicar un problema de seguridad](SECURITY.md)
+[Guía de contribución](CONTRIBUTING.md) · [Código de conducta](CODE_OF_CONDUCT.md) · [Informar de un problema de seguridad](SECURITY.md)
 
 ## Licencia
 
-[MIT](LICENSE). Marcos de Castro mantiene el proyecto.
+[MIT](LICENSE). Mantenido por Marcos de Castro. [Licencia y créditos](docs/license-and-credit.md) · [Citar RepoKeel](CITATION.cff)
 
-Consulta [la licencia y los créditos (en inglés)](docs/license-and-credit.md) o cita RepoKeel con [CITATION.cff](CITATION.cff).
+Esta página es una traducción del README en inglés ([README.md](README.md)). Si ambas versiones difieren, prevalece el README en inglés.
