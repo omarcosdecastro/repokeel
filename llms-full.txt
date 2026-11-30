@@ -11,7 +11,7 @@
 - `@repokeel/identity`: Pure SVG hero, verified proof-strip, and section divider generator.
 - `@repokeel/lifecycle`: GitHub Actions CI workflows, Renovate grouping preset, Changesets configuration, and GitHub Bridge.
 - `@repokeel/presets`: 6 architectural presets (`seed`, `library`, `app`, `monorepo`, `profile`, `docs`).
-- `@repokeel/skill`: Multi-platform Agent Skill conforming to the Open Agent Skills specification with 11 recipes across the Build, Maintain, Ship, Guard, Contribute, Brief and Share lanes.
+- `@repokeel/skill`: Multi-platform Agent Skill conforming to the Open Agent Skills specification with 12 recipes across the Build, Maintain, Ship, Guard, Contribute, Brief and Share lanes, in `packages/repokeel/`.
 
 ## Operational Contracts
 
@@ -27,3 +27,7 @@
    - Never invent claims or badges.
    - Never commit or push without explicit confirmation.
    - Never dump deep technical encyclopedias into `README.md`; offload to `docs/`.
+4. **Languages**:
+   - `README.md` is English and is the source. Translations (`README.pt-BR.md`, `README.fr.md`, `README.es.md`, `README.de.md`, `README.zh-CN.md`, `README.ja.md`, `README.ko.md`) record the SHA-256 of the English text they translate; `repokeel i18n check` reports pending or stale ones.
+5. **Before a first push**:
+   - `repokeel share check` covers agent files, SKILL.md, `llms.txt`, SHA-pinned actions, invisible characters, translations, private files, home paths, secrets and private terms.
