@@ -70,8 +70,8 @@ An interrupted codemap build can leave a `.repokeel-codemap-write` directory und
 | `pr risk [--base B] [--files a,b] [--one-way/--two-way]` | no | Five-dimension merge risk estimate based on changed paths |
 | `pr format [--summary TEXT] [--why TEXT] [--check-command CMD] [--check-result OUTCOME]` | `--output` only | Draft a PR description from supplied evidence |
 | `pr approve --input F [--policy TRUSTED] [--mode observe/approve]` | no (prints a decision; posts nothing) | Defaults to observe. Select policy from a trusted source. A checkout policy requires explicit selection. Evidence JSON must omit `policy`. Supply the full head and tested Git IDs, changed paths, additions and deletions. For session bundles, also supply the positive PR number in `pr.id`. |
-| `pr calibrate --log F` | no | Compare shadow decisions with human reviews before promotion. Invalid records block promotion. |
-| `pr next --pr N / --input F` | no | One PR follow-up iteration: the single next action; never merges |
+| `pr calibrate --log F` | no | Check distinct observe receipts against human reviews on the same commit. [Log format and readiness](../../../docs/pr-decisions.md#compare-recommendations-with-human-reviews). |
+| `pr next --pr N / --input F` | no | Read one PR snapshot and return the next action and matching rule. [PR follow-up](pr-follow-up-loop.md). |
 | `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Find Git message format, Conventional Commits, DCO and trailer issues |
 | `commit hook [--preview \| --write]` | `--write`: a new `commit-msg` hook only | Check messages with the installing CLI in the clone’s private hooks directory. Existing or custom hooks get manual instructions |
 
@@ -120,7 +120,8 @@ For an existing private SARIF 2.1.0 report, run `security summarize --path DIR -
 
 - `security review` returns 0 for `compared`, or 1 for `compared` with introduced findings under `--strict`. Exit 2 means `invalid` input or an `incomplete` comparison. Inspect the reported reason.
 - `security summarize` returns 0 for `reported`, 1 for `partial` run evidence and 2 for `invalid` input. A reported run can contain findings.
-- `pr next`: 0 for `stop`, `wait` or `ready`; 1 when the agent has an action; 2 for bad input.
+- `pr next` returns 0 for `stop`, `wait` or `ready`, and 1 when an action needs attention. Unreadable or invalid input exits with 2.
+- `pr calibrate` returns 0 for a readable log. Automation reads `readyToPromote` and `blockerCode`. An unreadable log exits with 2.
 - `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.
 - `release check`: 0 clean or warnings only; 1 errors, or warnings with `--strict`; 2 usage error.
 - `deps check --strict`: 1 when safety issues or drift exist.

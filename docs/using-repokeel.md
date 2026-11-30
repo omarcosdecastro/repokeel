@@ -125,7 +125,7 @@ git -C "${REPO:?}" push -u origin HEAD &&
   (cd "${REPO:?}" && gh pr create --draft --base "$BASE" --body-file "${BODY:?}")
 ```
 
-For an open PR, `pnpm repokeel pr next --path "${REPO:?}" --pr 123` reads GitHub and prints one next action. An authorized maintainer or agent carries out that action. A human with write access must approve an agent-authored PR before merge.
+For an open PR, `pnpm repokeel pr next --path "${REPO:?}" --pr 123` reads GitHub and prints one next action. Use the [PR decision guide](pr-decisions.md) to inspect a rule, replay a snapshot, or compare recommendations with human reviews. A human with write access must approve an agent-authored PR before merge.
 
 ## Run a Recurring GitHub Audit
 

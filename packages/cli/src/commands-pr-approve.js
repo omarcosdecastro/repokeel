@@ -87,7 +87,7 @@ export function handlePrApprove(parsed, targetDir, isJson) {
 export function handlePrCalibrate(parsed, targetDir, isJson) {
   const logArg = parsed.options?.log;
   if (!logArg) {
-    console.error(`${c.red}repokeel pr calibrate requires --log <file.jsonl> of { repokeel, human } records.${c.reset}`);
+    console.error(`${c.red}repokeel pr calibrate requires --log <file.jsonl> of { receipt, human, reviewedHeadSha } records.${c.reset}`);
     return 2;
   }
   const records = [];
@@ -109,11 +109,14 @@ export function handlePrCalibrate(parsed, targetDir, isJson) {
     console.log(JSON.stringify(result, null, 2));
     return 0;
   }
+  const { paired } = result;
   console.log(`\n${c.cyan}${c.bold}RepoKeel Auto-Approval Shadow Calibration${c.reset}`);
-  console.log(`Samples: ${result.samples} · Agreement: ${result.agreement} · False approvals: ${result.falseApprovals} · Missed: ${result.missedApprovals}`);
+  console.log(`Paired PRs ${paired.samples} · Fast-lane proposals ${paired.fastLaneProposals} · Human change requests ${paired.humanChangeRequests}`);
+  console.log(`Paired agreement ${paired.agreement} · False approvals ${paired.falseApprovals} · Missed approvals ${paired.missedApprovals}`);
+  if (result.legacySamples) console.log(`Counted ${result.legacySamples} legacy diagnostic record(s).`);
   console.log(result.readyToPromote
-    ? `${c.green}Ready to promote from observe to approve mode.${c.reset}\n`
-    : `${c.yellow}Stay in observe mode: ${result.blocker}${c.reset}\n`);
+    ? `${c.green}Paired evidence meets the configured calibration thresholds.${c.reset}\n`
+    : `${c.yellow}Stay in observe mode. ${result.blocker}${c.reset}\n`);
   return 0;
 }
 
@@ -127,5 +130,9 @@ Approve/Calibrate Options:
   --policy <file>  Explicitly selected trusted policy JSON (built-in default: ${DEFAULT_APPROVAL_POLICY.name})
   For session bundles, include pr.id (positive PR number). Reissue older receipts with pr.id.
   --mode <mode>    observe (recommend a label) | approve (recommend a review)
-  --log <file>     JSONL of { "repokeel": "fast-lane|hold", "human": "approved|changes-requested" }`;
+  --log <file>     JSONL with { receipt, human, reviewedHeadSha }.
+                   Use current observe receipts with policyValid set to true.
+                   Use one receipt per PR from pr approve --json with pr.id in the input.
+                   Use observe mode, one policy, and matching receipt and review heads.
+  --min-samples N  Minimum distinct paired PRs (default 30)`;
 }

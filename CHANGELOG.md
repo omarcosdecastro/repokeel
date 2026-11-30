@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `pr next` includes the matching rule and waits when GitHub evidence is incomplete. The CLI and Python fallback use the same rule table.
+- `pr calibrate` checks distinct observe receipts against human reviews on the same commit. Older label-only logs remain readable for diagnostics.
+
 - The application security workflow runs GitHub CodeQL on JavaScript and TypeScript without building the application. RepoKeel summarizes the runner-local SARIF report.
 
 - Compare two commits for changes in GitHub Actions security findings with `security review`. Teams can run the same check on pull requests using the pinned, read-only security review Action.

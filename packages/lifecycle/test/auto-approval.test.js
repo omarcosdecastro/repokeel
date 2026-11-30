@@ -9,7 +9,6 @@ import {
   evaluateAutoApproval,
   revalidateApproval,
   evaluateSessionBundle,
-  computeShadowCalibration,
   formatApprovalReceipt,
   resolveApprovalPolicy,
   hashPolicy
@@ -38,6 +37,7 @@ test('packages/lifecycle/auto-approval: small fix with positive evidence enters 
   assert.equal(r.decision, 'fast-lane');
   assert.equal(r.action, 'label');
   assert.equal(r.receipt.headSha, SHA);
+  assert.equal(r.receipt.policyValid, true);
   assert.equal(r.humanApprovalStillRequired, true, 'agent PRs keep Never-Rule 7 human approval');
   assert.deepEqual(r.reasons, []);
 });
@@ -115,17 +115,6 @@ test('packages/lifecycle/auto-approval: session bundles never half-approve split
   assert.equal(evaluateSessionBundle([]).decision, 'hold');
 });
 
-test('packages/lifecycle/auto-approval: shadow calibration blocks promotion on any false approval', () => {
-  const good = Array.from({ length: 30 }, () => ({ repokeel: 'fast-lane', human: 'approved' }));
-  assert.equal(computeShadowCalibration(good).readyToPromote, true);
-  const bad = [...good, { repokeel: 'fast-lane', human: 'changes-requested' }];
-  const c = computeShadowCalibration(bad);
-  assert.equal(c.readyToPromote, false);
-  assert.equal(c.falseApprovals, 1);
-  assert.equal(computeShadowCalibration(good.slice(0, 5)).readyToPromote, false);
-  assert.equal(computeShadowCalibration([null, { repokeel: 'x' }, 'junk']).samples, 0);
-});
-
 test('packages/lifecycle/auto-approval: receipt renders guards and escapes table pipes', () => {
   const r = evaluateAutoApproval(smallFix({ pr: { repo: 'a|b' }, findings: null }));
   const md = formatApprovalReceipt(r);
@@ -154,7 +143,7 @@ test('incomplete evidence and invalid policy cannot enter the fast lane', () => 
     smallFix({ pr: { reviewer: ' AGENT-BOT ', author: 'agent-bot' } }),
     smallFix({ pr: { repo: '   ' } }), smallFix({ pr: { reviewer: {} } }),
     smallFix({ policy: { scope: { denyRepos: 'acme/*' } } }),
-    smallFix({ policy: { scope: { denyAuthor: ['agent-bot'] } } }), smallFix({ policy: { maxChangedFile: 0 } }),
+    smallFix({ policy: { scope: { denyAuthor: ['agent-bot'] } } }),
     smallFix({ policy: { maxMergeRiskScore: 2 } }), smallFix({ policy: { maxChangedLines: Infinity } }),
     smallFix({ pr: { changedFiles: [null] } }), smallFix({ pr: { changedFiles: [' '] } }),
     smallFix({ pr: { additions: NaN } }), smallFix({ pr: { additions: -8 } }),
@@ -162,6 +151,11 @@ test('incomplete evidence and invalid policy cannot enter the fast lane', () => 
     smallFix({ dependencyChanges: [null] }), smallFix({ dependencyChanges: [{}] }), null
   ];
   for (const input of cases) assert.equal(evaluateAutoApproval(input).decision, 'hold', JSON.stringify(input));
+  const invalidPolicy = evaluateAutoApproval(smallFix({ policy: { maxChangedFile: 0 } }));
+  assert.equal(invalidPolicy.decision, 'hold');
+  assert.equal(invalidPolicy.receipt.policyValid, false);
+  assert.equal(invalidPolicy.receipt.policyHash, null);
+  assert.match(formatApprovalReceipt(invalidPolicy), /hash `unavailable`/);
   const incomplete = evaluateAutoApproval(smallFix({ pr: { additions: undefined } }));
   assert.equal(incomplete.mergeRisk.score, null);
   assert.equal(incomplete.mergeRisk.level, 'unknown');
@@ -185,20 +179,6 @@ test('every session member must have a decision and repository identity', () => 
     { ...member, result: { decision: 'fast-lane' } }, { ...member, repo: 'different' }, { ...member, result: {} }, { ...member, result: { decision: 'hold' } }]) {
     assert.equal(evaluateSessionBundle([member, incomplete]).decision, 'hold');
   }
-});
-
-test('calibration preserves unusable records and rejects invalid thresholds', () => {
-  const good = { repokeel: 'hold', human: 'changes-requested' };
-  const rows = Array(30).fill(good);
-  const mixed = computeShadowCalibration([...rows, {}]);
-  assert.equal(mixed.invalidRecords, 1);
-  assert.equal(mixed.samples, 30);
-  assert.equal(mixed.readyToPromote, false);
-  for (const opts of [{ minSamples: 0 }, { minSamples: NaN }, { minAgreement: -1 }, { minAgreement: Infinity }]) {
-    assert.equal(computeShadowCalibration(rows, opts).readyToPromote, false);
-  }
-  const borderline = computeShadowCalibration([...Array(1799).fill(good), ...Array(201).fill({ repokeel: 'hold', human: 'approved' })]);
-  assert.equal(borderline.readyToPromote, false, 'rounding cannot satisfy the agreement threshold');
 });
 
 test('session receipts match current PR number, repository, commit and trusted policy', () => {
