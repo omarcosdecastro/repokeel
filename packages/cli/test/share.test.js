@@ -129,3 +129,34 @@ test('i18n: add scaffolds an honest pending file that blocks share check; stamp 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('identity social --upload-snippet: only for a committed, pushed, valid card', () => {
+  const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-remote-'));
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: remote });
+  const png = Buffer.alloc(64);
+  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]).copy(png);
+  png.writeUInt32BE(1280, 16); png.writeUInt32BE(640, 20);
+  const dir = repo({ ...CLEAN });
+  const g = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: dir, stdio: 'pipe' });
+  try {
+    assert.strictEqual(run(['identity', 'social', '--upload-snippet', '--path', dir], dir).status, 1, 'no card yet');
+    fs.mkdirSync(path.join(dir, 'assets'));
+    fs.writeFileSync(path.join(dir, 'assets', 'social-preview.png'), png);
+    const uncommitted = run(['identity', 'social', '--upload-snippet', '--path', dir], dir);
+    assert.strictEqual(uncommitted.status, 1);
+    g('add', '-A'); g('commit', '-qm', 'card');
+    g('remote', 'add', 'origin', 'https://github.com/octo-org/demo.git');
+    assert.match(run(['identity', 'social', '--upload-snippet', '--path', dir], dir).stdout, /not on the remote yet/);
+    g('remote', 'set-url', '--push', 'origin', remote); g('push', '-q', 'origin', 'main');
+    g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const ok = run(['identity', 'social', '--upload-snippet', '--path', dir], dir);
+    assert.strictEqual(ok.status, 0, ok.stdout);
+    assert.match(ok.stdout, /raw\.githubusercontent\.com\/octo-org\/demo\/[0-9a-f]{40}\/assets\/social-preview\.png/);
+    assert.strictEqual(run(['identity', 'social', '--upload-snippet', '--file', '../x.png', '--path', dir], dir).status, 2);
+    fs.writeFileSync(path.join(dir, 'assets', 'social-preview.png'), Buffer.concat([png, Buffer.alloc(8)]));
+    assert.match(run(['identity', 'social', '--upload-snippet', '--path', dir], dir).stdout, /uncommitted changes/, 'the pushed file would not match');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(remote, { recursive: true, force: true });
+  }
+});

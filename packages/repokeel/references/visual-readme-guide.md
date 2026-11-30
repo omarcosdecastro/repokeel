@@ -64,7 +64,8 @@ flowchart LR
   decorative illustration that states no facts.
 - `repokeel identity social`: `assets/social-preview.svg` and, when a rasterizer exists
   (`rsvg-convert`, `magick`, `inkscape`, a headless Chromium browser with a throwaway profile, or
-  `sips` on macOS), a PNG checked for 2:1 and under 1 MB. A tool whose PNG fails the check is skipped. GitHub has no API for the
+  `sips` on macOS), a PNG checked for 2:1 and under 1 MB. A tool whose PNG fails the check is skipped.
+  Upload: by hand, or `--upload-snippet` after the push ([github-settings.md](github-settings.md)). GitHub has no API for the
   upload: Settings > General > Social preview > Edit.
 - Generated SVGs are starting points. Replace the architecture boxes with the real flow, and add a
   real screenshot: nothing beats showing the thing.

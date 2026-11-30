@@ -5,7 +5,8 @@
  * License: MIT
  *
  * Writes assets/social-preview.svg (1280x640) and, when a local rasterizer exists, a PNG that it
- * checks against GitHub's limits. Upload stays manual: GitHub has no API for the social preview.
+ * checks against GitHub's limits. GitHub has no API for the social preview: the owner uploads it,
+ * by hand or with the --upload-snippet browser snippet (commands-social-upload.js).
  * Exit 0 card written (PNG checked or rasterizer missing), 1 PNG failed the check.
  */
 
@@ -16,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { detectProject } from '@repokeel/core';
 import { extractTheme, renderSocialPreviewSvg, checkSocialPreviewPng, rasterizerCandidates, deriveProofSignals } from '@repokeel/identity';
 import { c } from './colors.js';
+import { cmdSocialUploadSnippet } from './commands-social-upload.js';
 
 function ownerOf(remote) {
   const m = /github\.com[:/]([^/]+)\/[^/]+?(?:\.git)?$/.exec(remote || '');
@@ -23,6 +25,7 @@ function ownerOf(remote) {
 }
 
 export async function cmdIdentitySocial(parsed, targetDir) {
+  if (parsed.flags['upload-snippet']) return cmdSocialUploadSnippet(parsed, targetDir);
   const outDir = parsed.options.out ? path.resolve(parsed.options.out) : path.join(targetDir, 'assets');
   const evidence = await detectProject(targetDir);
   const name = evidence.name || path.basename(targetDir);
@@ -59,7 +62,8 @@ export async function cmdIdentitySocial(parsed, targetDir) {
       const dims = res.info ? `${res.info.width}x${res.info.height}, ${res.info.bytes} bytes` : 'unreadable';
       if (res.ok) {
         console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, pngPath)} via ${cand.tool} (${dims})`);
-        console.log(`  Next (manual): GitHub > Settings > General > Social preview > Edit > Upload an image.`);
+        console.log(`  Next: commit and push it, then upload it in Settings > Social preview, or run`);
+        console.log(`  repokeel identity social --upload-snippet for a signed-in browser.`);
         return 0;
       }
       failed++;

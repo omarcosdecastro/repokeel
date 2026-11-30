@@ -20,6 +20,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `apply --preview` / `apply --write` | preview: `.repokeel/preview/` only | Stage, then apply. Write keeps existing governance files and backs up replaced files to `.repokeel/backup/` |
 | `identity [--out DIR] [--extras]` | yes | SVG hero; proof strip and architecture only from evidence |
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
+| `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
 | `readme check [--file F] [--lang L] [--strict]` | no | Plain language, alt text, first screen, badge walls, wide tables, heavy images, code blocks without a language, alerts GitHub will not render, broken table-of-contents anchors, README front matter |
 | `map [--write] [--out FILE]` | with `--write` | Grounded repo map: Start Here, Main Flow, Ignore First |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
