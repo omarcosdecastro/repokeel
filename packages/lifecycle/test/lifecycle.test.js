@@ -23,6 +23,10 @@ test('packages/lifecycle: CI workflows generate appropriate setup by runtime', (
   const pnpmMonorepoCI = getCIWorkflow('node', true);
   assert.ok(pnpmMonorepoCI.includes('pnpm/action-setup'));
   assert.ok(pnpmMonorepoCI.includes('pnpm install'));
+  assert.ok(pnpmMonorepoCI.includes('version: 10'), 'no packageManager pin: the action needs a version');
+  const pinned = getCIWorkflow('node', true, { packageManager: 'pnpm@10.33.0' });
+  assert.ok(pinned.includes('pnpm/action-setup@') && !/^\s+version:/m.test(pinned),
+    'pnpm/action-setup fails when the version is set both here and in package.json packageManager');
 
   const pythonCI = getCIWorkflow('python', false);
   assert.ok(pythonCI.includes('setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0'));

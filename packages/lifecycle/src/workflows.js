@@ -8,10 +8,16 @@
 /**
  * Generates the canonical CI workflow for a repository.
  * @param {'node' | 'python' | 'go' | 'rust' | 'unknown'} manifestType 
- * @param {boolean} isMonorepo 
+ * @param {boolean} isMonorepo
+ * @param {{packageManager?: string}} [options] package.json `packageManager`. When it pins pnpm,
+ *   pnpm/action-setup reads the version from there, and naming it twice fails the job.
  * @returns {string}
  */
-export function getCIWorkflow(manifestType = 'node', isMonorepo = false) {
+export function getCIWorkflow(manifestType = 'node', isMonorepo = false, options = {}) {
+  const pnpmPinned = /^pnpm@\d/.test(options.packageManager || '');
+  const pnpmSetup = pnpmPinned
+    ? '      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0 (version from package.json)'
+    : '      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0\n        with:\n          version: 10';
   if (manifestType === 'python') {
     return `name: CI
 
@@ -96,9 +102,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
-        with:
-          version: 10
+${pnpmSetup}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
