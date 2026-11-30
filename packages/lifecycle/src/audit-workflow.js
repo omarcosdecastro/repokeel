@@ -5,7 +5,7 @@
  * License: MIT
  */
 
-const defaultRef = '19c89d9cf222983f5a659a603594631033d68240';
+const defaultRef = '4b1dda31c4732ad543a1774627d14e53391091e6';
 
 export function getRepoKeelAuditWorkflow({ mode = 'report', stage = 'public', schedule = 'weekly', ref = defaultRef } = {}) {
   if (!['report', 'enforce'].includes(mode)) throw new Error('--mode must be report or enforce.');

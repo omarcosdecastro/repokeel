@@ -55,7 +55,7 @@ jobs:
       - name: Load the pinned RepoKeel summary reader outside the application checkout
         working-directory: ${{ runner.temp }}
         env:
-          REPOKEEL_REVISION: ce6652191cbb18bbb2b5a85bd143c303484fe60a
+          REPOKEEL_REVISION: 4b1dda31c4732ad543a1774627d14e53391091e6
         shell: bash
         run: |
           git init -q repokeel-summary

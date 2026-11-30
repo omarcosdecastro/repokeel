@@ -43,7 +43,7 @@ jobs:
           strict: 'false'
       - name: Compare the same synthetic history with the pinned consumer security Action
         id: pinned_review
-        uses: omarcosdecastro/repokeel/security-review@ce6652191cbb18bbb2b5a85bd143c303484fe60a
+        uses: omarcosdecastro/repokeel/security-review@4b1dda31c4732ad543a1774627d14e53391091e6
         with:
           base: ${{ steps.review_fixture.outputs.base }}
           head: ${{ steps.review_fixture.outputs.head }}
@@ -68,14 +68,14 @@ jobs:
           path: examples/demo-lib
       - name: Verify the pinned action a consumer installs
         id: consumer
-        uses: omarcosdecastro/repokeel@19c89d9cf222983f5a659a603594631033d68240
+        uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6
         with:
           path: examples/demo-lib
           mode: enforce
       - name: Reproduce the documented README finding without installing packages
         run: node bin/readme-check.mjs --path examples/quick-start-drift --json
       - name: Audit the full example repository with the pinned action
-        uses: omarcosdecastro/repokeel@19c89d9cf222983f5a659a603594631033d68240
+        uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6
         with:
           path: examples/quick-start-drift
           mode: report
