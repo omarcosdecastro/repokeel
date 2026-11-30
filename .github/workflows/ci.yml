@@ -28,7 +28,11 @@ jobs:
         run: |
           tree=$(git mktree < /dev/null)
           base=$(git commit-tree "$tree" -m 'Synthetic base')
-          head=$(git commit-tree "$tree" -p "$base" -m 'Synthetic head')
+          blob=$(printf '%s\n' 'on: push' 'permissions: write-all' 'jobs:' '  example:' '    runs-on: ubuntu-latest' '    steps:' '      - run: echo example' | git hash-object -w --stdin)
+          workflows=$(printf '100644 blob %s\texample.yml\n' "$blob" | git mktree)
+          github=$(printf '040000 tree %s\tworkflows\n' "$workflows" | git mktree)
+          updated=$(printf '040000 tree %s\t.github\n' "$github" | git mktree)
+          head=$(git commit-tree "$updated" -p "$base" -m 'Synthetic head')
           printf 'base=%s\nhead=%s\n' "$base" "$head" >> "$GITHUB_OUTPUT"
       - name: Test the candidate security review action on the synthetic history
         id: review
@@ -36,16 +40,28 @@ jobs:
         with:
           base: ${{ steps.review_fixture.outputs.base }}
           head: ${{ steps.review_fixture.outputs.head }}
-          strict: 'true'
+          strict: 'false'
+      - name: Compare the same synthetic history with the pinned consumer security Action
+        id: pinned_review
+        uses: omarcosdecastro/repokeel/security-review@ce6652191cbb18bbb2b5a85bd143c303484fe60a
+        with:
+          base: ${{ steps.review_fixture.outputs.base }}
+          head: ${{ steps.review_fixture.outputs.head }}
       - name: Check the security review action outputs
         env:
           INTRODUCED: ${{ steps.review.outputs.introduced }}
           PERSISTING: ${{ steps.review.outputs.persisting }}
           REMOVED: ${{ steps.review.outputs.removed }}
+          PIN_INTRODUCED: ${{ steps.pinned_review.outputs.introduced }}
+          PIN_PERSISTING: ${{ steps.pinned_review.outputs.persisting }}
+          PIN_REMOVED: ${{ steps.pinned_review.outputs.removed }}
         run: |
-          test "$INTRODUCED" = 0
+          test "$INTRODUCED" = 1
           test "$PERSISTING" = 0
           test "$REMOVED" = 0
+          test "$PIN_INTRODUCED" = "$INTRODUCED"
+          test "$PIN_PERSISTING" = "$PERSISTING"
+          test "$PIN_REMOVED" = "$REMOVED"
       - name: Audit the example without installing dependencies
         uses: ./
         with:

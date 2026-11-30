@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Compare two commits for changes in GitHub Actions security findings with `security review`. Teams can run the same check on pull requests using the pinned, read-only security review Action.
+
 - Summarize an existing SARIF 2.1.0 report offline and identify raw scan reports before a public push. Pull request decisions hold when required review evidence is malformed or missing.
 
 - Check a README directly from a clone with `node bin/readme-check.mjs`. The README checker and repository audit can identify a documented package script missing from the root manifest. The homepage links to a runnable example and its one-line correction.

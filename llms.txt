@@ -26,7 +26,7 @@ The example reports a missing `dev` script in the root README. Use Node.js 20 or
 - [README](README.md): overview, quick start and command list
 - [Using RepoKeel](docs/using-repokeel.md): audit, repair, commit checks and draft pull requests on an explicit target
 - [GitHub audit](docs/github-audit.md): install and operate continuous read-only audits
-- [Review a security report](docs/security-reports.md): summarize SARIF offline and triage findings privately
+- [Security review](docs/security-reports.md): compare committed workflow configurations offline or summarize an existing SARIF report for private review
 - [License and credit](docs/license-and-credit.md): project attribution and citation
 - [Architecture](docs/architecture.md): packages and boundaries
 - [Pre-flight gate](docs/preflight-gate.md): the hard gates checked before a release

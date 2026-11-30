@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -28,6 +28,26 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
 Recherchez `README_MISSING_PACKAGE_SCRIPT` à `README.md:13`. Pour vérifier votre propre projet, remplacez le chemin de l’exemple par celui de votre copie locale. Ajoutez `--json` pour exploiter le résultat dans un script ou `--strict` pour qu’un avertissement fasse échouer la vérification.
+
+## Examinez les changements de sécurité avant de partager
+
+| Vérification | Périmètre et preuves |
+| --- | --- |
+| **Native : `security review`** | Comparez hors ligne la configuration des workflows et actions GitHub entre deux révisions exactes déjà commitées, notamment les permissions et les références immuables des actions. Distinguez les constats nouveaux, persistants et non retrouvés. [Revue locale et CI en lecture seule avec un auditeur fiable épinglé](docs/github-audit.md). |
+| **Importée : `security summarize --file`** | Lisez localement un rapport SARIF existant. Une liste de résultats vide et une exécution du scanner qui a échoué sont des états différents. RepoKeel ne lance pas le scanner. [Lire le rapport et l’état de son exécution](docs/security-reports.md). |
+| **Avant publication : `share check`** | Examinez les fichiers de travail, l’index Git et HEAD pour les motifs reconnus de données privées et de rapports de sécurité bruts. Gardez ces rapports privés ; les noms personnalisés et les anciens commits demandent une revue séparée. [Vérifications de partage et limites](docs/using-repokeel.md#check-files-before-a-public-push). |
+
+Après la configuration de la CLI complète ci-dessous, comparez le commit précédent avec HEAD dans votre projet. Remplacez `../my-project` par le chemin de sa copie locale. Gardez le fichier SARIF dans un répertoire privé séparé.
+
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
+```
+
+Pour une PR, consignez les deux SHA complets et les vérifications exécutées sur la révision exacte proposée. Une personne examine les constats et les corrections proposées. Ces vérifications ne découvrent pas les CVE de l’application, ne testent pas son comportement à l’exécution et ne prouvent pas une protection complète.
 
 ## Utilisez RepoKeel sur votre projet
 

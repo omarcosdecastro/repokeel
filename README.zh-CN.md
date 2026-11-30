@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -28,6 +28,26 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
 查找位于 `README.md:13` 的 `README_MISSING_PACKAGE_SCRIPT`。检查自己的项目时，将示例路径替换为项目本地检出目录的路径。供脚本使用时，添加 `--json`；如需让警告导致检查失败，添加 `--strict`。
+
+## 分享前审查安全变更
+
+| 检查 | 范围与证据 |
+| --- | --- |
+| **原生检查：`security review`** | 离线比较两个确切已提交版本之间的 GitHub 工作流和 action 配置，包括权限和不可变的 action 引用。区分新出现、持续存在和不再观察到的问题。[本地审查，以及使用可信固定版本审计器的只读 CI](docs/github-audit.md)。 |
+| **导入报告：`security summarize --file`** | 在本地读取已有的 SARIF 报告。空结果列表和扫描器运行失败是不同状态。RepoKeel 不运行扫描器。[读取报告及其执行状态](docs/security-reports.md)。 |
+| **发布前：`share check`** | 检查工作文件、Git 暂存区和 HEAD 中受支持的私密数据模式及原始安全报告。原始报告应保持私密；自定义文件名和旧提交需要单独审查。[分享检查及限制](docs/using-repokeel.md#check-files-before-a-public-push)。 |
+
+按下文配置完整 CLI 后，在项目中比较上一个提交与 HEAD。将 `../my-project` 替换为项目的本地路径。将 SARIF 文件保存在单独的私密目录中。
+
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
+```
+
+提交 PR 时，记录两个完整的版本 SHA，以及对确切提议版本运行的检查。由人工审查问题和建议的修复。这些检查不发现应用程序 CVE，不测试运行时行为，也不证明具备全面防护。
 
 ## 在你的项目中使用 RepoKeel
 

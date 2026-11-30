@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -28,6 +28,26 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
 `README.md:13`의 `README_MISSING_PACKAGE_SCRIPT`를 확인하세요. 자신의 프로젝트를 검사하려면 예제 경로를 로컬 체크아웃 경로로 바꾸세요. 스크립트에서 쓰려면 `--json`을, 경고가 있으면 검사에 실패하도록 하려면 `--strict`를 추가하세요.
+
+## 공유하기 전에 보안 변경 검토하기
+
+| 검사 | 범위와 증거 |
+| --- | --- |
+| **기본 검사: `security review`** | 오프라인에서 커밋된 두 정확한 리비전 사이의 GitHub 워크플로와 action 설정을 비교합니다. 권한과 변경 불가능한 action 참조도 확인합니다. 새로 관찰된 항목, 계속 나타나는 항목, 더 이상 관찰되지 않는 항목을 구분합니다. [로컬 검토 및 신뢰할 수 있는 고정 리비전 감사 도구를 사용하는 읽기 전용 CI](docs/github-audit.md). |
+| **가져온 보고서: `security summarize --file`** | 기존 SARIF 보고서를 로컬에서 읽습니다. 빈 결과 목록과 스캐너 실행 실패는 서로 다른 상태입니다. RepoKeel은 스캐너를 실행하지 않습니다. [보고서와 실행 상태 읽기](docs/security-reports.md). |
+| **게시 전: `share check`** | 작업 파일, Git 인덱스와 HEAD에서 지원하는 비공개 데이터 패턴과 원본 보안 보고서를 검사합니다. 원본 보고서는 비공개로 보관하세요. 사용자 지정 파일 이름과 이전 커밋은 별도로 검토해야 합니다. [공유 검사와 제한 사항](docs/using-repokeel.md#check-files-before-a-public-push). |
+
+아래의 전체 CLI 설정을 마친 후 프로젝트의 이전 커밋과 HEAD를 비교하세요. `../my-project`를 로컬 프로젝트 경로로 바꾸세요. SARIF 파일은 별도의 비공개 디렉터리에 보관하세요.
+
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
+```
+
+PR에는 두 리비전의 전체 SHA와 제안한 정확한 리비전에서 실행한 검사를 기록하세요. 사람이 발견 항목과 제안된 수정을 검토합니다. 이 검사는 애플리케이션 CVE를 발견하거나 실행 중 동작을 테스트하지 않으며 완전한 보호를 입증하지 않습니다.
 
 ## 자신의 프로젝트에서 사용하기
 

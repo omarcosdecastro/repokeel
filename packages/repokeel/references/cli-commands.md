@@ -104,6 +104,8 @@ The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the c
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
 
+For a native comparison, run `security review --base SHA --head SHA [--path DIR] [--json] [--strict]`. Both revisions must be full commit IDs available in the selected repository. The equivalent standalone entry is `node bin/security-review.mjs` from a RepoKeel checkout. [Scope and example](../../../docs/security-reports.md#compare-committed-workflow-configurations)
+
 From a RepoKeel checkout, `security summarize --file REPORT [--path DIR] [--json]` reads a private SARIF 2.1.0 report. It prints aggregate counts and the digest of the input. Keep the raw artifact outside the public repository. [Security report guide](../../../docs/security-reports.md)
 
 ## Exit Codes

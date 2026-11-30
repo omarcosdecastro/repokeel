@@ -29,6 +29,26 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 
 Look for `README_MISSING_PACKAGE_SCRIPT` at `README.md:13`. To check your own project, replace the example path with the path to your checkout. Add `--json` for a script or `--strict` to make a warning fail the check.
 
+## Review security changes before sharing
+
+| Check | Scope and evidence |
+| --- | --- |
+| **Native: `security review`** | Run offline to compare committed GitHub workflow and action configuration between two exact revisions, including permissions and immutable action references. Report newly observed, persisting and no-longer-observed findings. [Local review and read-only CI with a trusted, pinned auditor](docs/github-audit.md). |
+| **Imported: `security summarize --file`** | Read an existing SARIF report locally. An empty result list and a failed scanner run are different states. RepoKeel does not run the scanner. [Read a report and its execution status](docs/security-reports.md). |
+| **Before publishing: `share check`** | Inspect working files, the Git index and HEAD for supported private-data patterns and raw security reports. Keep raw reports private; custom names and older commits need separate review. [Sharing checks and limits](docs/using-repokeel.md#check-files-before-a-public-push). |
+
+After the full CLI setup below, compare the previous commit with HEAD in your project. Replace `../my-project` with its checkout path. Keep the SARIF file in a separate private directory.
+
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
+```
+
+For a PR, record both full revision SHAs and the checks run on the exact proposed revision. A person reviews the findings and proposed fixes. These checks do not discover application CVEs, test runtime behavior or prove complete protection.
+
 ## Use RepoKeel on your project
 
 | When you need to… | What you get |

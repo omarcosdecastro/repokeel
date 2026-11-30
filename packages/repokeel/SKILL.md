@@ -25,7 +25,8 @@ Read only the part the task needs:
 | What to do next | Recipe 8, [repo-brief.md](references/repo-brief.md) |
 | README clarity and visuals | Recipe 9, [visual-readme-guide.md](references/visual-readme-guide.md) |
 | GitHub settings, commits | Recipe 10, [github-settings.md](references/github-settings.md) |
-| Existing private scanner report | Run `security summarize` and review the evidence using [the security report guide](references/cli-commands.md#guard) |
+| Workflow security changes | Compare two full commits with `security review --base SHA --head SHA`. Review new findings. |
+| Existing private scanner report | Use `security summarize` and [the security report guide](references/cli-commands.md#guard) |
 | First push of a shareable repository | Recipe 11, [shareable-repo.md](references/shareable-repo.md) |
 | README in other languages | Recipe 12, [shareable-repo.md](references/shareable-repo.md) (Languages) |
 | Recurring GitHub audits, generated credit | Recipe 13, [cli-commands.md](references/cli-commands.md) |

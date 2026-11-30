@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=2de54bb0a7303ba59273375cf26a54a239a49baa70fb0547734323f8315a33aa -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -28,6 +28,26 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
 `README.md:13` の `README_MISSING_PACKAGE_SCRIPT` を確認してください。自分のプロジェクトをチェックするには、サンプルのパスをローカルのチェックアウト先に置き換えます。スクリプトで使う場合は `--json` を、警告があればチェックを失敗させる場合は `--strict` を追加します。
+
+## 共有前にセキュリティの変更を確認する
+
+| 確認 | 対象範囲と証拠 |
+| --- | --- |
+| **組み込み：`security review`** | オフラインで、コミット済みの正確な2つのリビジョン間で、GitHub のワークフローと action の設定を比較します。権限と不変の action 参照も対象です。新規、継続、検出されなくなった指摘を区別します。[ローカル確認と信頼できる固定リビジョンの監査ツールを使う読み取り専用 CI](docs/github-audit.md)。 |
+| **インポート：`security summarize --file`** | 既存の SARIF レポートをローカルで読み取ります。空の結果一覧とスキャナーの実行失敗は異なる状態です。RepoKeel はスキャナーを実行しません。[レポートと実行状態の確認](docs/security-reports.md)。 |
+| **公開前：`share check`** | 作業ファイル、Git のインデックス、HEAD を、対応する非公開データのパターンと生のセキュリティレポートについて確認します。生のレポートは非公開で保管してください。独自のファイル名と古いコミットは別途確認が必要です。[共有前の確認と制約](docs/using-repokeel.md#check-files-before-a-public-push)。 |
+
+以下の完全な CLI 設定を終えてから、対象プロジェクトで直前のコミットと HEAD を比較します。`../my-project` を対象のローカルパスに置き換えてください。SARIF ファイルは別の非公開ディレクトリに保管してください。
+
+```sh
+BASE_SHA=$(git -C ../my-project rev-parse HEAD~1)
+HEAD_SHA=$(git -C ../my-project rev-parse HEAD)
+pnpm repokeel security review --path ../my-project --base "$BASE_SHA" --head "$HEAD_SHA" --json
+pnpm repokeel security summarize --path ../private-reports --file audit.sarif --json
+pnpm repokeel share check --path ../my-project --strict
+```
+
+PR には両方の完全なリビジョン SHA と、提案した正確なリビジョンで実行した確認を記録します。指摘と修正案は人が確認します。これらの確認はアプリケーションの CVE を発見せず、実行時の動作をテストせず、完全な防御を証明するものでもありません。
 
 ## 自分のプロジェクトで使う
 

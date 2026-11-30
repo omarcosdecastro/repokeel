@@ -1,4 +1,23 @@
-# Review an existing security report
+# Review security changes and scanner reports
+
+## Compare committed workflow configurations
+
+Use this native check when a pull request updates GitHub Actions. From the RepoKeel checkout, give the checker the target Git repository and two complete commit IDs. This example compares the latest commit with its first parent in a project with at least two commits.
+
+```sh
+project=../my-project
+base=$(git -C "$project" rev-parse --verify 'HEAD^1^{commit}')
+head=$(git -C "$project" rev-parse --verify 'HEAD^{commit}')
+node bin/security-review.mjs --path "$project" --base "$base" --head "$head" --json
+```
+
+The checker reads the Git objects for those revisions. It identifies remote actions referenced by a mutable tag or container image and explicit broad write permissions on workflows or jobs. Remote references are compared as written. A commit pin records immutability, while a separate review establishes whether you trust the pinned code. The checker compares findings within each file and counts newly observed, persisting and no-longer-observed records. The output identifies both revisions. Use the Git diff between them to inspect the source privately.
+
+With `--strict`, newly observed findings exit with code 1. An unusable or incomplete comparison exits with code 2. The comparison reads supported literal block mappings in root workflow files under `.github/workflows/` and in `action.yml` or `action.yaml` manifests. A `compared` result describes the recognized bindings. Use a workflow validator to check overall YAML syntax and the GitHub Actions schema. Unsupported bindings, unavailable Git objects, and reads beyond the limits produce an incomplete result. Use a Git checkout with its own object store. Linked worktrees and object alternates are unsupported. Each commit can contain up to 256 selected manifests. Each manifest can be up to 256 KiB, with a combined limit of 4 MiB across the two snapshots. They do not execute project code or establish whether an application vulnerability is exploitable. [GitHub Actions integration](github-audit.md#review-security-changes-in-pull-requests) · [GitHub guidance on secure use](https://docs.github.com/en/actions/reference/security/secure-use)
+
+Rivetmark compares a saved baseline with a later observation. RepoKeel applies that design principle to two committed revisions, using its own rules and output format. [Rivetmark baseline implementation](https://github.com/omarcosdecastro/rivetmark/blob/d7fe33fca5ce372020f3289d96e55ef6acf341a0/rivetmark/baseline.py)
+
+## Review an existing security report
 
 Use RepoKeel when a scanner has already produced a SARIF 2.1.0 file and you want to see what it reported. SARIF is a format for exchanging analysis results. The report can contain source snippets, private paths and reviewer comments. Keep the original in a private directory.
 
