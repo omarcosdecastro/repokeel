@@ -35,6 +35,7 @@ Look for `README_MISSING_PACKAGE_SCRIPT` at `README.md:13`. To check your own pr
 | --- | --- |
 | **Native: `security review`** | Run offline to compare committed GitHub workflow and action configuration between two exact revisions, including permissions and immutable action references. Report newly observed, persisting and no-longer-observed findings. [Local review and read-only CI with a trusted, pinned auditor](docs/github-audit.md). |
 | **Imported: `security summarize --file`** | Read an existing SARIF report locally. An empty result list and a failed scanner run are different states. RepoKeel does not run the scanner. [Read a report and its execution status](docs/security-reports.md). |
+| **Application code** | GitHub CodeQL checks JavaScript and TypeScript on a hosted runner. RepoKeel summarizes the report. [CodeQL workflow](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
 | **Before publishing: `share check`** | Inspect working files, the Git index and HEAD for supported private-data patterns and raw security reports. Keep raw reports private; custom names and older commits need separate review. [Sharing checks and limits](docs/using-repokeel.md#check-files-before-a-public-push). |
 
 After the full CLI setup below, compare the previous commit with HEAD in your project. Replace `../my-project` with its checkout path. Keep the SARIF file in a separate private directory.
@@ -47,7 +48,7 @@ pnpm repokeel security summarize --path ../private-reports --file audit.sarif --
 pnpm repokeel share check --path ../my-project --strict
 ```
 
-For a PR, record both full revision SHAs and the checks run on the exact proposed revision. A person reviews the findings and proposed fixes. These checks do not discover application CVEs, test runtime behavior or prove complete protection.
+For a PR, record both full revision SHAs and the checks run on the exact proposed revision. A person reviews the findings and proposed fixes. The native workflow review reads configuration. Verify an application finding on the affected revision.
 
 ## Use RepoKeel on your project
 

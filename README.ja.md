@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -35,6 +35,7 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 | --- | --- |
 | **組み込み：`security review`** | オフラインで、コミット済みの正確な2つのリビジョン間で、GitHub のワークフローと action の設定を比較します。権限と不変の action 参照も対象です。新規、継続、検出されなくなった指摘を区別します。[ローカル確認と信頼できる固定リビジョンの監査ツールを使う読み取り専用 CI](docs/github-audit.md)。 |
 | **インポート：`security summarize --file`** | 既存の SARIF レポートをローカルで読み取ります。空の結果一覧とスキャナーの実行失敗は異なる状態です。RepoKeel はスキャナーを実行しません。[レポートと実行状態の確認](docs/security-reports.md)。 |
+| **アプリケーションコード** | GitHub CodeQL がホストされたランナーで JavaScript と TypeScript を解析し、RepoKeel が結果を要約します。 [CodeQL ワークフロー](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
 | **公開前：`share check`** | 作業ファイル、Git のインデックス、HEAD を、対応する非公開データのパターンと生のセキュリティレポートについて確認します。生のレポートは非公開で保管してください。独自のファイル名と古いコミットは別途確認が必要です。[共有前の確認と制約](docs/using-repokeel.md#check-files-before-a-public-push)。 |
 
 以下の完全な CLI 設定を終えてから、対象プロジェクトで直前のコミットと HEAD を比較します。`../my-project` を対象のローカルパスに置き換えてください。SARIF ファイルは別の非公開ディレクトリに保管してください。
@@ -47,7 +48,7 @@ pnpm repokeel security summarize --path ../private-reports --file audit.sarif --
 pnpm repokeel share check --path ../my-project --strict
 ```
 
-PR には両方の完全なリビジョン SHA と、提案した正確なリビジョンで実行した確認を記録します。指摘と修正案は人が確認します。これらの確認はアプリケーションの CVE を発見せず、実行時の動作をテストせず、完全な防御を証明するものでもありません。
+PR には両方の完全なリビジョン SHA と、提案した正確なリビジョンで実行した確認を記録します。指摘と修正案は人が確認します。ネイティブのレビューはワークフローの設定を読み取ります。アプリケーションの指摘事項は、対象のリビジョンで確認してください。
 
 ## 自分のプロジェクトで使う
 

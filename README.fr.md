@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=fr source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
+<!-- repokeel:translation lang=fr source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -35,6 +35,7 @@ Recherchez `README_MISSING_PACKAGE_SCRIPT` à `README.md:13`. Pour vérifier vot
 | --- | --- |
 | **Native : `security review`** | Comparez hors ligne la configuration des workflows et actions GitHub entre deux révisions exactes déjà commitées, notamment les permissions et les références immuables des actions. Distinguez les constats nouveaux, persistants et non retrouvés. [Revue locale et CI en lecture seule avec un auditeur fiable épinglé](docs/github-audit.md). |
 | **Importée : `security summarize --file`** | Lisez localement un rapport SARIF existant. Une liste de résultats vide et une exécution du scanner qui a échoué sont des états différents. RepoKeel ne lance pas le scanner. [Lire le rapport et l’état de son exécution](docs/security-reports.md). |
+| **Code applicatif** | GitHub CodeQL analyse le JavaScript et le TypeScript sur un runner hébergé. RepoKeel résume le rapport. [Workflow CodeQL](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
 | **Avant publication : `share check`** | Examinez les fichiers de travail, l’index Git et HEAD pour les motifs reconnus de données privées et de rapports de sécurité bruts. Gardez ces rapports privés ; les noms personnalisés et les anciens commits demandent une revue séparée. [Vérifications de partage et limites](docs/using-repokeel.md#check-files-before-a-public-push). |
 
 Après la configuration de la CLI complète ci-dessous, comparez le commit précédent avec HEAD dans votre projet. Remplacez `../my-project` par le chemin de sa copie locale. Gardez le fichier SARIF dans un répertoire privé séparé.
@@ -47,7 +48,7 @@ pnpm repokeel security summarize --path ../private-reports --file audit.sarif --
 pnpm repokeel share check --path ../my-project --strict
 ```
 
-Pour une PR, consignez les deux SHA complets et les vérifications exécutées sur la révision exacte proposée. Une personne examine les constats et les corrections proposées. Ces vérifications ne découvrent pas les CVE de l’application, ne testent pas son comportement à l’exécution et ne prouvent pas une protection complète.
+Pour une PR, consignez les deux SHA complets et les vérifications exécutées sur la révision exacte proposée. Une personne examine les constats et les corrections proposées. La vérification native lit la configuration des workflows. Vérifiez les résultats applicatifs sur la révision concernée.
 
 ## Utilisez RepoKeel sur votre projet
 

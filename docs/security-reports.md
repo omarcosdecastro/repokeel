@@ -17,6 +17,16 @@ With `--strict`, newly observed findings exit with code 1. An unusable or incomp
 
 Rivetmark compares a saved baseline with a later observation. RepoKeel applies that design principle to two committed revisions, using its own rules and output format. [Rivetmark baseline implementation](https://github.com/omarcosdecastro/rivetmark/blob/d7fe33fca5ce372020f3289d96e55ef6acf341a0/rivetmark/baseline.py)
 
+## Scan JavaScript or TypeScript with CodeQL
+
+GitHub CodeQL can examine application source for patterns that need security review. RepoKeel supplies the workflow and summarizes the resulting SARIF report. The native workflow-configuration checks above run independently of CodeQL.
+
+To enable the same job in an eligible project, copy the [application security workflow](../.github/workflows/application-security.yml) into its workflows directory. It runs on pull requests or on a manual dispatch. It disables Code Scanning result uploads, database uploads and the configured caches. The raw report stays on the runner. The job summary publishes aggregate counts; normal GitHub Actions logs and service status are still visible according to the repository settings.
+
+A successful run can contain findings. The job reports how many records the scanner emitted. Review them privately before deciding whether to change the application. For a different scanner or language, use the existing-report procedure below.
+
+The integration runs on a GitHub-hosted runner and uses the JavaScript/TypeScript analyzer without a build step. This public MIT-licensed repository fits the open-source use case in the CodeQL CLI terms. For another repository, check GitHub Code Security availability and the terms that apply to your organization before enabling the workflow. CodeQL has its own license. [GitHub code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/code-scanning-with-codeql) · [CodeQL CLI terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md)
+
 ## Review an existing security report
 
 Use RepoKeel when a scanner has already produced a SARIF 2.1.0 file and you want to see what it reported. SARIF is a format for exchanging analysis results. The report can contain source snippets, private paths and reviewer comments. Keep the original in a private directory.

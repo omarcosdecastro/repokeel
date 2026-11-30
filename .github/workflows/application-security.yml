@@ -1,0 +1,90 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: Application security
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: read
+
+jobs:
+  codeql:
+    name: CodeQL JavaScript and TypeScript
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Keep a full source scan and its database on this runner.
+      CODEQL_OVERLAY_DATABASE_MODE: none
+      CODEQL_ACTION_DEBUG_COMBINED_SARIF: 'false'
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
+      CODEQL_ACTION_QA_TELEMETRY: 'false'
+    steps:
+      - name: Require standard runner logging
+        shell: bash
+        run: |
+          if [[ "${RUNNER_DEBUG:-0}" == 1 ]]; then
+            echo 'CodeQL debug mode would upload diagnostic artifacts. Run without debug logging.' >&2
+            exit 1
+          fi
+      - name: Check out application source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Initialize GitHub CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          tools: linked
+          languages: javascript-typescript
+          build-mode: none
+          source-root: .
+          db-location: ${{ runner.temp }}/repokeel-codeql-db
+          trap-caching: 'false'
+          dependency-caching: 'false'
+          debug: 'false'
+      - name: Analyze application source
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: ${{ runner.temp }}/repokeel-codeql-results
+          upload: never
+          upload-database: 'false'
+          wait-for-processing: 'false'
+      - name: Load the pinned RepoKeel summary reader outside the application checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          REPOKEEL_REVISION: ce6652191cbb18bbb2b5a85bd143c303484fe60a
+        shell: bash
+        run: |
+          git init -q repokeel-summary
+          git -C repokeel-summary fetch --quiet --no-tags --depth=1 https://github.com/omarcosdecastro/repokeel.git "$REPOKEEL_REVISION"
+          git -C repokeel-summary checkout --quiet --detach "$REPOKEEL_REVISION"
+      - name: Summarize the local CodeQL report
+        working-directory: ${{ runner.temp }}/repokeel-summary
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { readCheckedBytes } from './packages/core/src/readme-file.js';
+          import { summarizeSarif } from './packages/cli/src/security-sarif.js';
+
+          try {
+            const bytes = readCheckedBytes(process.env.RUNNER_TEMP, 'repokeel-codeql-results/javascript.sarif', 8 * 1024 * 1024, true);
+            const report = summarizeSarif(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+            const lines = [
+              '### CodeQL JavaScript and TypeScript',
+              `SARIF status: ${report.status}. Runs: ${report.runs.total}.`,
+              `Result records: ${report.results.total}. Kind fail: ${report.results.kinds.fail}.`,
+              `Explicit error: ${report.results.explicitLevels.error}. Explicit warning: ${report.results.explicitLevels.warning}.`,
+              `Failed invocations: ${report.invocations.failed}. Error notifications: ${report.invocations.errorNotifications}.`,
+              'Review reported findings in a separately authorized local analysis.'
+            ];
+            appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
+            if (report.status !== 'reported') process.exitCode = 1;
+          } catch {
+            console.error('Expected a readable inline CodeQL SARIF report within the 8 MiB limit.');
+            process.exitCode = 1;
+          }
+          JS

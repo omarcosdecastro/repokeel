@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -35,6 +35,7 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 | --- | --- |
 | **原生检查：`security review`** | 离线比较两个确切已提交版本之间的 GitHub 工作流和 action 配置，包括权限和不可变的 action 引用。区分新出现、持续存在和不再观察到的问题。[本地审查，以及使用可信固定版本审计器的只读 CI](docs/github-audit.md)。 |
 | **导入报告：`security summarize --file`** | 在本地读取已有的 SARIF 报告。空结果列表和扫描器运行失败是不同状态。RepoKeel 不运行扫描器。[读取报告及其执行状态](docs/security-reports.md)。 |
+| **应用代码** | GitHub CodeQL 在托管运行器上分析 JavaScript 和 TypeScript，RepoKeel 汇总报告。 [CodeQL 工作流](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
 | **发布前：`share check`** | 检查工作文件、Git 暂存区和 HEAD 中受支持的私密数据模式及原始安全报告。原始报告应保持私密；自定义文件名和旧提交需要单独审查。[分享检查及限制](docs/using-repokeel.md#check-files-before-a-public-push)。 |
 
 按下文配置完整 CLI 后，在项目中比较上一个提交与 HEAD。将 `../my-project` 替换为项目的本地路径。将 SARIF 文件保存在单独的私密目录中。
@@ -47,7 +48,7 @@ pnpm repokeel security summarize --path ../private-reports --file audit.sarif --
 pnpm repokeel share check --path ../my-project --strict
 ```
 
-提交 PR 时，记录两个完整的版本 SHA，以及对确切提议版本运行的检查。由人工审查问题和建议的修复。这些检查不发现应用程序 CVE，不测试运行时行为，也不证明具备全面防护。
+提交 PR 时，记录两个完整的版本 SHA，以及对确切提议版本运行的检查。由人工审查问题和建议的修复。原生审查读取工作流配置。请在受影响的版本上核实应用代码中的发现。
 
 ## 在你的项目中使用 RepoKeel
 

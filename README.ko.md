@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=69cd2961b31ccaa68a7798b35c831001e7041488094cbd4405a031c9bb3cab3f -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=1ed021914bbe4e9ff05f94396a6a199d92c4c10902a4efa1e5d0938cecfc0b21 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -35,6 +35,7 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 | --- | --- |
 | **기본 검사: `security review`** | 오프라인에서 커밋된 두 정확한 리비전 사이의 GitHub 워크플로와 action 설정을 비교합니다. 권한과 변경 불가능한 action 참조도 확인합니다. 새로 관찰된 항목, 계속 나타나는 항목, 더 이상 관찰되지 않는 항목을 구분합니다. [로컬 검토 및 신뢰할 수 있는 고정 리비전 감사 도구를 사용하는 읽기 전용 CI](docs/github-audit.md). |
 | **가져온 보고서: `security summarize --file`** | 기존 SARIF 보고서를 로컬에서 읽습니다. 빈 결과 목록과 스캐너 실행 실패는 서로 다른 상태입니다. RepoKeel은 스캐너를 실행하지 않습니다. [보고서와 실행 상태 읽기](docs/security-reports.md). |
+| **애플리케이션 코드** | GitHub CodeQL이 호스팅 러너에서 JavaScript와 TypeScript를 분석하고 RepoKeel이 보고서를 요약합니다. [CodeQL 워크플로](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). |
 | **게시 전: `share check`** | 작업 파일, Git 인덱스와 HEAD에서 지원하는 비공개 데이터 패턴과 원본 보안 보고서를 검사합니다. 원본 보고서는 비공개로 보관하세요. 사용자 지정 파일 이름과 이전 커밋은 별도로 검토해야 합니다. [공유 검사와 제한 사항](docs/using-repokeel.md#check-files-before-a-public-push). |
 
 아래의 전체 CLI 설정을 마친 후 프로젝트의 이전 커밋과 HEAD를 비교하세요. `../my-project`를 로컬 프로젝트 경로로 바꾸세요. SARIF 파일은 별도의 비공개 디렉터리에 보관하세요.
@@ -47,7 +48,7 @@ pnpm repokeel security summarize --path ../private-reports --file audit.sarif --
 pnpm repokeel share check --path ../my-project --strict
 ```
 
-PR에는 두 리비전의 전체 SHA와 제안한 정확한 리비전에서 실행한 검사를 기록하세요. 사람이 발견 항목과 제안된 수정을 검토합니다. 이 검사는 애플리케이션 CVE를 발견하거나 실행 중 동작을 테스트하지 않으며 완전한 보호를 입증하지 않습니다.
+PR에는 두 리비전의 전체 SHA와 제안한 정확한 리비전에서 실행한 검사를 기록하세요. 사람이 발견 항목과 제안된 수정을 검토합니다. 기본 워크플로 검토는 설정 파일을 읽습니다. 애플리케이션에서 발견된 사항은 해당 리비전에서 확인하세요.
 
 ## 자신의 프로젝트에서 사용하기
 

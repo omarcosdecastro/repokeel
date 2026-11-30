@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The application security workflow runs GitHub CodeQL on JavaScript and TypeScript without building the application. RepoKeel summarizes the runner-local SARIF report.
+
 - Compare two commits for changes in GitHub Actions security findings with `security review`. Teams can run the same check on pull requests using the pinned, read-only security review Action.
 
 - Summarize an existing SARIF 2.1.0 report offline and identify raw scan reports before a public push. Pull request decisions hold when required review evidence is malformed or missing.
