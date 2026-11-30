@@ -11,6 +11,8 @@
  * rasterizer produced; it never claims an upload happened.
  */
 
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { DEFAULT_THEME } from './theme.js';
 
 export const SOCIAL_PREVIEW = { width: 1280, height: 640, maxBytes: 1024 * 1024 };
@@ -46,7 +48,8 @@ export function renderSocialPreviewSvg(options = {}) {
   const { width: W, height: H } = SOCIAL_PREVIEW;
   const title = String(options.title || 'project');
   const titleSize = Math.max(56, Math.min(112, Math.floor(1120 / Math.max(1, title.length * 0.58))));
-  const tagLines = wrapText(options.tagline, 46, 2);
+  // Three lines: two cut a one-sentence pitch before its point ("...so the CI state only what the code proves").
+  const tagLines = wrapText(options.tagline, 46, 3);
   const facts = (options.facts || []).filter(Boolean).slice(0, 4);
   const owner = options.owner ? `${options.owner} / ` : '';
   const tagSvg = tagLines.map((l, i) =>
@@ -95,12 +98,34 @@ export function checkSocialPreviewPng(buf) {
   return { ok: problems.length === 0, problems, info };
 }
 
-/** Rasterizers tried in order. Each entry is argv only, never a shell string. */
-export function rasterizerCandidates(svgPath, pngPath, outDir) {
+const CHROMIUM_BINARIES = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge'
+];
+
+/**
+ * Rasterizers tried in order. Each entry is argv only, never a shell string.
+ * A headless Chromium browser renders the fonts and weights the SVG names; `sips` (macOS) keeps the
+ * size but falls back to a plain font. `qlmanage` is left out: it makes a square, zoomed thumbnail.
+ * @param {string} svgPath
+ * @param {string} pngPath
+ * @param {string} profileDir empty throwaway folder for the browser profile, never the user's own
+ */
+export function rasterizerCandidates(svgPath, pngPath, profileDir) {
+  const svgUrl = pathToFileURL(svgPath).href;
   return [
     { tool: 'rsvg-convert', argv: ['rsvg-convert', '-w', '1280', '-h', '640', '-o', pngPath, svgPath] },
     { tool: 'magick', argv: ['magick', '-background', 'none', '-density', '96', svgPath, '-resize', '1280x640!', pngPath] },
     { tool: 'inkscape', argv: ['inkscape', svgPath, '--export-type=png', `--export-filename=${pngPath}`, '-w', '1280', '-h', '640'] },
-    { tool: 'qlmanage', argv: ['qlmanage', '-t', '-s', '1280', '-o', outDir, svgPath], producesSuffix: '.png' }
+    ...CHROMIUM_BINARIES.map((bin) => ({
+      tool: path.basename(bin),
+      argv: [bin, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check',
+        '--disable-extensions', '--force-device-scale-factor=1', `--user-data-dir=${profileDir}`,
+        '--window-size=1280,640', `--screenshot=${pngPath}`, svgUrl]
+    })),
+    { tool: 'sips', argv: ['sips', '-s', 'format', 'png', svgPath, '--out', pngPath] }
   ];
 }

@@ -63,7 +63,8 @@ flowchart LR
   version, CI, tests), and `architecture.svg` only from real top-level folders. `--extras` adds a
   decorative illustration that states no facts.
 - `repokeel identity social`: `assets/social-preview.svg` and, when a rasterizer exists
-  (`rsvg-convert`, `magick`, `inkscape` or `qlmanage`), a checked PNG. GitHub has no API for the
+  (`rsvg-convert`, `magick`, `inkscape`, a headless Chromium browser with a throwaway profile, or
+  `sips` on macOS), a PNG checked for 2:1 and under 1 MB. A tool whose PNG fails the check is skipped. GitHub has no API for the
   upload: Settings > General > Social preview > Edit.
 - Generated SVGs are starting points. Replace the architecture boxes with the real flow, and add a
   real screenshot: nothing beats showing the thing.

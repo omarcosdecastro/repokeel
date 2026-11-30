@@ -10,6 +10,7 @@
  */
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { detectProject } from '@repokeel/core';
@@ -41,29 +42,38 @@ export async function cmdIdentitySocial(parsed, targetDir) {
   if (!evidence.description) console.log(`  ${c.yellow}no description found:${c.reset} the card shows only the name; add one to the manifest or README`);
 
   if (parsed.flags['no-png']) return 0;
-  for (const cand of rasterizerCandidates(svgPath, pngPath, outDir)) {
-    try {
-      execFileSync(cand.argv[0], cand.argv.slice(1), { stdio: 'pipe', timeout: 30000 });
-    } catch {
-      continue;
+  // A throwaway browser profile, so a headless browser never opens the user's own profile.
+  const profileDir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-raster-'));
+  let failed = 0;
+  try {
+    for (const cand of rasterizerCandidates(svgPath, pngPath, profileDir)) {
+      await fs.rm(pngPath, { force: true });
+      try {
+        execFileSync(cand.argv[0], cand.argv.slice(1), { stdio: 'pipe', timeout: 60000 });
+      } catch {
+        continue;
+      }
+      let buf;
+      try { buf = await fs.readFile(pngPath); } catch { continue; }
+      const res = checkSocialPreviewPng(buf);
+      const dims = res.info ? `${res.info.width}x${res.info.height}, ${res.info.bytes} bytes` : 'unreadable';
+      if (res.ok) {
+        console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, pngPath)} via ${cand.tool} (${dims})`);
+        console.log(`  Next (manual): GitHub > Settings > General > Social preview > Edit > Upload an image.`);
+        return 0;
+      }
+      failed++;
+      console.log(`${c.yellow}PNG from ${cand.tool} failed the check${c.reset} (${dims}): ${res.problems.join('; ')}; trying the next tool`);
     }
-    if (cand.producesSuffix) {
-      const produced = svgPath + cand.producesSuffix;
-      try { await fs.rename(produced, pngPath); } catch { continue; }
-    }
-    let buf;
-    try { buf = await fs.readFile(pngPath); } catch { continue; }
-    const res = checkSocialPreviewPng(buf);
-    const dims = res.info ? `${res.info.width}x${res.info.height}, ${res.info.bytes} bytes` : 'unreadable';
-    if (res.ok) {
-      console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, pngPath)} via ${cand.tool} (${dims})`);
-      console.log(`  Next (manual): GitHub > Settings > General > Social preview > Edit > Upload an image.`);
-      return 0;
-    }
-    console.log(`${c.red}PNG from ${cand.tool} failed the check${c.reset} (${dims}): ${res.problems.join('; ')}`);
+  } finally {
+    await fs.rm(profileDir, { recursive: true, force: true });
+  }
+  await fs.rm(pngPath, { force: true });
+  if (failed) {
+    console.log(`${c.red}no PNG passed the check${c.reset}; convert ${path.relative(targetDir, svgPath)} to a 1280x640 PNG under 1 MB by hand.`);
     return 1;
   }
-  console.log(`  ${c.yellow}no rasterizer found${c.reset} (rsvg-convert, magick, inkscape or qlmanage).`);
+  console.log(`  ${c.yellow}no rasterizer found${c.reset} (rsvg-convert, magick, inkscape, a Chromium browser or sips).`);
   console.log(`  Convert ${path.relative(targetDir, svgPath)} to a 1280x640 PNG under 1 MB, then upload it in Settings > Social preview.`);
   return 0;
 }
