@@ -70,6 +70,19 @@ test('social-preview: rasterizers are argv arrays (no shell)', () => {
   assert.ok(c.length >= 3);
   for (const x of c) assert.ok(Array.isArray(x.argv) && x.argv.every((a) => typeof a === 'string'));
   assert.ok(c.some((x) => x.argv.includes('/a b/s.svg')), 'paths with spaces stay one argument');
+  assert.ok(!c.some((x) => x.tool === 'qlmanage'), 'qlmanage makes a square zoomed thumbnail');
+  const browsers = c.filter((x) => x.argv.includes('--headless=new'));
+  assert.ok(browsers.length > 0);
+  for (const b of browsers) {
+    assert.ok(b.argv.includes('--user-data-dir=/a b'), 'throwaway profile, never the user profile');
+    assert.ok(b.argv.includes('--window-size=1280,640') && b.argv.at(-1) === 'file:///a%20b/s.svg');
+  }
+});
+
+test('social-preview: a one-sentence pitch keeps its point in three lines', () => {
+  const svg = renderSocialPreviewSvg({ title: 'repokeel', tagline: 'Audit, scaffold and guard GitHub repositories so the README, badges, agent files and CI state only what the code proves.' });
+  assert.match(svg, /what the code proves\.<\/text>/);
+  assert.ok(!svg.includes('…'));
 });
 
 test('hero: accessible SVG and no tool branding', () => {
