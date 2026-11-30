@@ -234,6 +234,8 @@ When asked: *"Is this repository set up well on GitHub?"*
 
 1. `repokeel github check --stage public`; hidden settings are reported as unknown, never as off.
 2. Show each fix command; the user runs it. Details: [references/github-settings.md](references/github-settings.md).
+   When the owner asks you to upload the social preview, follow its "Uploading the Social Preview"
+   steps: pushed PNG, `identity social --upload-snippet`, the owner signs in, verify on the server.
 3. `repokeel commit check` for unpushed commits; `repokeel commit hook --write` installs a commit-msg hook.
 
 ### Recipe 11: Scaffold a Shareable GitHub Repository

@@ -21,7 +21,7 @@ GitHub hides some settings from anyone who is not an admin: secret scanning, pus
 |---|---|---|---|
 | About box | `GH_NO_DESCRIPTION`, `GH_LONG_DESCRIPTION`, `GH_NO_TOPICS`, `GH_FEW_TOPICS`, `GH_NO_HOMEPAGE` | seed / public | `gh repo edit --description / --add-topic / --homepage` |
 | License | `GH_NO_LICENSE` | seed | Add a LICENSE GitHub can detect (unmodified text) |
-| Social preview | `GH_NO_SOCIAL_PREVIEW` | public | `repokeel identity social`, then upload manually (no API) |
+| Social preview | `GH_NO_SOCIAL_PREVIEW` | public | `repokeel identity social`, commit and push, then upload by hand or with `--upload-snippet` (no API) |
 | Community files | `GH_COMMUNITY_GAPS` | public | `repokeel plan --stage community` |
 | Security | `GH_NO_SECURITY_POLICY`, `GH_NO_PRIVATE_REPORTING`, `GH_SECRET_SCANNING_OFF`, `GH_PUSH_PROTECTION_OFF`, `GH_DEPENDABOT_UPDATES_OFF` | public | SECURITY.md; enable private vulnerability reporting |
 | Default branch | `GH_NO_PR_RULE`, `GH_BRANCH_REWRITABLE`, `GH_NO_REQUIRED_CHECKS` | community / governed | A branch ruleset: require PR, block force-push and deletion, require CI |
@@ -41,6 +41,24 @@ Exit code: 0 when no error, 1 with errors, 2 for bad input.
 - **Immutable releases** (generally available since 2025-10-28): once published, a release's tag and
   assets cannot change, and GitHub records a release attestation you can check with
   `gh release verify`. Protect version tags with a tag ruleset as well.
+
+## Uploading the Social Preview
+
+GitHub has no API for this card, and "Upload an image" opens a native file dialog that browser
+automation cannot reach. Do this only when the owner asks for the upload:
+
+1. `repokeel identity social` writes and checks `assets/social-preview.png` (2:1, under 1 MB). Open the
+   PNG and look at it: a size check does not catch a zoomed or cropped render.
+2. Commit and push the PNG. The snippet fetches it from that commit, never from a branch.
+3. `repokeel identity social --upload-snippet` checks the PNG is committed unchanged and on the remote,
+   then prints a snippet with the commit SHA and the file's SHA-256.
+4. The owner signs in to GitHub in the browser you control. Never type their password or a code.
+5. On `https://github.com/<owner>/<repo>/settings`, run the snippet. It refuses any other page and any
+   file whose hash differs, then hands the PNG to GitHub's own upload input.
+6. Verify on the server, not the page: the GraphQL field `usesCustomOpenGraphImage` is `true`, and the
+   `openGraphImageUrl` serves the same SHA-256 (the command prints both checks). Then `github check`.
+
+The page markup can change. When the snippet reports no input, upload by hand in Settings > Social preview.
 
 ## Before You Change a Setting
 
