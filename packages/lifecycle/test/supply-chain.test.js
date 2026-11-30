@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { scanText, scanSupplyChain } from '../src/supply-chain.js';
+import { scanText, scanSupplyChain, scanPnpmVersionConflict } from '../src/supply-chain.js';
 import { getCIWorkflow, getRepoKeelAuditWorkflow, getAgentApprovalWorkflow } from '../src/workflows.js';
 
 const ids = (rel, text) => scanText(rel, text).map((f) => f.id);
@@ -60,5 +60,34 @@ test('scanSupplyChain walks files, skips node_modules and symlinks, handles blan
   assert.equal(r.truncated, false);
   assert.deepEqual(scanText('x.md', ''), []);
   assert.deepEqual(scanSupplyChain(path.join(dir, 'missing')).findings, []);
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('pnpm version set in the action and in packageManager: the first-run CI failure of this repo', () => {
+  const wf = '.github/workflows/ci.yml';
+  const step = (extra) => `jobs:\n  t:\n    steps:\n      - uses: pnpm/action-setup@${SHA} # v4.3.0\n${extra}      - uses: actions/setup-node@${SHA}\n        with:\n          node-version: 22\n`;
+  const withVersion = step('        with:\n          version: 10\n');
+  const hit = scanPnpmVersionConflict(wf, withVersion, 'pnpm@10.33.0');
+  assert.deepEqual(hit.map((f) => `${f.id}:${f.severity}:${f.line}`), ['SC_PNPM_VERSION_DUP:error:6']);
+  assert.equal(scanPnpmVersionConflict(wf, step('        with:\n          version: "10.33.0"\n'), 'pnpm@10.33.0')[0].severity, 'warning', 'equal today, drifts later');
+  assert.deepEqual(scanPnpmVersionConflict(wf, step(''), 'pnpm@10.33.0'), [], 'no input: the action reads package.json');
+  assert.deepEqual(scanPnpmVersionConflict(wf, withVersion, undefined), [], 'no packageManager: the input is required');
+  assert.deepEqual(scanPnpmVersionConflict(wf, withVersion, 'pnpm@'), [], 'lockfile guess is not a pin');
+  assert.deepEqual(scanPnpmVersionConflict(wf, withVersion, 'yarn@4.1.0'), []);
+  assert.deepEqual(scanPnpmVersionConflict(wf, step('        with:\n          version: 10\n          package_json_file: web/package.json\n'), 'pnpm@10.33.0'), [], 'another package.json');
+  assert.deepEqual(scanPnpmVersionConflict(wf, step('        with:\n          node-version: 22\n'), 'pnpm@10.33.0'), [], 'node-version of the next step is not counted');
+  const laterStep = `      - uses: pnpm/action-setup@${SHA}\n      - uses: other/tool@${SHA}\n        with:\n          version: 3\n`;
+  assert.deepEqual(scanPnpmVersionConflict(wf, laterStep, 'pnpm@10.33.0'), [], 'a later step owns its own version input');
+  assert.deepEqual(scanPnpmVersionConflict(wf, '', 'pnpm@10.33.0'), []);
+  assert.deepEqual(scanPnpmVersionConflict(wf, 'x'.repeat(200000), 'pnpm@10.33.0'), []);
+  for (const root of [true, false]) assert.deepEqual(scanPnpmVersionConflict(wf, getCIWorkflow('node', root, { packageManager: 'pnpm@10.33.0' }), 'pnpm@10.33.0'), []);
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-pnpm-'));
+  fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.github/workflows/ci.yml'), withVersion);
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ packageManager: 'pnpm@10.33.0' }));
+  assert.deepEqual(scanSupplyChain(dir).findings.map((f) => f.id), ['SC_PNPM_VERSION_DUP']);
+  fs.writeFileSync(path.join(dir, 'package.json'), '{not json');
+  assert.deepEqual(scanSupplyChain(dir).findings, [], 'malformed package.json is not a pin');
   fs.rmSync(dir, { recursive: true, force: true });
 });
