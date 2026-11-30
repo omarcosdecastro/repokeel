@@ -104,14 +104,22 @@ The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the c
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
 
-For a native comparison, run `security review --base SHA --head SHA [--path DIR] [--json] [--strict]`. Both revisions must be full commit IDs available in the selected repository. The equivalent standalone entry is `node bin/security-review.mjs` from a RepoKeel checkout. [Scope and example](../../../docs/security-reports.md#compare-committed-workflow-configurations)
+### Security review
 
-From a RepoKeel checkout, `security summarize --file REPORT [--path DIR] [--json]` reads a private SARIF 2.1.0 report. It prints aggregate counts and the digest of the input. Keep the raw artifact outside the public repository. [Security report guide](../../../docs/security-reports.md)
+Run `security review --base SHA --head SHA [--path DIR] [--json] [--strict]` with two full commit IDs from a checkout with its own Git object store. The standalone command is `node bin/security-review.mjs` with the same flags, run from a RepoKeel checkout.
+
+The native check reads committed GitHub Actions workflows and action manifests. It flags mutable remote action references and explicit `write-all` permissions on workflows or jobs. Inspect the diff for findings counted as introduced, persisting or removed. A removed record means the checker no longer sees that binding in the same file. Use a workflow validator for YAML syntax and GitHub Actions schema checks. [Supported inputs and size limits](../../../docs/security-reports.md#compare-committed-workflow-configurations)
+
+### Scanner reports
+
+For JavaScript or TypeScript source, eligible projects can opt into GitHub CodeQL. CodeQL performs the analysis on a GitHub-hosted runner. The workflow keeps raw SARIF on the runner and publishes aggregate counts in its log and job summary. A successful job can contain findings. [Workflow](../../../.github/workflows/application-security.yml) · [Setup and eligibility](../../../docs/security-reports.md#scan-javascript-or-typescript-with-codeql)
+
+For an existing private SARIF 2.1.0 report, run `security summarize --path DIR --file REPORT [--json]`. Give the report filename relative to its private directory. The command prints counts and a SHA-256 digest. It records `localAnalysis: NOT_RUN` because it reads the report without invoking a scanner. Record the scanner version, configuration and scanned commit separately. [Security report guide](../../../docs/security-reports.md#read-the-report)
 
 ## Exit Codes
 
-- `security summarize`: 0 reported, 1 partial run evidence, 2 invalid arguments or unsupported report. Findings can be present at exit 0.
-
+- `security review` returns 0 for `compared`, or 1 for `compared` with introduced findings under `--strict`. Exit 2 means `invalid` input or an `incomplete` comparison. Inspect the reported reason.
+- `security summarize` returns 0 for `reported`, 1 for `partial` run evidence and 2 for `invalid` input. A reported run can contain findings.
 - `pr next`: 0 for `stop`, `wait` or `ready`; 1 when the agent has an action; 2 for bad input.
 - `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.
 - `release check`: 0 clean or warnings only; 1 errors, or warnings with `--strict`; 2 usage error.

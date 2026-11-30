@@ -22,8 +22,8 @@ export function hasProjectScript(scripts, name) {
   const body = scripts?.[name];
   if (typeof body !== 'string' || !body.trim()) return false;
   if (name.startsWith('test') && /no test specified/i.test(body)) return false;
-  const placeholder = /^(?:true|:|exit\s+0|(?:echo|printf)(?:\s+[^;&|<>$`\n]*)?)$/i;
-  return !body.trim().split(/\s*(?:&&|;)\s*/).every((part) => !part || placeholder.test(part));
+  const placeholder = /^(?:true|:|exit\s+0|(?:echo|printf)(?:[^\S\n][^;&|<>$`\n]*)?)$/i;
+  return !body.split(/&&|;/).map(part => part.trim()).every(part => !part || placeholder.test(part));
 }
 
 /** Repository targets take priority over ecosystem defaults for the quick start. */

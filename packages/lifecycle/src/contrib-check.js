@@ -48,7 +48,7 @@ export function parseLabelRules(text) {
   for (const re of REQUIRED_LABEL) for (const m of String(text || '').matchAll(re)) required.add(m[1].trim().toLowerCase());
   let negative = false;
   for (const line of String(text || '').split('\n')) {
-    if (/^\s*#{1,6}\s/.test(line) || /^\s*\*\*[^*]+\*\*\s*:?\s*$/.test(line)) { negative = NEGATIVE_HEADING.test(line); continue; }
+    if (/^\s*#{1,6}\s/.test(line) || /^\*\*[^*]+\*\*$/.test(line.trim().replace(/:$/, '').trimEnd())) { negative = NEGATIVE_HEADING.test(line); continue; }
     const inline = /\b(do not|don't|never)\b[^.\n]{0,80}pull requests?/i.test(line);
     if ((negative || inline) && !/without/i.test(line) && /pull requests?|\bPRs?\b/i.test(line)) {
       for (const m of line.matchAll(LABELLED)) forbidden.add(m[1].trim().toLowerCase());

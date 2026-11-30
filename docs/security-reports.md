@@ -27,6 +27,20 @@ A successful run can contain findings. The job reports how many records the scan
 
 The integration runs on a GitHub-hosted runner and uses the JavaScript/TypeScript analyzer without a build step. This public MIT-licensed repository fits the open-source use case in the CodeQL CLI terms. For another repository, check GitHub Code Security availability and the terms that apply to your organization before enabling the workflow. CodeQL has its own license. [GitHub code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/code-scanning-with-codeql) · [CodeQL CLI terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md)
 
+### Inspect findings from a hosted run
+
+Use a clean checkout of the revision in the analysis log. On a pull request, GitHub normally analyzes a test merge commit. Match the CodeQL bundle, query pack and suite from that run. The following commands use the bundle's default JavaScript security suite. Run them from the checkout in a POSIX shell with the CodeQL CLI on your path.
+
+```sh
+review=$(mktemp -d)
+git rev-parse HEAD > "$review/revision.txt"
+codeql database create "$review/db" --language=javascript-typescript --build-mode=none --source-root=.
+codeql database analyze "$review/db" codeql/javascript-queries:codeql-suites/javascript-code-scanning.qls \
+  --format=sarifv2.1.0 --output="$review/findings.sarif"
+```
+
+Open `findings.sarif` privately to inspect the rule, file and line. To decide what a change introduced, repeat the scan on the base revision with the same settings. Match the findings to the affected code. Subtracting the two totals can hide a new finding when another one disappears. The temporary directory contains source material and the raw report. [CodeQL CLI bundles](https://github.com/github/codeql-action/releases) · [Analyzing a CodeQL database](https://docs.github.com/en/code-security/codeql-cli/getting-started-with-the-codeql-cli/analyzing-your-code-with-codeql-queries)
+
 ## Review an existing security report
 
 Use RepoKeel when a scanner has already produced a SARIF 2.1.0 file and you want to see what it reported. SARIF is a format for exchanging analysis results. The report can contain source snippets, private paths and reviewer comments. Keep the original in a private directory.

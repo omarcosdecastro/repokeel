@@ -94,3 +94,9 @@ Clean description with standard markdown features.
   assert.equal(report.valid, true);
   assert.equal(report.violations.length, 0);
 });
+
+test('markup rules distinguish opening elements from prose comparisons and tag names with a suffix', () => {
+  assert.equal(lintMarkupSecurity('Expected render cost < script evaluation cost.\nCSS load time < style recalculation time.').valid, true);
+  assert.equal(lintMarkupSecurity('<style-guide>Guide</style-guide>').valid, true);
+  assert.deepEqual(lintMarkupSecurity('<style media="print">\nbody {}').violations.map(issue => issue.code), ['MARKUP_STYLE_TAG_INJECTION']);
+});

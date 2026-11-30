@@ -49,9 +49,37 @@ const NOTICES = {
 
 const SWITCH_OPEN = '<!-- repokeel:langs -->';
 const SWITCH_CLOSE = '<!-- /repokeel:langs -->';
-const SWITCH_BLOCK = /<!-- repokeel:langs -->[\s\S]*?<!-- \/repokeel:langs -->\n?/;
-// The switcher RepoKeel wrote before 0.5.0: Markdown inside a <div>, which GitHub printed as plain text.
-const LEGACY_SWITCH = /<div align="center">[ \t]*\n[^\n]*\]\(README(?:\.[\w-]+)?\.md\)[^\n]*\n<\/div>\n?/;
+function switchSpan(text) {
+  const start = text.indexOf(SWITCH_OPEN);
+  if (start < 0) return null;
+  const close = text.indexOf(SWITCH_CLOSE, start + SWITCH_OPEN.length);
+  if (close < 0) return null;
+  const end = close + SWITCH_CLOSE.length;
+  return [start, end + Number(text[end] === '\n')];
+}
+
+// Before 0.5.0 RepoKeel wrote a one-line list of Markdown links inside a centered div.
+function legacySwitchSpan(text) {
+  const lines = text.split('\n');
+  const open = '<div align="center">';
+  let offset = 0;
+  for (let i = 0; i + 2 < lines.length; i++) {
+    const line = lines[i].trimEnd();
+    if (line.endsWith(open) && /\]\(README(?:\.[\w-]+)?\.md\)/.test(lines[i + 1]) &&
+        lines[i + 2].startsWith('</div>')) {
+      const start = offset + line.length - open.length;
+      const end = offset + lines[i].length + lines[i + 1].length + 2 + '</div>'.length;
+      return [start, end + Number(text[end] === '\n')];
+    }
+    offset += lines[i].length + 1;
+  }
+  return null;
+}
+
+function replaceSpan(text, span, value = '') {
+  return span ? text.slice(0, span[0]) + value + text.slice(span[1]) : text;
+}
+
 const MARKER = /<!-- repokeel:translation lang=([\w-]+) source=(\S+) source-sha256=([0-9a-f]{64}|pending) -->/;
 const PENDING_TAG = '<!-- repokeel:pending -->';
 const VARIANT_FILE = /^README\.([A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)\.md$/;
@@ -87,7 +115,9 @@ export function renderTranslationDisclaimer(langCode) {
 
 /** Removes the switcher so that relinking languages never makes a translation look stale. */
 function withoutSwitcher(md) {
-  return String(md || '').replace(SWITCH_BLOCK, '').replace(LEGACY_SWITCH, '');
+  const text = String(md || '');
+  const rest = replaceSpan(text, switchSpan(text));
+  return replaceSpan(rest, legacySwitchSpan(rest));
 }
 
 /**
@@ -96,7 +126,7 @@ function withoutSwitcher(md) {
  * @returns {string} sha256 hex
  */
 export function sourceDigest(englishMd) {
-  const norm = withoutSwitcher(englishMd).replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, '')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  const norm = withoutSwitcher(englishMd).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return crypto.createHash('sha256').update(norm, 'utf8').digest('hex');
 }
 
@@ -113,8 +143,8 @@ export function parseMarker(md) {
 /** Replaces the switcher, or inserts it after the title paragraph when the file has none. */
 export function replaceSwitcher(md, block) {
   const text = String(md || '');
-  if (SWITCH_BLOCK.test(text)) return text.replace(SWITCH_BLOCK, block);
-  if (LEGACY_SWITCH.test(text)) return text.replace(LEGACY_SWITCH, block);
+  const span = switchSpan(text) || legacySwitchSpan(text);
+  if (span) return replaceSpan(text, span, block);
   const lines = text.split('\n');
   const h1 = lines.findIndex((l) => /^# \S/.test(l));
   if (h1 === -1) return `${block}\n${text}`;
@@ -216,7 +246,7 @@ export function syncSwitchers(readmes) {
   const langs = presentLanguages(Object.keys(readmes));
   const changed = {};
   for (const [file, text] of Object.entries(readmes)) {
-    const next = langs.length > 1 ? replaceSwitcher(text, renderLanguageSwitcher(langOfFile(file), langs)) : text.replace(SWITCH_BLOCK, '');
+    const next = langs.length > 1 ? replaceSwitcher(text, renderLanguageSwitcher(langOfFile(file), langs)) : replaceSpan(text, switchSpan(text));
     if (next !== text) changed[file] = next;
   }
   return changed;

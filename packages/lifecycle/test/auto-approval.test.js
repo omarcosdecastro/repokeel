@@ -216,3 +216,12 @@ test('session receipts match current PR number, repository, commit and trusted p
     assert.ok(held.reasons.length);
   }
 });
+
+test('approval details containing human text stay in a single Markdown table cell', () => {
+  const result = evaluateAutoApproval(smallFix({ pr: { reviewer: 'Ana\\\\|Ops\\nEditorial <team>'.replace('\\n', '\n') } }));
+  const markdown = formatApprovalReceipt(result);
+  const row = markdown.split('\n').find(line => line.startsWith('| independent-reviewer '));
+  assert.equal(row.split('|').length, 5);
+  assert.ok(row.includes('Editorial &#60;team&#62;'));
+  assert.ok(row.includes('&#92;&#124;'));
+});

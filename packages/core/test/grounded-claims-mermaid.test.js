@@ -95,3 +95,13 @@ test('packages/core: auditRepository emits findings for stale claims and mermaid
   assert.ok(findings.some(f => f.id === 'SIGNAL_STALE_GROUNDED_CLAIM'));
   assert.ok(findings.some(f => f.id === 'CONTENT_MERMAID_SYNTAX_HAZARD'));
 });
+
+test('architecture evidence belongs to a complete Mermaid block including a quoted block', async () => {
+  const { hasArchitectureDiagram } = await import('../src/diagram-lint.js');
+  const block = ['```mermaid', 'flowchart LR', 'A --> B', '```'];
+  assert.ok(hasArchitectureDiagram(['1. Build', '', ...block.map(line => '    ' + line)].join('\n')));
+  assert.equal(hasArchitectureDiagram(block.map(line => '    ' + line).join('\n')), false);
+  assert.ok(hasArchitectureDiagram(block.map(line => '> ' + line).join('\n')));
+  assert.equal(hasArchitectureDiagram(['```mermaid', 'pie', '```', 'flowchart LR', '```text', '```'].join('\n')), false);
+  assert.equal(hasArchitectureDiagram(block.slice(0, -1).join('\n')), false);
+});

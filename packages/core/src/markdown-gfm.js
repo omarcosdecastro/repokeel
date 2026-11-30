@@ -71,7 +71,7 @@ function stripQuotes(line) {
  * @param {(line: string) => void} [onTopLevelLine] Receives original lines outside fences, quotes and HTML blocks.
  * @returns {{lines: string[], visibleLines: string[], inCode: boolean[], fences: Array<{line: number, info: string, endLine?: number}>}}
  */
-export function scanFences(md, onTopLevelLine) {
+export function scanFences(md, onTopLevelLine, containerLine = stripQuotes) {
   const lines = String(md || '').split(/\r\n?|\n/);
   const visibleLines = [];
   const inCode = new Array(lines.length).fill(false);
@@ -79,11 +79,12 @@ export function scanFences(md, onTopLevelLine) {
   let open = null;
   let inComment = false;
   let inHtml = false;
+  const containers = {};
   lines.forEach((line, i) => {
-    const quoted = stripQuotes(line);
+    const quoted = containerLine(line, containers, Boolean(open));
     const m = FENCE.exec(quoted.line);
     visibleLines.push('');
-    if (open && quoted.depth < open.depth) open = null;
+    if (open && (quoted.depth < open.depth || (quoted.line.trim() && quoted.indent < open.indent))) open = null;
     if (open) {
       inCode[i] = true;
       if (m && quoted.depth === open.depth && m[2][0] === open.char && m[2].length >= open.len && !m[3].trim()) {
@@ -94,7 +95,7 @@ export function scanFences(md, onTopLevelLine) {
     }
     if (!inComment && !inHtml && m && !(m[2][0] === '`' && m[3].includes('`'))) {
       const fence = { line: i + 1, info: m[3].trim() };
-      open = { char: m[2][0], len: m[2].length, depth: quoted.depth, fence };
+      open = { char: m[2][0], len: m[2].length, depth: quoted.depth, indent: quoted.indent, fence };
       inCode[i] = true;
       fences.push(fence);
       return;

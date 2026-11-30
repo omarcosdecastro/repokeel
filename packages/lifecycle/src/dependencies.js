@@ -41,7 +41,7 @@ export function checkSemverPinSafety(versionStr) {
   }
 
   // Unbounded greater-than
-  if (/^>=?\s*[^<]+$/i.test(v)) {
+  if (v.startsWith('>') && v.length > 1 && !v.includes('<')) {
     return { status: 'unpinned', reason: 'Unbounded greater-than range permits arbitrary future versions.' };
   }
 

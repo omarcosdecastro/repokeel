@@ -6,6 +6,8 @@
  * License: MIT
  */
 
+import { markdownContainerLine } from './markdown-containers.js';
+
 import { projectCommandGroups } from './project-commands.js';
 export { projectCommandGroups, projectCommands } from './project-commands.js';
 
@@ -66,7 +68,23 @@ export function lintAgentsMd(text, opts = {}) {
       `${file} has ${lines.length} lines; every task pays for all of them.`,
       `Keep the root file under ${AGENTS_MAX_LINES} lines: identity, commands, layout, a few rules. Link the rest.`, file));
   }
-  const hasCommand = /```(?:bash|sh|shell|console|zsh|powershell|ps1)?\n[\s\S]*?\S[\s\S]*?```/.test(raw) || /`[^`\n]*\b(npm|pnpm|yarn|make|cargo|go|pytest|python3?|uv|node|gradle|mvn|dotnet|swift|bundle|just)\b[^`\n]*`/.test(raw);
+  const containers = {};
+  let fence = null;
+  let nonempty = false;
+  let fencedCommand = false;
+  for (const line of lines) {
+    const scope = markdownContainerLine(line, containers, Boolean(fence));
+    if (fence && scope.line.trim() && (scope.depth < fence.depth || scope.indent < fence.indent)) fence = null;
+    const marker = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(scope.line);
+    if (!fence && marker) {
+      fence = { depth: scope.depth, indent: scope.indent, marker: marker[1], command: /^(?:bash|sh|shell|console|zsh|powershell|ps1)?$/.test(marker[2].trim()) };
+      nonempty = false;
+    } else if (fence && marker && marker[1][0] === fence.marker[0] && marker[1].length >= fence.marker.length && !marker[2].trim()) {
+      if (fence.command && nonempty) { fencedCommand = true; break; }
+      fence = null;
+    } else if (fence && scope.line.trim()) nonempty = true;
+  }
+  const hasCommand = fencedCommand || /`[^`\n]*\b(npm|pnpm|yarn|make|cargo|go|pytest|python3?|uv|node|gradle|mvn|dotnet|swift|bundle|just)\b[^`\n]*`/.test(raw);
   if (!hasCommand) {
     out.push(finding('AGENTS_NO_COMMANDS', 'warning', 'No commands for agents to run',
       `${file} names no build or test command, so agents guess.`, 'Add the exact test and build commands in a ```bash block.', file));

@@ -108,10 +108,7 @@ export function validateSectionOrder(content) {
   const foundHeadings = [];
 
   for (const line of lines) {
-    const match = line.match(/^##\s+(.+)$/);
-    if (match) {
-      foundHeadings.push(match[1].trim());
-    }
+    if (/^##\s/.test(line)) foundHeadings.push(line.slice(2).trim());
   }
 
   // Check order against SECTION_CONTRACT

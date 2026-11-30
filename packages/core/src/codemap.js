@@ -91,7 +91,7 @@ export const COMMIT_TITLE_LIMIT = 5000;
 export function tokenize(text) {
   if (!text || typeof text !== 'string') return new Set();
   const spaced = text
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .replace(/([A-Z])(?=[A-Z][a-z])/g, '$1 ')
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2');
 
   const out = new Set();
@@ -175,7 +175,9 @@ export function mismatchOwner(mismatch, nodes) {
   const hits = nodes.filter(n => {
     if (!n || !n.path) return false;
     const np = String(n.path);
-    return p === np || p.startsWith(np.replace(/\/+$/, '') + '/');
+    let end = np.length;
+    while (end && np[end - 1] === '/') end--;
+    return p === np || p.startsWith(np.slice(0, end) + '/');
   });
 
   if (hits.length === 0) return null;

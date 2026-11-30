@@ -1,6 +1,6 @@
 ---
 name: "repokeel"
-description: "Use when auditing, organizing or preparing a GitHub repository for release. Covers repository evidence, README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contribution checks, scheduled GitHub audits and PR follow-up. RepoKeel never merges a PR or changes repository settings. For line-by-line code review, use a code-review tool."
+description: "Use when auditing, organizing or preparing a GitHub repository for release. Compare GitHub Actions security changes between commits, summarize private SARIF reports or use the optional CodeQL workflow for JavaScript and TypeScript. Covers README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contributions, scheduled GitHub audits and PR follow-up. RepoKeel never merges a PR or changes repository settings."
 license: "MIT"
 compatibility: "Codex GUI, OpenCode, Antigravity, Claude Code, Gemini CLI, Cursor, Windsurf, and other Agent Skills runtimes. Needs Node.js >= 20 for the CLI; the PR fallback needs only Python 3.9+; gh for PR reads."
 metadata:
@@ -25,8 +25,8 @@ Read only the part the task needs:
 | What to do next | Recipe 8, [repo-brief.md](references/repo-brief.md) |
 | README clarity and visuals | Recipe 9, [visual-readme-guide.md](references/visual-readme-guide.md) |
 | GitHub settings, commits | Recipe 10, [github-settings.md](references/github-settings.md) |
-| Workflow security changes | Compare two full commits with `security review --base SHA --head SHA`. Review new findings. |
-| Existing private scanner report | Use `security summarize` and [the security report guide](references/cli-commands.md#guard) |
+| Workflow or action manifest changed | Compare two commits with [`security review`](references/cli-commands.md#security-review). |
+| Application security scan or existing private report | See the [optional CodeQL workflow and SARIF summary command](references/cli-commands.md#scanner-reports). |
 | First push of a shareable repository | Recipe 11, [shareable-repo.md](references/shareable-repo.md) |
 | README in other languages | Recipe 12, [shareable-repo.md](references/shareable-repo.md) (Languages) |
 | Recurring GitHub audits, generated credit | Recipe 13, [cli-commands.md](references/cli-commands.md) |
@@ -69,7 +69,7 @@ Keep a repository telling the truth about itself, from the first commit to every
 - The task is only domain code with no repository-facing impact.
 - The repository is intentionally disposable.
 - The user wants to merge, enable auto-merge or change branch protection. RepoKeel never does these.
-- The user wants line-by-line bug review or a security review: use a code-review or security-review tool.
+- The user needs a line-by-line review of application code or a proposed patch. Use the project's code review process.
 - The user wants personal profile streak or trophy widgets inside a library or app repository.
 
 ## Version Baseline
@@ -125,6 +125,9 @@ Helpful:
 ## Primary Rule
 
 Collect evidence and preview before any change, and never decide a merge.
+
+For a security finding, inspect the source at the reported revision. Record whether the evidence supports a fix, rules out the finding or leaves it open.
+Keep sensitive details private. Review any proposed patch through the project's usual process and run its checks on the patched revision.
 
 ## Workflow
 

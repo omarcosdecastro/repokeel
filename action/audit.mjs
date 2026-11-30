@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
-import { contains, assertAuditComplete, setAuditRoot } from './checkout.mjs';
+import { contains, assertAuditComplete, setAuditRoot, refuse } from './checkout.mjs';
 import { commandFile } from './command-file.mjs';
 import { closeGitView, setGitRoot } from './codemap-git.mjs';
 
@@ -84,7 +84,7 @@ try {
   const { detectProject } = await import('../packages/core/src/detector.js');
   const { auditRepository } = await import('../packages/core/src/auditor.js');
   const { scoreRepository } = await import('../packages/core/src/scorer.js');
-  const findings = auditRepository(await detectProject(target), stage);
+  const findings = auditRepository(await detectProject(target, { onUncheckedLink: refuse }), stage);
   assertAuditComplete();
   const { metrics, summary: markdown } = render(findings, scoreRepository(findings, stage).totalScore, mode, stage);
   failure = 'Could not record the audit result in the runner.';

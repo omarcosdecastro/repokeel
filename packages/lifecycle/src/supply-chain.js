@@ -75,7 +75,7 @@ export function scanText(rel, text) {
     if (fence) inFence = !inFence;
     if (/^\s*#/.test(line) && !isDoc) return;
     if (isWorkflow) {
-      const u = /^\s*-?\s*uses:\s*["']?([^\s"'#]+)/.exec(line);
+      const u = /^(?:-\s*)?uses:\s*["']?([^\s"'#]+)/.exec(line.trimStart());
       if (u) {
         const ref = u[1];
         const kind = actionPinKind(ref);
@@ -110,7 +110,9 @@ export function scanText(rel, text) {
       // Only commands count: a line inside a code block or an inline code span, never prose.
       const code = inFence ? line : [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]).join(' ');
       for (const m of code.matchAll(/\bnpx\s+(?:-y\s+|--yes\s+)?((?:@[\w.-]+\/)?[\w.-]+)(@[\w.^~<>=*-]+)?/g)) {
-        const name = m[1].replace(/\.+$/, '');
+        let end = m[1].length;
+        while (end && m[1][end - 1] === '.') end--;
+        const name = m[1].slice(0, end);
         if (name && (!m[2] || /@(latest|next|\*)$/.test(m[2]))) {
           out.push(finding('SC_NPX_UNPINNED', 'info', 'npx without a pinned version',
             `npx ${name} downloads whatever is newest, or a squatter's package if the name is unpublished.`,

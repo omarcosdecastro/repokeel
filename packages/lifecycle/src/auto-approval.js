@@ -268,13 +268,15 @@ export function computeShadowCalibration(records = [], opts = {}) {
  * @returns {string}
  */
 export function formatApprovalReceipt(result) {
+  const cell = value => String(value).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ')
+    .replace(/[\\|&<>\x60*_[\]~!]/g, ch => '&#' + ch.charCodeAt(0) + ';');
   const r = result.receipt;
   const door = result.mergeRisk.isOneWayDoor;
   const doorLabel = typeof door === 'boolean' ? (door ? 'one-way' : 'two-way') : 'unknown';
   const lines = [
     `### RepoKeel Auto-Approval Decision: ${result.decision === 'fast-lane' ? '✅ fast-lane' : '⛔ hold'}`,
     '',
-    `- **Policy:** \`${r.policy}\` (hash \`${r.policyHash}\`, mode \`${r.mode}\`)`,
+    `- **Policy:** ${cell(r.policy)} (hash \`${r.policyHash}\`, mode \`${r.mode}\`)`,
     `- **Bound to commit:** \`${r.headSha || 'unknown'}\` — any new commit withdraws this decision`,
     `- **Action:** \`${result.action}\` · **Label:** \`${result.label}\``,
     `- **Merge risk:** ${result.mergeRisk.score ?? 'unknown'} (${result.mergeRisk.blastRadius}, ${doorLabel} door)`,
@@ -282,7 +284,7 @@ export function formatApprovalReceipt(result) {
     '',
     '| Guard | Result | Detail |',
     '| --- | --- | --- |',
-    ...result.guards.map(g => `| ${g.id} | ${g.passed ? 'pass' : 'FAIL'} | ${String(g.detail).replace(/\|/g, '\\|')} |`)
+    ...result.guards.map(g => `| ${cell(g.id)} | ${g.passed ? 'pass' : 'FAIL'} | ${cell(g.detail)} |`)
   ];
   return lines.join('\n');
 }

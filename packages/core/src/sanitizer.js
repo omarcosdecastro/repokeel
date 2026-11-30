@@ -5,6 +5,20 @@
  * License: MIT
  */
 
+import { markdownLinks } from './markdown-links.js';
+
+/** Apply disjoint or nested deletions in source order, retaining every surrounding character. */
+function withoutRanges(text, ranges) {
+  const result = [];
+  let cursor = 0;
+  for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
+    if (end <= cursor) continue;
+    if (start > cursor) result.push(text.slice(cursor, start));
+    cursor = end;
+  }
+  return result.join('') + text.slice(cursor);
+}
+
 /**
  * Strips HTML comments (`<!-- ... -->`) from content.
  * @param {string} content 
@@ -12,7 +26,22 @@
  */
 export function stripHtmlComments(content) {
   if (typeof content !== 'string') return '';
-  return content.replace(/<!--[\s\S]*?-->/g, '');
+  if (!content.includes('<!--')) return content;
+  const visible = [];
+  const close = /--!?>/g;
+  for (let i = 0; i < content.length; i++) {
+    visible.push(content[i]);
+    const n = visible.length;
+    if (content[i] !== '-' || visible[n - 2] !== '-' || visible[n - 3] !== '!' || visible[n - 4] !== '<') continue;
+    // Check the accumulated output too: removing a comment can join fragments of an opener.
+    visible.length -= 4;
+    if (content[i + 1] === '>') { i++; continue; }
+    if (content.startsWith('->', i + 1)) { i += 2; continue; }
+    close.lastIndex = i + 1;
+    if (!close.exec(content)) break;
+    i = close.lastIndex - 1;
+  }
+  return visible.join('');
 }
 
 /**
@@ -43,12 +72,8 @@ export function stripInvisibleCharacters(content) {
  */
 export function stripMarkdownImageAltText(content) {
   if (typeof content !== 'string') return '';
-  let result = content;
-  // Inline images: ![alt](url) -> ![](url)
-  result = result.replace(/!\[[^\]]*\]\(/g, '![](');
-  // Reference images: ![alt][ref] -> ![][ref]
-  result = result.replace(/!\[[^\]]*\](\[[^\]]*\])/g, '![]$1');
-  return result;
+  const ranges = markdownLinks(content).filter(link => link.image).map(link => [link.start + 1, link.close]);
+  return withoutRanges(content, ranges);
 }
 
 /**
@@ -58,10 +83,9 @@ export function stripMarkdownImageAltText(content) {
  */
 export function stripMarkdownLinkTitles(content) {
   if (typeof content !== 'string') return '';
-  let result = content;
-  result = result.replace(/(\[[^\]]*\]\([^)]+)\s+"[^"]*"/g, '$1');
-  result = result.replace(/(\[[^\]]*\]\([^)]+)\s+'[^']*'/g, '$1');
-  return result;
+  const ranges = markdownLinks(content).filter(link => link.target?.title !== undefined)
+    .map(({ target }) => [target.title, target.end]);
+  return withoutRanges(content, ranges);
 }
 
 /**
@@ -185,12 +209,12 @@ export function redactSecrets(content) {
  */
 export function sanitizeAgentInput(content) {
   if (typeof content !== 'string') return '';
-  let result = stripHtmlComments(content);
-  result = stripInvisibleCharacters(result);
+  let result = normalizeHtmlEntities(stripInvisibleCharacters(content));
+  result = stripHtmlComments(result);
   result = stripMarkdownImageAltText(result);
   result = stripMarkdownLinkTitles(result);
   result = stripHiddenAttributes(result);
-  result = normalizeHtmlEntities(result);
+  result = stripHtmlComments(result);
   result = redactSecrets(result);
   return result;
 }

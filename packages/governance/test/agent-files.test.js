@@ -61,3 +61,14 @@ test('Copilot file points to AGENTS.md and repeats are flagged', () => {
   assert.deepEqual(lintCopilotInstructions(repeated, repeated).map((f) => f.id), ['COPILOT_REPEATS_AGENTS']);
   assert.deepEqual(lintCopilotInstructions('Root: ' + LINUX_FIXTURE, '').map((f) => f.id), ['AGENTS_LOCAL_PATH']);
 });
+
+test('command evidence respects the language, width and closing marker of a fence', () => {
+  const hasCommands = lines => !lintAgentsMd(lines.join('\n')).some(finding => finding.id === 'AGENTS_NO_COMMANDS');
+  assert.ok(hasCommands(['````bash', 'make test', '````']));
+  assert.ok(hasCommands(['~~~sh', 'make test', '~~~']));
+  assert.ok(hasCommands(['> ~~~sh', '> make test', '> ~~~']));
+  assert.ok(hasCommands(['1. Build', '', '    ~~~sh', '    make test', '    ~~~']));
+  assert.equal(hasCommands(['    ~~~sh', '    make test', '    ~~~']), false);
+  assert.equal(hasCommands(['````bash', 'make test', '```']), false);
+  assert.equal(hasCommands(['````text', 'ordinary prose', '````']), false);
+});

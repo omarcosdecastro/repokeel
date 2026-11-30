@@ -171,7 +171,7 @@ export function lintMarkupSecurity(content, filename = '') {
   const violations = [];
 
   // Check 1: Script tag injection (<script> or <script ...>)
-  const scriptRegex = /<\s*script\b[^>]*>([\s\S]*?)<\s*\/\s*script\s*>/gi;
+  const scriptRegex = /<script(?=[\t\n\f\r />]|$)/gi;
   let match;
   while ((match = scriptRegex.exec(content)) !== null) {
     violations.push({
@@ -182,7 +182,7 @@ export function lintMarkupSecurity(content, filename = '') {
   }
 
   // Check 2: Style tag injection (<style> or <style ...>)
-  const styleRegex = /<\s*style\b[^>]*>([\s\S]*?)<\s*\/\s*style\s*>/gi;
+  const styleRegex = /<style(?=[\t\n\f\r />]|$)/gi;
   while ((match = styleRegex.exec(content)) !== null) {
     violations.push({
       code: 'MARKUP_STYLE_TAG_INJECTION',

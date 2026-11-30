@@ -8,13 +8,15 @@
 import fs from 'node:fs/promises';
 import { getRequiredFilesForStage, hasProjectScript } from '@repokeel/governance';
 import path from 'node:path';
-import { lintMermaidBlocks, lintSvgContent } from './diagram-lint.js';
+import { hasArchitectureDiagram, lintMermaidBlocks, lintSvgContent } from './diagram-lint.js';
 import { detectCsvFormulaInjection } from './sanitizer.js';
+import { markdownLinks, destination } from './markdown-links.js';
 import { headingSlugs } from './markdown-gfm.js';
+import { findBrokenRelativeLinks } from './relative-links.js';
 import { readProjectTools } from './project-tooling.js';
 import { readProjectLicense } from './project-license.js';
 
-export { lintMermaidBlocks, lintSvgContent };
+export { findBrokenRelativeLinks, lintMermaidBlocks, lintSvgContent };
 
 /**
  * Checks if a file or directory exists.
@@ -37,15 +39,19 @@ export async function pathExists(targetPath) {
  */
 export function extractBadges(content) {
   const badges = [];
-  // Regex to match markdown images: [![alt](img_url)](target_url) or ![alt](img_url)
-  const badgeRegex = /\[!\[([^\]]*)\]\(([^)]+)\)\]\(([^)]+)\)|!\[([^\]]*)\]\(([^)]+)\)/g;
-  let match;
-
-  while ((match = badgeRegex.exec(content)) !== null) {
-    const raw = match[0];
-    const alt = match[1] || match[4] || '';
-    const imgUrl = match[2] || match[5] || '';
-    const linkUrl = match[3] || '';
+  const links = markdownLinks(content);
+  const byStart = new Map(links.map(link => [link.start, link]));
+  let consumed = 0;
+  for (const link of links) {
+    if (!link.image || !link.target || link.start < consumed) continue;
+    const imgUrl = destination(content, link.target);
+    if (!imgUrl) continue;
+    const outer = byStart.get(link.start - 2);
+    const wrapper = outer?.target && outer.close === link.end ? outer : null;
+    const raw = content.slice(wrapper?.start ?? link.start - 1, wrapper?.end ?? link.end);
+    consumed = link.end;
+    const alt = content.slice(link.start + 1, link.close);
+    const linkUrl = wrapper ? destination(content, wrapper.target) : '';
     const combined = `${imgUrl} ${linkUrl} ${alt}`.toLowerCase();
 
     /** @type {import('./types.js').BadgeEvidence['type']} */
@@ -78,60 +84,6 @@ export function extractBadges(content) {
  */
 export function extractHeadingSlugs(markdown) {
   return headingSlugs(markdown);
-}
-
-/**
- * Extracts relative markdown links and checks if they exist on disk, including verifying
- * in-page heading anchors (#target-anchor) when referencing markdown files.
- * Adapted from Docusaurus brokenLinks algorithm.
- * @param {string} content 
- * @param {string} baseDir 
- * @returns {Promise<string[]>} List of broken relative link paths
- */
-export async function findBrokenRelativeLinks(content, baseDir) {
-  const brokenLinks = [];
-  // Matches [text](link) where link is not absolute http/https/mailto
-  const linkRegex = /\[([^\]]+)\]\(([^)]+)\)/g;
-  let match;
-
-  while ((match = linkRegex.exec(content)) !== null) {
-    const rawLink = match[2].trim();
-    // Ignore external URLs and mailto
-    if (/^(https?:\/\/|mailto:)/i.test(rawLink)) continue;
-
-    // In-page anchor link e.g. [Quick Start](#quick-start)
-    if (rawLink.startsWith('#')) {
-      const anchor = rawLink.slice(1).toLowerCase();
-      if (!anchor) continue;
-      const slugs = extractHeadingSlugs(content);
-      if (!slugs.has(anchor)) {
-        brokenLinks.push(rawLink);
-      }
-      continue;
-    }
-
-    // Relative file link with optional anchor e.g. docs/architecture.md#layer-a
-    const [cleanPath, anchor] = rawLink.split('?')[0].split('#');
-    if (!cleanPath) continue;
-
-    const resolved = path.resolve(baseDir, cleanPath);
-    const exists = await pathExists(resolved);
-    if (!exists) {
-      brokenLinks.push(rawLink);
-    } else if (anchor && /\.(md|markdown)$/i.test(cleanPath)) {
-      try {
-        const targetContent = await fs.readFile(resolved, 'utf8');
-        const targetSlugs = extractHeadingSlugs(targetContent);
-        if (!targetSlugs.has(anchor.toLowerCase())) {
-          brokenLinks.push(rawLink);
-        }
-      } catch {
-        brokenLinks.push(rawLink);
-      }
-    }
-  }
-
-  return brokenLinks;
 }
 
 /**
@@ -272,10 +224,11 @@ async function listTopDirs(root, rootFiles) {
 
 /**
  * Detects all project evidence from a target directory.
- * @param {string} rootDir 
+ * @param {string} rootDir
+ * @param {{onUncheckedLink?: (link: string) => void}} [options]
  * @returns {Promise<import('./types.js').ProjectEvidence>}
  */
-export async function detectProject(rootDir) {
+export async function detectProject(rootDir, { onUncheckedLink } = {}) {
   const resolvedRoot = path.resolve(rootDir);
   let rootFiles = [];
   try {
@@ -413,7 +366,7 @@ export async function detectProject(rootDir) {
     readmeH1Count = h1Matches ? h1Matches.length : 0;
 
     badges = extractBadges(readmeContent);
-    brokenRelativeLinks = await findBrokenRelativeLinks(readmeContent, resolvedRoot);
+    brokenRelativeLinks = await findBrokenRelativeLinks(readmeContent, resolvedRoot, onUncheckedLink);
     groundedClaims = await verifyGroundedClaims(readmeContent, resolvedRoot);
     mermaidLintFindings = lintMermaidBlocks(readmeContent);
   }
@@ -502,7 +455,7 @@ export async function detectProject(rootDir) {
 
   // 12. Repo quality signals (oversized source files, empty untracked dirs, CSV formula injection)
   const repoSignals = await scanRepoQualitySignals(resolvedRoot);
-  const hasMermaidDiagram = readmeContent ? /```mermaid[\s\S]*?(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram)[\s\S]*?```/i.test(readmeContent) : false;
+  const hasMermaidDiagram = readmeContent ? hasArchitectureDiagram(readmeContent) : false;
   const hasSemanticArchHeading = readmeContent ? /##\s*(?:architecture|how it works|como funciona|system architecture|design overview|system design|pipeline|arquitetura)/i.test(readmeContent) : false;
 
   return {

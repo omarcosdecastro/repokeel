@@ -133,7 +133,9 @@ export function compareBrief(prev, built) {
   const topSection = (prev.text.split(/^## Top priorities/m)[1] || '').split(/^## /m)[0];
   const prevKeys = [...topSection.matchAll(/<!-- repokeel:item ([^\s]+) -->/g)].map((m) => m[1]);
   const now = new Map(built.items.map((i) => [i.key, i]));
-  const seen = new Set(((/<!-- repokeel:keys ([^>]*) -->/.exec(prev.text) || [])[1] || '').split(' ').filter(Boolean));
+  const marker = '<!-- repokeel:keys ';
+  const keysLine = prev.text.split(/\r?\n/).find(line => line.startsWith(marker) && line.endsWith(' -->'));
+  const seen = new Set(keysLine?.slice(marker.length, -4).split(' ').filter(Boolean));
   return {
     prevDate: prev.date,
     resolved: prevKeys.filter((k) => !now.has(k)),

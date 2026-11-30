@@ -5,6 +5,25 @@
  * License: MIT
  */
 
+import { markdownContainerLine } from '@repokeel/governance';
+import { scanFences } from './markdown-gfm.js';
+
+function* mermaidBlocks(content) {
+  const { lines, fences } = scanFences(content, undefined, markdownContainerLine);
+  for (const fence of fences) {
+    if (fence.endLine && fence.info.toLowerCase() === 'mermaid') {
+      yield lines.slice(fence.line, fence.endLine - 1).map(line => markdownContainerLine(line, {}).line);
+    }
+  }
+}
+
+export function hasArchitectureDiagram(content) {
+  for (const lines of mermaidBlocks(content)) {
+    if (lines.some(line => /^\s*(?:flowchart|graph|sequenceDiagram|classDiagram|stateDiagram)\b/i.test(line))) return true;
+  }
+  return false;
+}
+
 /**
  * Lints fenced Mermaid blocks for common syntax errors and keyword collisions.
  * @param {string} content 
@@ -12,18 +31,12 @@
  */
 export function lintMermaidBlocks(content) {
   const findings = [];
-  const mermaidRegex = /```mermaid([\s\S]*?)```/g;
-  let blockMatch;
-
   const RESERVED_WORDS = new Set([
     'note', 'end', 'loop', 'alt', 'opt', 'par', 'and', 'else',
     'activate', 'deactivate', 'class', 'state', 'click', 'link'
   ]);
 
-  while ((blockMatch = mermaidRegex.exec(content)) !== null) {
-    const block = blockMatch[1];
-    const lines = block.split('\n');
-
+  for (const lines of mermaidBlocks(content)) {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line || line.startsWith('%%')) continue;
@@ -34,7 +47,7 @@ export function lintMermaidBlocks(content) {
         const nodeId = bareNodeMatch[1].toLowerCase();
         if (RESERVED_WORDS.has(nodeId)) {
           findings.push({
-            line: i + 1,
+            line: i + 2,
             rule: 'RESERVED_KEYWORD_NODE_ID',
             message: `Mermaid node ID '${bareNodeMatch[1]}' collides with reserved keyword '${nodeId}'. Use an alias or rename the node.`
           });
@@ -42,18 +55,19 @@ export function lintMermaidBlocks(content) {
       }
 
       // Check unquoted parentheses in node labels, e.g. A[calls foo(bar)]
-      if (/\[[^"\]]*\([^"\]]*\)[^"\]]*\]/.test(line)) {
+      const labels = [...line.matchAll(/\[([^\[\]]*)\]/g)].map(match => match[1]);
+      if (labels.some(label => !label.includes('"') && label.indexOf('(') >= 0 && label.indexOf(')', label.indexOf('(') + 1) >= 0)) {
         findings.push({
-          line: i + 1,
+          line: i + 2,
           rule: 'UNQUOTED_PARENTHESES_IN_LABEL',
           message: `Label with parentheses must be enclosed in double quotes: ${line}`
         });
       }
 
       // Check semicolons inside node labels
-      if (/\[[^\]]*;[^\]]*\]/.test(line)) {
+      if (labels.some(label => label.includes(';'))) {
         findings.push({
-          line: i + 1,
+          line: i + 2,
           rule: 'SEMICOLON_IN_LABEL',
           message: `Labels must not contain semicolons (;): ${line}`
         });
@@ -62,7 +76,7 @@ export function lintMermaidBlocks(content) {
       // Check edge marker prefix collisions (e.g. node starting with o- or x-)
       if (/^[ox]\-[a-zA-Z0-9_]+/i.test(line)) {
         findings.push({
-          line: i + 1,
+          line: i + 2,
           rule: 'EDGE_MARKER_COLLISION',
           message: `Node ID cannot start with 'o-' or 'x-' (collides with edge markers): ${line}`
         });
@@ -88,6 +102,39 @@ export function getSvgAttribute(tagStr, attrName) {
   return m[1] !== undefined ? m[1] : (m[2] !== undefined ? m[2] : m[3]);
 }
 
+/** Only rendered elements can supply a background or extend the diagram geometry. */
+function* visibleSvgTags(svgContent) {
+  const hidden = [];
+  const tags = /<(\/?)([a-zA-Z0-9]+)\b([^<>]*)>/gi;
+  for (const [, closing, name, attrs] of svgContent.matchAll(tags)) {
+    const tag = name.toLowerCase();
+    if (tag === 'defs' || tag === 'style') {
+      if (closing && hidden.at(-1) === tag) hidden.pop();
+      else if (!closing && !attrs.trimEnd().endsWith('/')) hidden.push(tag);
+    } else if (!hidden.length) {
+      yield { tag, attrs, closing };
+    }
+  }
+}
+
+function hasTransformDeclaration(css) {
+  const pieces = [];
+  let cursor = 0;
+  for (;;) {
+    const start = css.indexOf('/*', cursor);
+    if (start < 0) { pieces.push(css.slice(cursor)); break; }
+    pieces.push(css.slice(cursor, start), ' ');
+    const end = css.indexOf('*/', start + 2);
+    if (end < 0) break;
+    cursor = end + 2;
+  }
+  return pieces.join('').split(';').some(declaration => {
+    const colon = declaration.indexOf(':');
+    return colon >= 0 && declaration.slice(0, colon).trim().toLowerCase() === 'transform' &&
+      declaration.slice(colon + 1).trim().length > 0;
+  });
+}
+
 /**
  * Lints SVG markup against deterministic house style, safety, and theme-resilience rules.
  * Adapted from bybit-exchange/svg-diagram and cathrynlavery/diagram-design.
@@ -101,10 +148,6 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
     return [{ line: 1, rule: 'SVG_EMPTY', severity: 'error', message: 'SVG content is empty or invalid' }];
   }
 
-  // Detect whether the SVG is a brand asset, logo, icon, or badge rather than a technical diagram
-  const isBrandAsset = /(?:^|[\\/])(logo|icon|badge|brand|avatar|favicon)[^\\/]*\.svg$/i.test(filePath) ||
-    /<svg\b[^>]*(?:id|class)=["'][^"']*(?:logo|brand|icon|badge)[^"']*["']/i.test(svgContent);
-
   const lines = svgContent.split('\n');
 
   // 1. Root <svg> element
@@ -114,6 +157,9 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
   }
 
   const svgAttrs = svgTagMatch[1];
+  const filename = String(filePath).split(/[\\/]/).at(-1);
+  const isBrandAsset = /^(logo|icon|badge|brand|avatar|favicon).*\.svg$/i.test(filename) ||
+    ['id', 'class'].some(name => /logo|brand|icon|badge/i.test(getSvgAttribute(svgAttrs, name) || ''));
   const rawViewBox = getSvgAttribute(svgAttrs, 'viewBox');
   let viewBoxBox = null;
   if (!rawViewBox) {
@@ -194,12 +240,9 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
   }
 
   // 4. Light background fallback (technical diagrams require card fallback; brand assets/logos are exempt)
-  const bodyWithoutDefs = svgContent.replace(/<defs[\s\S]*?<\/defs>/gi, '').replace(/<style[\s\S]*?<\/style>/gi, '');
   if (!isBrandAsset) {
-    const firstShapeMatch = bodyWithoutDefs.match(/<(rect|circle|ellipse|path|polygon|g|text)\b([^>]*)>/i);
-    if (firstShapeMatch) {
-      const tag = firstShapeMatch[1].toLowerCase();
-      const attrs = firstShapeMatch[2];
+    for (const { tag, attrs, closing } of visibleSvgTags(svgContent)) {
+      if (closing || !/^(rect|circle|ellipse|path|polygon|g|text)$/.test(tag)) continue;
       const fill = getSvgAttribute(attrs, 'fill');
       const width = getSvgAttribute(attrs, 'width');
       if (tag !== 'rect' || (!fill && width !== '100%' && !width)) {
@@ -211,6 +254,7 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
           repair: 'Add <rect width="100%" height="100%" fill="#ffffff" rx="8"/> before diagram content'
         });
       }
+      break;
     }
   }
 
@@ -245,16 +289,9 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
     const minX = viewBoxBox.minX - tolerance;
     const minY = viewBoxBox.minY - tolerance;
 
-    const tagRegex = /<\/?([a-zA-Z0-9]+)\b([^>]*)>/gi;
     const transformStack = [];
-    let tMatch;
-    while ((tMatch = tagRegex.exec(bodyWithoutDefs)) !== null) {
-      const fullTag = tMatch[0];
-      const isClose = fullTag.startsWith('</');
-      const tag = tMatch[1].toLowerCase();
-      const attrs = tMatch[2] || '';
-
-      if (isClose) {
+    for (const { tag, attrs, closing } of visibleSvgTags(svgContent)) {
+      if (closing) {
         if (tag === 'g' && transformStack.length > 0) {
           transformStack.pop();
         }
@@ -263,9 +300,11 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
 
       if (tag === 'g') {
         const transformAttr = getSvgAttribute(attrs, 'transform') || '';
-        const trMatch = transformAttr.match(/translate\(\s*(-?[\d.]+)\s*(?:[,\s]\s*(-?[\d.]+))?\s*\)/i);
-        const tx = trMatch ? parseFloat(trMatch[1]) : 0;
-        const ty = trMatch && trMatch[2] !== undefined ? parseFloat(trMatch[2]) : 0;
+        const translate = /translate\(([^()]*)\)/i.exec(transformAttr);
+        const coordinates = translate?.[1].trim().replace(',', ' ').split(/\s+/);
+        const valid = coordinates?.length <= 2 && coordinates.every(value => /^-?[\d.]+$/.test(value));
+        const tx = valid ? parseFloat(coordinates[0]) : 0;
+        const ty = valid && coordinates.length === 2 ? parseFloat(coordinates[1]) : 0;
         transformStack.push({ tx, ty });
         continue;
       }
@@ -350,8 +389,12 @@ export function lintSvgContent(svgContent, filePath = 'diagram.svg') {
   }
 
   // 8. Rejection of inline CSS transforms on projected geometry (adapted from cathrynlavery/diagram-design PR #467)
-  const inlineTransformRegex = /style\s*=\s*["'][^"']*(?:\/\*[\s\S]*?\*\/)?\s*transform\s*:\s*[^"']+["']/i;
-  if (inlineTransformRegex.test(svgContent)) {
+  const styles = /\bstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi;
+  let hasTransform = false;
+  for (const match of svgContent.matchAll(styles)) {
+    if (hasTransformDeclaration(match[1] ?? match[2])) { hasTransform = true; break; }
+  }
+  if (hasTransform) {
     findings.push({
       line: 1,
       rule: 'SVG_PROJECTED_CSS_TRANSFORM',

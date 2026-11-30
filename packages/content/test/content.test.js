@@ -163,3 +163,26 @@ test('star CTA stays opt-in, preserves custom copy and uses a neutral bookmark d
   const custom = assembleReadme({ name: 'sample', starCta: 'Keep my custom wording.' });
   assert.match(custom, /Keep my custom wording\./);
 });
+
+test('document frontmatter preserves each scalar and each list item on one YAML line', () => {
+  const value = 'C:\\notes\\ "Overview"\nPortuguês · 日本語\u2028Guide';
+  const fields = { title: value, description: value, sidebar_label: value, id: 'true', slug: '/v1: overview',
+    keywords: [value], tags: ['on', 'a: b'] };
+  const lines = formatDocFrontmatter(fields).split('\n');
+  for (const key of ['title', 'description', 'sidebar_label', 'id', 'slug']) {
+    assert.strictEqual(JSON.parse(lines.find(line => line.startsWith(key + ': ')).slice(key.length + 2)), fields[key]);
+  }
+  assert.deepEqual(lines.filter(line => line.startsWith('  - ')).map(line => JSON.parse(line.slice(4))), [value, 'on', 'a: b']);
+  assert.strictEqual(lines.filter(line => line === '---').length, 2);
+  assert.throws(() => formatDocFrontmatter({ tags: 'docs' }), TypeError);
+});
+
+test('docs extraction uses the same section body for the guide and its excerpt', () => {
+  const paragraph = 'ordinary prose '.repeat(260).trim();
+  const original = '# Demo\r\n\r\n## 日本語\r\n\r\n' + paragraph;
+  const { extracted, hubContent } = extractBloatedSections(original);
+  assert.equal(extracted.length, 1);
+  assert.ok(extracted[0].content.includes(paragraph));
+  assert.ok(hubContent.includes(paragraph.slice(0, 140)));
+  assert.ok(hubContent.includes('docs/日本語.md'));
+});
