@@ -1,28 +1,14 @@
 <!--
-Author: Marcos de Castro · X/Twitter: @oMarcosdeCastro
-License: MIT
+Author: Marcos de Castro
+X/Twitter: @oMarcosdeCastro
 -->
+# Use RepoKeel with an agent
 
-# Multi-Platform Invocation Guide for RepoKeel
+The portable skill lives in `packages/repokeel/` in this repository. Its `SKILL.md` links to the references for each task. The CLI can also run directly from the checkout.
 
-This guide explains how to invoke and operate RepoKeel across all major AI coding environments.
+1. Install the workspace dependencies as described in the project README.
+2. Run `node packages/cli/bin/repokeel.js skill install` to see the destinations the installer recognizes on your system. The preview lists destinations without writing them.
+3. If the plan matches the tools you use, run `node packages/cli/bin/repokeel.js skill install --yes`. Check your agent's list of skills after reloading it.
+4. To try an audit without installing the skill, run `node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json` from the checkout.
 
-## 1. Antigravity & Gemini CLI
-- **Skill Location**: `~/.gemini/config/skills/repokeel/SKILL.md`
-- **Invocation**: Type `/repokeel` or instruct the model: *"Use RepoKeel to audit/scaffold/preflight this repository."*
-
-## 2. Claude Code
-- **Skill Location**: `~/.claude/skills/repokeel/SKILL.md` or repo-local `.claude/skills/repokeel/`
-- **Invocation**: The model reads `SKILL.md` automatically when repository governance, scaffolding, or audit tasks are requested.
-
-## 3. Codex GUI & CLI
-- **Skill Location**: `~/.agents/skills/repokeel/SKILL.md` or `~/.codex/skills/repokeel/SKILL.md`
-- **Invocation**: Invocable via model prompt or slash command.
-
-## 4. Cursor
-- **Rule Location**: `.cursor/rules/repokeel.mdc` or `.cursorrules`
-- **Behavior**: Guides Cursor's agent to run `repokeel audit` and `repokeel preflight` before marking tasks complete.
-
-## 5. OpenCode & Windsurf
-- **Skill Location**: `~/.agents/skills/repokeel/SKILL.md` or `.windsurfrules`
-- **Behavior**: Uses the standard Agent Skills schema.
+If your host supports another installation layout, use its documented skill-import mechanism and select the packaged skill directory. The installer can confirm a filesystem link. Test a named task in your host to confirm the host actually loaded the skill.

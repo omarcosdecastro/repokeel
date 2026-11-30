@@ -6,10 +6,13 @@
  */
 
 import fs from 'node:fs/promises';
+import { getRequiredFilesForStage, hasProjectScript } from '@repokeel/governance';
 import path from 'node:path';
 import { lintMermaidBlocks, lintSvgContent } from './diagram-lint.js';
 import { detectCsvFormulaInjection } from './sanitizer.js';
 import { headingSlugs } from './markdown-gfm.js';
+import { readProjectTools } from './project-tooling.js';
+import { readProjectLicense } from './project-license.js';
 
 export { lintMermaidBlocks, lintSvgContent };
 
@@ -267,15 +270,6 @@ async function listTopDirs(root, rootFiles) {
   return dirs.sort();
 }
 
-/** Plain Makefile target names (no pattern rules, no special targets). */
-async function readMakeTargets(root, rootFiles) {
-  if (!rootFiles.includes('Makefile')) return [];
-  try {
-    const text = await fs.readFile(path.join(root, 'Makefile'), 'utf8');
-    return [...new Set([...text.matchAll(/^([A-Za-z][\w-]*)\s*:(?!=)/gm)].map((m) => m[1]))];
-  } catch { return []; }
-}
-
 /**
  * Detects all project evidence from a target directory.
  * @param {string} rootDir 
@@ -289,6 +283,8 @@ export async function detectProject(rootDir) {
   } catch (err) {
     throw new Error(`Cannot read directory: ${resolvedRoot}. Details: ${err.message}`);
   }
+
+  const topDirs = await listTopDirs(resolvedRoot, rootFiles);
 
   // 1. Manifest detection
   let name = path.basename(resolvedRoot);
@@ -306,9 +302,9 @@ export async function detectProject(rootDir) {
     try {
       const pkg = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
       packageJson = pkg;
-      if (pkg.name) name = pkg.name;
-      if (pkg.description) description = pkg.description;
-      if (pkg.version) version = pkg.version;
+      if (typeof pkg.name === 'string' && pkg.name.trim()) name = pkg.name.trim().replace(/\s+/g, ' ');
+      if (typeof pkg.description === 'string') description = pkg.description.trim().replace(/\s+/g, ' ');
+      if (typeof pkg.version === 'string') version = pkg.version.trim() || undefined;
       if (typeof pkg.author === 'string' && pkg.author.trim()) author = pkg.author.replace(/\s*[<(].*$/, '').trim();
       else if (pkg.author && typeof pkg.author.name === 'string') author = pkg.author.name.trim();
     } catch {}
@@ -323,19 +319,18 @@ export async function detectProject(rootDir) {
     manifestPath = path.join(resolvedRoot, 'Cargo.toml');
   }
 
+  const tools = await readProjectTools(resolvedRoot, rootFiles, packageJson);
+  if (manifestType === 'unknown' && tools.pytestSource) {
+    manifestType = 'python';
+    manifestPath = path.join(resolvedRoot, tools.pytestSource);
+  }
+  const manifestAuthor = author;
+
   // 2. License detection
-  let license = undefined;
-  const licenseFile = rootFiles.find(f => /^license(\.md|\.txt)?$/i.test(f));
-  if (licenseFile) {
-    const licContent = await fs.readFile(path.join(resolvedRoot, licenseFile), 'utf8');
-    let type = 'Custom';
-    if (/MIT License/i.test(licContent)) type = 'MIT';
-    else if (/Apache License/i.test(licContent)) type = 'Apache-2.0';
-    else if (/GNU General Public/i.test(licContent)) type = 'GPL';
-    else if (/BSD/i.test(licContent)) type = 'BSD';
-    license = { type, path: licenseFile };
-    const holder = licContent.match(/Copyright\s*(?:\(c\)|©)?\s*\d{4}(?:\s*[-–]\s*\d{4})?,?\s+([^\n]+)/i);
-    if (!author && holder) author = holder[1].replace(/\s*<.*$/, '').trim() || undefined;
+  const license = await readProjectLicense(resolvedRoot, rootFiles);
+  if (!author && license?.content) {
+    const holder = license.content.match(/Copyright\s*(?:\(c\)|©)?\s*\d{4}(?:\s*[-–]\s*\d{4})?,?\s+([^\n]+)/i);
+    if (holder) author = holder[1].replace(/\s*<.*$/, '').trim() || undefined;
   }
 
   // 3. Git detection
@@ -358,8 +353,8 @@ export async function detectProject(rootDir) {
   let workflowFiles = [];
   if (await pathExists(workflowsDir)) {
     try {
-      const files = await fs.readdir(workflowsDir);
-      workflowFiles = files.filter(f => /\.ya?ml$/i.test(f));
+      const files = await fs.readdir(workflowsDir, { withFileTypes: true });
+      workflowFiles = files.filter((f) => f.isFile() && /\.ya?ml$/i.test(f.name)).map((f) => f.name);
       hasWorkflows = workflowFiles.length > 0;
     } catch {}
   }
@@ -369,12 +364,12 @@ export async function detectProject(rootDir) {
   let testPaths = [];
   const testCandidateDirs = ['test', 'tests', '__tests__', 'spec', 'specs'];
   for (const dir of testCandidateDirs) {
-    if (rootFiles.includes(dir)) {
+    if (topDirs.includes(dir)) {
       hasTests = true;
       testPaths.push(dir);
     }
   }
-  if (!hasTests && packageJson?.scripts?.test && !/no test specified/i.test(packageJson.scripts.test)) {
+  if (!hasTests && ['test', 'test:ci', 'test:unit'].some((name) => hasProjectScript(packageJson?.scripts, name))) {
     hasTests = true;
   }
 
@@ -391,8 +386,7 @@ export async function detectProject(rootDir) {
   }
 
   // 6b. Codemap detection
-  const codemapJsonPath = path.join(resolvedRoot, 'docs', 'codemap', 'codemap.json');
-  const hasCodemap = await pathExists(codemapJsonPath);
+  const hasCodemap = await pathExists(path.join(docsDir, 'codemap'));
 
   // 7. README detection & analysis
   const readmeFile = rootFiles.find(f => /^readme(\.md|\.markdown)?$/i.test(f));
@@ -426,24 +420,8 @@ export async function detectProject(rootDir) {
 
   // 8. Governance files detection
   const governanceChecks = [
-    'LICENSE',
-    'CONTRIBUTING.md',
-    'SECURITY.md',
-    'CODE_OF_CONDUCT.md',
-    '.github/ISSUE_TEMPLATE',
-    '.github/pull_request_template.md',
-    'CODEOWNERS',
-    '.github/CODEOWNERS',
-    'SUPPORT.md',
-    'CHANGELOG.md',
-    'GOVERNANCE.md',
-    'MAINTAINERS.md',
-    '.github/FUNDING.yml',
-    'ADOPTERS.md',
-    'CONTRIBUTOR_LADDER.md',
-    'DESIGN-PROPOSALS.md',
-    'AGENTS.md',
-    '.gitignore'
+    ...getRequiredFilesForStage('governed'), '.github/ISSUE_TEMPLATE', '.github/CODEOWNERS',
+    '.github/CONTRIBUTING.md', 'docs/CONTRIBUTING.md'
   ];
 
   /** @type {Record<string, boolean>} */
@@ -458,20 +436,33 @@ export async function detectProject(rootDir) {
     governanceFiles['CODEOWNERS'] = true;
   }
 
+  const contributingPath = ['.github/CONTRIBUTING.md', 'CONTRIBUTING.md', 'docs/CONTRIBUTING.md']
+    .find((candidate) => governanceFiles[candidate]);
+
+  if (contributingPath) governanceFiles['CONTRIBUTING.md'] = true;
+  if (license) governanceFiles.LICENSE = true;
+
   // 9. Monorepo detection
-  const isMonorepo = rootFiles.includes('pnpm-workspace.yaml') ||
+  const workspaces = packageJson?.workspaces?.packages || packageJson?.workspaces;
+  const isMonorepo = (Array.isArray(workspaces) && workspaces.some((w) => typeof w === 'string' && w.trim())) ||
+    rootFiles.includes('pnpm-workspace.yaml') ||
     rootFiles.includes('lerna.json') ||
     rootFiles.includes('nx.json') ||
     rootFiles.includes('turbo.json') ||
-    rootFiles.includes('packages');
+    topDirs.includes('packages');
 
   let workspacePackages = [];
   if (isMonorepo) {
     const pkgsDir = path.join(resolvedRoot, 'packages');
     if (await pathExists(pkgsDir)) {
       try {
-        const sub = await fs.readdir(pkgsDir);
-        workspacePackages = sub.filter(s => !s.startsWith('.'));
+        const sub = await fs.readdir(pkgsDir, { withFileTypes: true });
+        for (const dir of sub.filter((d) => d.isDirectory() && !d.name.startsWith('.'))) {
+          const files = await fs.readdir(path.join(pkgsDir, dir.name));
+          if (files.some((f) => ['package.json', 'Cargo.toml', 'go.mod', 'pyproject.toml', 'Package.swift'].includes(f))) {
+            workspacePackages.push(dir.name);
+          }
+        }
       } catch {}
     }
   }
@@ -525,6 +516,7 @@ export async function detectProject(rootDir) {
     hasGit,
     gitRemote,
     author,
+    manifestAuthor,
     hasWorkflows,
     workflowFiles,
     hasTests,
@@ -545,6 +537,7 @@ export async function detectProject(rootDir) {
     svgFiles,
     svgLintFindings,
     governanceFiles,
+    contributingPath,
     isMonorepo,
     workspacePackages,
     hasMermaidDiagram,
@@ -553,10 +546,8 @@ export async function detectProject(rootDir) {
     freshCloneHazards: repoSignals.freshCloneHazards,
     csvFormulaRisks: repoSignals.csvFormulaRisks,
     scripts: packageJson && packageJson.scripts && typeof packageJson.scripts === 'object' ? { ...packageJson.scripts } : {},
-    packageManager: typeof packageJson?.packageManager === 'string' ? packageJson.packageManager
-      : rootFiles.includes('pnpm-lock.yaml') ? 'pnpm@' : rootFiles.includes('yarn.lock') ? 'yarn@' : undefined,
-    makeTargets: await readMakeTargets(resolvedRoot, rootFiles),
-    topDirs: await listTopDirs(resolvedRoot, rootFiles),
+    ...tools,
+    topDirs,
     structure: {
       rootFiles,
       isRootPolluted

@@ -8,6 +8,8 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { lintReadme, readability, stripCode, firstScreenHasSentence } from '../src/readme-quality.js';
 import { planRepository } from '../src/planner.js';
 import { detectProject } from '../src/detector.js';
@@ -22,7 +24,7 @@ test('readme-quality: a short, clear README is clean', () => {
 
 test('readme-quality: each finding fires on its trigger', () => {
   const cases = [
-    ['README_IMAGE_NO_ALT', '# t\n\nT does x.\n\n![](a.png)\n'],
+    ['README_IMAGE_NO_ALT', '# t\n\nT does x.\n\n<img src="a.png">\n'],
     ['README_IMAGE_NO_ALT', '# t\n\nT does x.\n\n<img src="a.png" alt="screenshot">\n'],
     ['README_VAGUE_LINK_TEXT', '# t\n\nT does x. Docs are [here](docs.md).\n'],
     ['README_HEADING_SKIP', '# t\n\nT does x.\n\n### Deep\n'],
@@ -39,7 +41,7 @@ test('readme-quality: each finding fires on its trigger', () => {
 test('readme-quality: no false positives on known-good shapes', () => {
   // Description inside a centered HTML paragraph counts as the first sentence.
   assert.ok(!ids('<p align="center"><img src="logo.png" alt="t logo"></p>\n<p align="center">Fast JSON parser for Node.</p>\n').includes('README_NO_FIRST_SENTENCE'));
-  // Badges are exempt from alt-text rules; decorative images may have empty alt.
+  // Decorative and redundant images may have explicit empty alt.
   assert.ok(!ids('# t\n\nT does x.\n\n![](https://img.shields.io/x) <img src="d.svg" alt="" role="presentation">\n').includes('README_IMAGE_NO_ALT'));
   // Code is not prose.
   assert.ok(!ids(`# t\n\nT does x.\n\n\`\`\`\n${'word '.repeat(200)}\n\`\`\`\n`).includes('README_WALL_OF_TEXT'));
@@ -53,6 +55,111 @@ test('readme-quality: heavy local images are flagged by size', () => {
     fs.writeFileSync(path.join(dir, 'big.gif'), Buffer.alloc(2 * 1024 * 1024 + 1));
     assert.ok(ids('# t\n\nT does x.\n\n![demo of t](big.gif)\n', { rootDir: dir }).includes('README_HEAVY_IMAGE'));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('readme-quality: image-only links require useful names in Markdown and HTML', () => {
+  const md = [
+    GOOD, '[![](https://img.shields.io/x)](https://example.org)', '',
+    '[![badge][status]][checks]', '', '[status]: docs/badge.svg', '[checks]: docs/ci.md', '',
+    '<a href="install.md">', '  <img src="docs/download.svg" alt="&nbsp;">', '</a>', '',
+    '[![Install the CLI](docs/download.svg)](install.md)', '',
+    '<a href="install.md"><img src=docs/download.svg alt=""> Install guide</a>', '',
+    '<img src="docs/decor.svg" alt="" data-note="logo">', '',
+    '<a href="install.md"><picture><source srcset="dark.svg"><img src="light.svg" alt="Install guide"></picture></a>'
+  ].join('\n');
+  const findings = lintReadme(md).findings;
+  const warning = findings.find((f) => f.id === 'README_ICON_LINK_LABEL');
+  assert.match(warning.message, /3 image-only link\(s\).*lines 11, 13, 18/);
+  assert.equal(warning.severity, 'warning');
+  assert.ok(!findings.some((f) => f.id === 'README_IMAGE_NO_ALT'));
+  assert.ok(ids(GOOD + '\n<img src="x.png" data-alt="not an alt attribute">\n').includes('README_IMAGE_NO_ALT'));
+  assert.ok(!ids(GOOD + '\n<img src=x.png alt=Chart>\n').includes('README_IMAGE_NO_ALT'));
+});
+
+test('readme-quality: table width uses GFM headers and escaped pipes', () => {
+  const narrow = 'a\\|b\\|c\\|d\\|e\\|f\\|g | `x\\|y`\n--- | ---\n1 | 2 | extra | extra | extra | extra | extra';
+  const wide = 'a | b | c | d | e | f | g\n--- | --- | --- | --- | --- | --- | ---\n';
+  assert.equal(lintReadme(narrow).metrics.visuals, 1);
+  assert.ok(!ids(narrow).includes('README_TABLE_TOO_WIDE'));
+  assert.match(lintReadme(wide).findings.find((f) => f.id === 'README_TABLE_TOO_WIDE').message, /line 1 has 7 columns/);
+  assert.equal(lintReadme('a | b\n--- | --- | ---\n').metrics.visuals, 0);
+  assert.equal(lintReadme('| a | b |\n| 1 | 2 |\n| 3 | 4 |\n').metrics.visuals, 0);
+});
+
+test('readme-quality: fenced, commented, escaped and inline examples are not visual evidence', () => {
+  const examples = [
+    '<!--', '```mermaid', 'A --> B', '```', '-->', '',
+    '   ````markdown', '```mermaid', '<img src=x>', '```', '   ````', '',
+    '> ````markdown', '> ```mermaid', '> <img src=x>', '> ```', '> ````', '',
+    '<details>', '```mermaid', 'graph LR', 'A --> B', '```', '</details>', '',
+    '`[![](icon.png)](install.md)`', '\\![](decorative.svg)', '',
+    '~~~mermaid', '%% This is a comment, not a diagram.', '~~~', '',
+    '```mermaid', 'graph LR', 'A --> B'
+  ].join('\n');
+  const report = lintReadme(examples);
+  assert.equal(report.metrics.visuals, 0);
+  assert.equal(report.metrics.images, 0);
+  assert.ok(!report.findings.some((f) => f.id === 'README_ICON_LINK_LABEL'));
+  const diagram = '~~~mermaid\nflowchart LR\n  in --> out\n~~~~';
+  assert.equal(lintReadme(diagram).metrics.visuals, 1);
+  assert.ok(ids('# Flow\n\n' + diagram).includes('README_DIAGRAM_TEXT_REVIEW'));
+  assert.ok(!ids('# Flow\n\n' + diagram + '\n\nThe command turns the input into an SVG.').includes('README_DIAGRAM_TEXT_REVIEW'));
+});
+
+test('readme-quality: only resolves and reports image sizes inside the target', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-rq-path-'));
+  try {
+    const root = path.join(parent, 'repo');
+    const docs = path.join(root, 'docs');
+    fs.mkdirSync(docs, { recursive: true });
+    const bytes = Buffer.alloc(2 * 1024 * 1024 + 1);
+    const external = path.join(parent, 'outside.gif');
+    fs.writeFileSync(external, bytes);
+    fs.writeFileSync(path.join(docs, 'my image.gif'), bytes);
+    fs.symlinkSync(external, path.join(docs, 'escape.gif'));
+    fs.symlinkSync(parent, path.join(docs, 'escape-dir'));
+    fs.symlinkSync('my image.gif', path.join(docs, 'within.gif'));
+    const md = [
+      '![Example result](my%20image.gif?key=irrelevant)', '<img src="/docs/within.gif" alt="Result">',
+      '![Outside](escape.gif)', '<img src="escape-dir/outside.gif" alt="Outside">',
+      '![Outside](../../outside.gif)', '![Outside](%2e%2e/%2e%2e/outside.gif)',
+      '![Remote](//example.org/a.gif)', '![Malformed](%xy.png)'
+    ].join('\n');
+    const findings = lintReadme(md, { rootDir: root, file: 'docs/README.pt-BR.md' }).findings
+      .filter((f) => f.id === 'README_HEAVY_IMAGE');
+    assert.deepStrictEqual(findings.map((f) => f.evidencePath), ['docs/my image.gif', 'docs/within.gif']);
+  } finally { fs.rmSync(parent, { recursive: true, force: true }); }
+});
+
+test('readme-quality: prose counts support localized punctuation and large documents', () => {
+  const ja = '# ツール\n\nCSVファイルを読み取りグラフを生成します。画像を保存します。';
+  const translated = lintReadme(ja, { file: 'README.ja.md' });
+  assert.equal(translated.metrics.sentences, 2);
+  assert.equal(translated.metrics.fleschReadingEase, null);
+  assert.ok(translated.metrics.words >= 5);
+  assert.ok(!translated.findings.some((f) => f.id === 'README_NO_FIRST_SENTENCE'));
+  assert.equal(lintReadme('', { lang: '{bad locale}' }).metrics.words, 0);
+  assert.equal(lintReadme(null).metrics.visuals, 0);
+  assert.equal(lintReadme('# Test\n\n# ' + '[!['.repeat(20000) + '\n`unterminated').metrics.images, 0);
+  const large = 'A line of prose.\n\n'.repeat(140000);
+  assert.equal(lintReadme(large).metrics.sentences, 140000);
+});
+
+test('readme-quality: the readme check executable returns structured findings and preserves files', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-rq-cli-'));
+  try {
+    const md = GOOD + '\n<a href="install.md"><img src="docs/download.svg" alt=""></a>\n';
+    fs.writeFileSync(path.join(root, 'README.md'), md);
+    const cli = fileURLToPath(new URL('../../cli/bin/repokeel.js', import.meta.url));
+    const cmd = ['readme', 'check', '--path', root, '--json'];
+    const strict = spawnSync(process.execPath, [cli, ...cmd, '--strict'], { encoding: 'utf8' });
+    assert.equal(strict.status, 1, strict.stderr);
+    assert.ok(JSON.parse(strict.stdout).findings.some((f) => f.id === 'README_ICON_LINK_LABEL' && f.evidencePath === 'README.md'));
+    const normal = spawnSync(process.execPath, [cli, ...cmd], { encoding: 'utf8' });
+    assert.equal(normal.status, 0, normal.stderr);
+    assert.deepStrictEqual(fs.readdirSync(root), ['README.md']);
+    assert.equal(fs.readFileSync(path.join(root, 'README.md'), 'utf8'), md);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
 test('readme-quality: helpers', () => {

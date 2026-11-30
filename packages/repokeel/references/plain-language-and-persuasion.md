@@ -5,51 +5,54 @@ License: MIT
 
 # Plain Language and Honest Persuasion
 
-Most visitors skim a README for under a minute, many in a second language. Write so a tired
-beginner can act on it. Persuade with clarity and proof, never with pressure.
+Help a reader decide whether to use the project and reach the first working
+result. Use the reader's terms and the repository's evidence.
 
-## Plain-Language Rules
+## Edit for Meaning
 
-1. Lead with the answer: what it does, for whom, in one sentence.
-2. One idea per sentence; aim for 20 words or fewer. `repokeel readme check` warns above an average of 25.
-3. Active voice, and say who does what: "Run `make`", not "The build may be run".
-4. Use the reader's words. Define a new term once, then reuse the same word.
-5. Short paragraphs (under 120 words), headings that say what the section answers.
-6. Concrete over abstract: a command, a number, an example output.
-7. Cut filler: "simply", "just", "easily", "powerful", "seamless", "blazing fast" without a benchmark.
+1. Read the opening and the quick start. State what the project does, who
+   needs it, the prerequisites and what success looks like.
+2. Check the facts against source files, runnable commands or named references.
+   Keep conditions, attribution, units and uncertainty beside each claim.
+3. Remove sentences that repeat a point or make an unsupported promise.
+   Prefer a concrete example. Keep technical terms that carry precise meaning.
+4. Read the revision against the original. Preserve code, commands, paths,
+   identifiers, quotations and the strength of claims. Keep the author's tone
+   where it serves the reader.
+5. Run `repokeel readme check`, then read flagged passages in context. Treat
+   length and reading ease as editing cues. Use your judgment about clarity.
 
-Readability scores are hints, not goals. RepoKeel reports Flesch reading ease only for English text of
-30 words or more; long technical names lower it without hurting clarity.
+## Examples
 
-## How People Read a README
-
-- They scan headings and the first words of lines (the F-pattern). Put key words first.
-- They copy the first code block they see. Make it the install command, and make it work.
-- They judge trust from small signals: a recent commit, a real screenshot, a license, a changelog.
-- They leave at the first confusing step. Every quick-start step must work on a clean machine.
-
-## Ethical Persuasion
-
-Use what helps a reader decide well:
-
-| Principle | Honest use | Never |
+| Before | After | Check first |
 |---|---|---|
-| Clarity | Say exactly what it does and does not do | Vague promises ("revolutionary") |
-| Proof | A benchmark with its command, a real user quote with a link | Invented numbers, adopters or testimonials |
-| Low friction | Copy-paste quick start, sensible defaults | Hiding required sign-ups or costs |
-| Social proof | Real stars, downloads or adopters the reader can verify | Bought stars, fake counters |
-| Scarcity and urgency | None needed for open source | "Only today", countdowns |
-| Reciprocity | Free docs, examples, templates | Guilt prompts for stars |
+| “A seamless solution for modern exports.” | “Export a report as CSV or JSON.” | Both formats work in the documented release |
+| “The command may cache responses for ten minutes.” | “The command may keep responses in its cache for ten minutes.” | Uncertainty and duration match the source |
+| “Click here to get started.” | “Install the CLI.” | The link opens installation instructions |
+| “Get a result in seconds.” | “Run `bookmarks export`. The command writes `bookmarks.csv`.” | The command and file match the example |
 
-The reader should be able to check every claim. RepoKeel's Never-Rule 1 makes this a hard rule.
+Show prerequisites and costs before the steps that depend on them. Link any
+benchmark to the version, setup and run that produced it. Use testimonials
+and adoption claims only with verifiable sources and any required permission.
 
-## Write for a Wider Audience
+## Localize the README
 
-- Add a translated README (`README.pt-BR.md`, and so on) next to the English one, behind a language
-  switcher; mark machine translation as such.
-- Avoid idioms and culture-bound jokes; they do not translate.
-- State prerequisites (OS, runtime version) before the first command.
-- Show expected output after each important command so readers know it worked.
+- Start from the English `README.md`. Translate headings, visible link labels,
+  image alt text, captions, table labels and diagram explanations as well as
+  paragraphs. Use terms a reader in that locale recognizes.
+- Keep command names, code identifiers and paths intact. Change a link target
+  only when you have verified the localized destination. Check in-page links
+  after translating headings.
+- Match the source's claims, evidence and scope. Preserve uncertainty,
+  conditions and quoted material. Review machine-assisted translation and
+  disclose it when the project's policy or the intended audience requires it.
+- Run `repokeel readme check --file README.pt-BR.md --lang pt-BR` for a Brazilian
+  Portuguese README. Open the rendered page to check the switcher, labels and
+  examples. Follow [the translation workflow](shareable-repo.md) to stamp, sync
+  and check the edition after editing.
 
-Sources (checked 2026-11-29): [digital.gov plain language guide](https://digital.gov/guides/plain-language/),
-[community profiles](https://docs.github.com/en/communities/setting-up-your-project-for-healthy-contributions/about-community-profiles-for-public-repositories).
+RepoKeel computes Flesch reading ease for English prose only, when it finds
+at least 30 words. Treat word and sentence counts as estimates. Review quality
+and translation fidelity by reading the actual passage.
+
+[Digital.gov plain language guide](https://digital.gov/guides/plain-language/)

@@ -24,7 +24,7 @@ const sev = (s) => (s === 'error' ? c.red : s === 'warning' ? c.yellow : c.gray)
 const wantJson = (p) => Boolean(p.flags?.json || p.options?.json);
 
 function commitsInRange(targetDir, range) {
-  const out = runGit(['log', `-n${MAX_COMMITS}`, '--format=%H%x00%B%x1e', range], targetDir);
+  const out = runGit(['log', `-n${MAX_COMMITS}`, '--format=%H%x00%B%x1e', '--end-of-options', range, '--'], targetDir);
   if (out === null) return null;
   return out.split('\x1e').map((s) => s.replace(/^\n/, '')).filter((s) => s.trim()).map((s) => {
     const [sha, body] = s.split('\x00');
@@ -35,24 +35,38 @@ function commitsInRange(targetDir, range) {
 export function cmdCommit(parsed, targetDir) {
   if (parsed.subcommand === 'hook') return cmdCommitHook(parsed, targetDir);
   if (parsed.subcommand !== 'check') {
-    console.log('Usage: repokeel commit check [--message-file F | --range A..B] [--conventional] [--signoff] [--strict] [--json]\n       repokeel commit hook [--write]');
+    console.log('Usage: repokeel commit check [--message-file F | --range A..B] [--conventional] [--signoff] [--strict] [--json]\n       repokeel commit hook [--write]\n\nWrite a short subject that names the change. Use a blank line before a body that explains why.');
     return parsed.subcommand ? 2 : 0;
+  }
+  const messageFile = parsed.options['message-file'];
+  const requestedRange = parsed.options.range;
+  if (parsed.flags['message-file'] || parsed.flags.range || messageFile?.trim() === '' ||
+    requestedRange?.trim() === '' || (messageFile && requestedRange)) {
+    console.error('repokeel commit check: provide one nonempty --message-file or --range value.');
+    return 2;
   }
   const policy = detectCommitPolicy(targetDir);
   const opts = { conventional: Boolean(parsed.flags.conventional || policy.conventional), signoff: Boolean(parsed.flags.signoff || policy.signoff) };
   let commits;
-  if (parsed.options['message-file']) {
-    const file = path.resolve(targetDir, parsed.options['message-file']);
+  if (messageFile) {
+    const file = path.resolve(targetDir, messageFile);
     let text;
-    try { text = fs.readFileSync(file, 'utf8').slice(0, MAX_MSG); } catch (err) {
+    try {
+      const stat = fs.statSync(file);
+      if (!stat.isFile() || stat.size > MAX_MSG) {
+        console.error('repokeel commit check: the message must be a text file of at most 64 KiB.');
+        return 2;
+      }
+      text = fs.readFileSync(file, 'utf8');
+    } catch (err) {
       console.error(`${c.red}repokeel commit check: cannot read ${file}: ${err.code || err.message}${c.reset}`);
       return 2;
     }
     commits = [{ sha: 'message', message: text }];
   } else {
-    const range = parsed.options.range || (runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], targetDir) ? '@{upstream}..HEAD' : 'HEAD~1..HEAD');
+    const range = requestedRange || (runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], targetDir) ? '@{upstream}..HEAD' : 'HEAD~1..HEAD');
     commits = commitsInRange(targetDir, range);
-    if (commits === null && !parsed.options.range) commits = commitsInRange(targetDir, 'HEAD')?.slice(0, 1) ?? null;
+    if (commits === null && !requestedRange) commits = commitsInRange(targetDir, 'HEAD')?.slice(0, 1) ?? null;
     if (commits === null) {
       console.error(`${c.red}repokeel commit check: git could not read ${range}${c.reset}`);
       return 2;
@@ -66,13 +80,14 @@ export function cmdCommit(parsed, targetDir) {
     console.log(JSON.stringify({ policy: { ...opts, sources: policy.sources }, commits: results.map(({ message, ...r }) => ({ ...r, subject: message.split('\n')[0] })) }, null, 2));
   } else {
     const rules = [opts.conventional ? 'Conventional Commits' : null, opts.signoff ? 'DCO sign-off' : null].filter(Boolean);
-    console.log(`\n${c.cyan}${c.bold}RepoKeel Commit Check${c.reset} ${c.gray}(${commits.length} message(s); rules: Git shape${rules.length ? ', ' + rules.join(', ') : ''})${c.reset}`);
+    console.log(`\n${c.cyan}${c.bold}RepoKeel Commit Check${c.reset} ${c.gray}(${commits.length} message(s); rules: Git message format${rules.length ? ', ' + rules.join(', ') : ''})${c.reset}`);
     for (const r of results) {
       if (!r.findings.length) continue;
       console.log(`  ${c.bold}${r.sha}${c.reset} ${r.message.split('\n')[0].slice(0, 72)}`);
       for (const f of r.findings) console.log(`    ${sev(f.severity)}${f.severity.toUpperCase()}${c.reset} ${f.id}: ${f.message}\n      ${c.gray}fix: ${f.fixHint}${c.reset}`);
     }
-    if (!all.length) console.log(`  ${c.green}clean${c.reset}`);
+    if (!commits.length) console.log('  No commit messages in this range.');
+    else if (!all.length) console.log(`  ${c.green}No message-format findings.${c.reset}`);
     console.log('');
   }
   return errors > 0 || (parsed.flags.strict && warnings > 0) ? 1 : 0;

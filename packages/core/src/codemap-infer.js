@@ -1,6 +1,5 @@
 /**
- * @fileoverview Turnkey Cold-Start Codemap Inferrer
- * Adapted from the author's codemap agent skill (v0.1.0, MIT License, 2026-11-05)
+ * @fileoverview Infers a starter codemap from local declarations
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -9,195 +8,163 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { safePath } from './codemap-path.js';
-import { deriveMismatches } from './codemap.js';
 
-/**
- * Turnkey cold-start inference: automatically synthesizes a grounded starter codemap.json
- * by inspecting workspace packages, high-signal files, and README headings.
- * 
- * @param {import('./types.js').ProjectEvidence} evidence 
- * @param {string} repoDir 
- * @returns {object} Valid starter codemap.json payload
- */
-export function inferCodemap(evidence, repoDir) {
-  const nodes = [];
-  const boundaries = [];
+const MAX_MODULES = 12;
+const MAX_SOURCE_BYTES = 256 * 1024;
+const PACKAGE_NAME = /^(?:@[a-z\d._-]+\/)?[a-z\d._-]+$/i;
+const WORKSPACE_RANGE = /^workspace:(?:[*^~]|[~^]?\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)$/;
+
+function readText(repoDir, relative) {
+  const file = safePath(repoDir, relative);
+  if (!file) return null;
+  let fd;
+  try {
+    const stat = fs.statSync(file);
+    if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) return null;
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    if (!fs.fstatSync(fd).isFile()) return null;
+    const bytes = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < bytes.length) {
+      const count = fs.readSync(fd, bytes, offset, bytes.length - offset, null);
+      if (count === 0) break;
+      offset += count;
+    }
+    if (offset > stat.size) return null;
+    return bytes.toString('utf8', 0, offset);
+  } catch {
+    return null;
+  } finally {
+    if (fd !== undefined) fs.closeSync(fd);
+  }
+}
+
+function memberEvidence(text, key, value) {
+  const quoted = part => JSON.stringify(part).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`${quoted(key)}\\s{0,24}:\\s{0,24}${quoted(value)}`).exec(text)?.[0];
+}
+
+function manifestRecord(repoDir, directory) {
+  const file = path.posix.join(directory, 'package.json');
+  const text = readText(repoDir, file);
+  if (!text) return null;
+  let manifest;
+  try {
+    manifest = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const name = manifest?.name;
+  if (typeof name !== 'string' || name.length > 214 || !PACKAGE_NAME.test(name)) return null;
+  const symbol = memberEvidence(text, 'name', name);
+  return symbol ? { directory, file, text, manifest, name, symbol } : null;
+}
+
+function regularFile(repoDir, relative) {
+  const file = safePath(repoDir, relative);
+  if (!file) return false;
+  try {
+    return fs.statSync(file).isFile();
+  } catch {
+    return false;
+  }
+}
+
+function manifestEntrypoints(record, repoDir) {
+  const { directory, manifest } = record;
+  const bin = typeof manifest.bin === 'string' ? [manifest.bin] : Object.values(manifest.bin || {});
+  const exports = manifest.exports;
+  const candidates = [manifest.main, typeof exports === 'string' ? exports : exports?.['.'], ...bin];
+  const paths = new Set();
+  for (const candidate of candidates) {
+    if (typeof candidate !== 'string' || !candidate || candidate !== candidate.trim()) continue;
+    if (candidate.split('/').includes('..') || candidate.includes('\\') || candidate.includes('\0')) continue;
+    if (path.isAbsolute(candidate) || /^[a-z]:/i.test(candidate)) continue;
+    const relative = path.posix.join(directory, candidate);
+    if (regularFile(repoDir, relative)) paths.add(relative);
+  }
+  return [...paths].sort();
+}
+
+function workspaceRecords(evidence, repoDir) {
+  if (!evidence?.isMonorepo || !Array.isArray(evidence.workspacePackages)) return [];
+  const directories = new Set();
+  for (const name of evidence.workspacePackages) {
+    if (typeof name !== 'string' || !name || !name.split('/').every(part => /^[a-z\d_-][a-z\d._-]*$/i.test(part))) continue;
+    directories.add(name.includes('/') ? name : `packages/${name}`);
+  }
+  const records = [];
+  for (const directory of [...directories].sort()) {
+    const record = manifestRecord(repoDir, directory);
+    if (record) records.push(record);
+    if (records.length === MAX_MODULES) break;
+  }
+  return records;
+}
+
+function workspaceEdges(records) {
+  const packages = new Map();
+  for (const record of records) {
+    packages.set(record.name, packages.has(record.name) ? null : record);
+  }
   const edges = [];
-  const flows = [];
-  const mismatches = [];
-
-  const seenIds = new Set();
-  const repoName = evidence?.name || path.basename(repoDir) || 'Project';
-
-  // 1. If Monorepo: map each workspace package as a primary module node
-  if (evidence?.isMonorepo && Array.isArray(evidence.workspacePackages) && evidence.workspacePackages.length > 0) {
-    boundaries.push({ id: 'packages', label: 'Packages', note: 'Monorepo workspace packages' });
-
-    for (const rawPkg of evidence.workspacePackages.slice(0, 12)) {
-      const id = path.basename(rawPkg);
-      if (seenIds.has(id)) continue;
-      seenIds.add(id);
-
-      const pkgRel = (rawPkg.startsWith('packages/') || fs.existsSync(path.join(repoDir, rawPkg, 'package.json')))
-        ? rawPkg
-        : path.join('packages', rawPkg);
-
-      const pkgJsonPath = path.join(repoDir, pkgRel, 'package.json');
-      let desc = `${id} module`;
-      let entrypoints = [];
-      let entryFile = `${pkgRel}/src/index.js`;
-
-      if (fs.existsSync(pkgJsonPath)) {
-        try {
-          const pj = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
-          if (pj.description) desc = pj.description;
-          if (pj.main) entryFile = path.join(pkgRel, pj.main);
-        } catch {}
-      }
-
-      const fullEntry = safePath(repoDir, entryFile);
-      const actualFile = (fullEntry && fs.existsSync(fullEntry)) ? entryFile : `${pkgRel}/package.json`;
-
-      // Find an actual symbol in the file for literal evidence
-      let evidenceSymbol = id;
-      const text = fs.existsSync(path.resolve(repoDir, actualFile))
-        ? fs.readFileSync(path.resolve(repoDir, actualFile), 'utf8')
-        : '';
-
-      const matchExport = text.match(/export\s+(?:function|const|class)\s+([a-zA-Z0-9_$]+)/);
-      if (matchExport) {
-        evidenceSymbol = matchExport[1];
-        entrypoints.push(matchExport[1]);
-      } else if (text.includes(`"${id}"`)) {
-        evidenceSymbol = `"${id}"`;
-      } else if (text.length > 0) {
-        evidenceSymbol = text.slice(0, 20).trim();
-      }
-
-      // Check for related test
-      const testCandidates = [
-        `${pkgRel}/test/${id}.test.js`,
-        `${pkgRel}/test/index.test.js`,
-        `test/${id}.test.js`
-      ];
-      const tests = testCandidates.filter(t => fs.existsSync(path.resolve(repoDir, t)));
-
-      let kind = 'shared';
-      if (id.includes('cli')) kind = 'controller';
-      else if (id.includes('ui') || id.includes('identity')) kind = 'ui';
-      else if (id.includes('gov')) kind = 'infra';
-      else if (id.includes('life')) kind = 'infra';
-      else if (id.includes('api')) kind = 'api';
-
-      nodes.push({
-        id,
-        label: id.charAt(0).toUpperCase() + id.slice(1),
-        kind,
-        boundary: 'packages',
-        path: actualFile,
-        role: desc,
-        entrypoints,
-        tests,
-        constraints: [],
-        evidence: [
-          { path: actualFile, symbol: evidenceSymbol }
-        ],
-        code_names: text.includes(id) ? [id] : [],
-        aliases: [
-          { word: id, source: 'README', path: 'README.md' }
-        ]
-      });
+  for (const record of records) {
+    const dependencies = record.manifest.dependencies;
+    if (!dependencies || typeof dependencies !== 'object' || Array.isArray(dependencies)) continue;
+    for (const [name, version] of Object.entries(dependencies).sort(([left], [right]) => left.localeCompare(right))) {
+      const target = packages.get(name);
+      if (!target || target === record || typeof version !== 'string' || !WORKSPACE_RANGE.test(version)) continue;
+      const symbol = memberEvidence(record.text, name, version);
+      if (symbol) edges.push({ from: record.id, to: target.id, type: 'depends_on', evidence: [{ path: record.file, symbol }] });
     }
   }
+  return edges;
+}
 
-  // Fallback for single package or if no packages found
+function sourceNode(repoDir) {
+  for (const file of ['src/index.js', 'src/main.js', 'index.js', 'lib/index.js']) {
+    const text = readText(repoDir, file);
+    if (!text) continue;
+    // A leading declaration can be recognized without attempting to parse the whole module.
+    const code = text.replace(/^(?:\s+|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|#![^\r\n]*)*/, '');
+    const declaration = /^export\s+(?:(?:default\s+)?(?:async\s+)?(?:function\*?|class|const|let|var)\s+([a-zA-Z_$][\w$]*)|\*(?:\s+as\s+[a-zA-Z_$][\w$]*)?\s+from\s+(['"])([^'"\\\r\n]+)\2)/.exec(code);
+    if (!declaration) continue;
+    return {
+      id: 'core', label: path.posix.basename(file), kind: 'module', boundary: 'project', path: file,
+      role: 'Exporting JavaScript module', entrypoints: [file], tests: [], constraints: [],
+      evidence: [{ path: file, symbol: declaration[0] }], aliases: []
+    };
+  }
+  return null;
+}
+
+/** Infers declarations and direct workspace dependencies from bounded local evidence. */
+export function inferCodemap(evidence, repoDir) {
+  const workspace = workspaceRecords(evidence, repoDir);
+  const boundary = workspace.length ? { id: 'packages', label: 'Workspace packages' } : { id: 'project', label: 'Project' };
+  const singlePackage = workspace.length ? null : manifestRecord(repoDir, '.');
+  const records = singlePackage ? [singlePackage] : workspace;
+  const ids = new Set(Object.getOwnPropertyNames(Object.prototype));
+  const nodes = records.map(record => {
+    const base = workspace.length ? path.posix.basename(record.directory) : 'core';
+    let id = base;
+    for (let suffix = 2; ids.has(id); suffix++) id = `${base}-${suffix}`;
+    ids.add(id);
+    record.id = id;
+    const { description } = record.manifest;
+    return {
+      id, label: record.name, kind: 'module', boundary: boundary.id, path: record.file,
+      role: typeof description === 'string' && description.trim() && description.length <= 300 ? description : 'Package declaration',
+      entrypoints: manifestEntrypoints(record, repoDir), tests: [], constraints: [],
+      evidence: [{ path: record.file, symbol: record.symbol }], aliases: []
+    };
+  });
   if (nodes.length === 0) {
-    boundaries.push({ id: 'app', label: 'Application', note: 'Primary application core' });
-    const coreCandidates = ['src/index.js', 'src/main.js', 'index.js', 'lib/index.js', 'package.json'];
-    let chosen = 'package.json';
-    for (const c of coreCandidates) {
-      if (fs.existsSync(path.resolve(repoDir, c))) {
-        chosen = c;
-        break;
-      }
-    }
-
-    const text = fs.readFileSync(path.resolve(repoDir, chosen), 'utf8');
-    const symbol = text.includes('export') ? (text.match(/export\s+([a-zA-Z0-9_$]+)/)?.[1] || repoName) : (repoName);
-
-    nodes.push({
-      id: 'core',
-      label: 'Core',
-      kind: 'shared',
-      boundary: 'app',
-      path: chosen,
-      role: 'Main entrypoint',
-      entrypoints: [symbol],
-      tests: [],
-      constraints: [],
-      evidence: [{ path: chosen, symbol }],
-      aliases: [{ word: repoName, source: 'README', path: 'README.md' }]
-    });
+    const node = sourceNode(repoDir);
+    if (node) nodes.push(node);
   }
-
-  // Connect adjacent nodes with starter edges
-  for (let i = 0; i < nodes.length - 1; i++) {
-    const from = nodes[i].id;
-    const to = nodes[i + 1].id;
-    edges.push({
-      from,
-      to,
-      type: 'calls',
-      evidence: nodes[i].evidence
-    });
-  }
-
-  // 3-5 Standard E2E Flows
-  flows.push({
-    name: 'Build and Verify',
-    trigger: 'Developer runs verification test suite',
-    steps: nodes.slice(0, 3).map(n => n.id),
-    outcome: 'All package tests pass with zero unverified claims'
-  });
-
-  flows.push({
-    name: 'Audit Repository Architecture',
-    trigger: 'Developer runs repokeel audit',
-    steps: nodes.slice(0, Math.min(nodes.length, 4)).map(n => n.id),
-    outcome: 'Scorecard health report evaluated across all architectural layers'
-  });
-
-  flows.push({
-    name: 'Preflight Release Gate',
-    trigger: 'Release preparation via repokeel preflight',
-    steps: nodes.map(n => n.id),
-    outcome: 'Hard gates evaluated and publication verdict granted'
-  });
-
-  // Automatically derive red words and populate initial mismatches
-  const preliminaryDerived = deriveMismatches({ nodes, edges, flows, mismatches: [] });
-  for (const [nid, redWords] of Object.entries(preliminaryDerived.red)) {
-    const node = nodes.find(n => n.id === nid);
-    if (!node) continue;
-    for (const w of redWords) {
-      mismatches.push({
-        word: w,
-        code_name: node.evidence[0]?.symbol || 'index',
-        path: node.path,
-        node: nid,
-        change: 'word'
-      });
-    }
-  }
-
   return {
-    generated_at: new Date().toISOString(),
-    generated_from_commit: '',
-    scope: [],
-    boundaries,
-    nodes,
-    edges,
-    flows,
-    mismatches
+    generated_at: new Date().toISOString(), generated_from_commit: '', scope: nodes.map(node => node.path),
+    boundaries: nodes.length ? [boundary] : [], nodes, edges: workspaceEdges(records), flows: [], mismatches: []
   };
 }

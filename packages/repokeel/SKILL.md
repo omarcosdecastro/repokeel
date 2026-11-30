@@ -1,6 +1,6 @@
 ---
 name: "repokeel"
-description: "Repository Operating System for building, maintaining, shipping, guarding and contributing to GitHub repositories across 6 layers (Identity, Content, Signal, Governance, Architecture, Lifecycle). Use to audit repository health, scaffold or redesign a repository from real code evidence, make a README clear and visual (plain language, alt text, diagrams, social preview), check GitHub settings, commit messages and release hygiene, plan the day from git and GitHub state, prepare a contribution to someone else's repository or fork (rules, AI policy, duplicates, fork sync), make a repository safe to share before the first push (lean AGENTS.md, llms.txt, pinned actions, honest README translations, no invisible characters, private files or home paths), or carry an open pull request to merge one step at a time. Not for merging, changing repository settings or line-by-line code review."
+description: "Use when auditing, organizing or preparing a GitHub repository for release. Covers repository evidence, README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contribution checks and PR follow-up. RepoKeel never merges a PR or changes repository settings. For line-by-line code review, use a code-review tool."
 license: "MIT"
 compatibility: "Codex GUI, OpenCode, Antigravity, Claude Code, Gemini CLI, Cursor, Windsurf, and other Agent Skills runtimes. Needs Node.js >= 20 for the CLI; the PR fallback needs only Python 3.9+; gh for PR reads."
 metadata:
@@ -9,7 +9,6 @@ metadata:
   version: "0.5.0"
   category: "repository-governance"
   invocation_mode: "model"
-  absorbs: "github-repository-maintainer 1.1.0 (2026-11-28); dream-queue (davila7/claude-code-templates, adapted 2026-11-29)"
 ---
 
 # RepoKeel — Repository Operating System
@@ -72,24 +71,12 @@ Keep a repository telling the truth about itself, from the first commit to every
 
 ## Version Baseline
 
-- 0.5.0 (2026-11-29): English `README.md` is the source; `i18n add | stamp | sync | check` manage
-  translations that record which English text they translate (recommended: pt-BR, fr, es, de, zh-CN,
-  ja, ko). The language switcher is HTML, because GitHub printed the old Markdown one as plain text.
-  `share check` adds translations, private terms and invisible characters (`supply check`);
-  `agents check` adds SKILL.md rules from the Agent Skills specification; the lean `AGENTS.md` adds
-  Swift, Xcode, Cargo, Go, uv/pytest and Bundler commands. `skill install` links only into tools that
-  are installed and prints its plan without `--yes`.
-- 0.4.0 (2026-11-29): renamed from KEEL. Adds the Share lane and `share check`, `agents check`,
-  `supply check`, `geo check`; README checks for code languages, alerts, anchors and front matter; a
-  lean evidence-based `AGENTS.md` and a Copilot file that points to it; generated workflows pinned to
-  commit SHAs; `llms.txt` built to the llmstxt.org layout with no invented capabilities.
-- 0.3.0 (2026-11-29): adds Contribute and Brief lanes and `contrib check`, `brief`, `commit check`,
-  `github check`, `readme check`, `identity social`. Fixes fabricated identity assets, the default MIT
-  license and `apply --write` overwriting existing governance files (now kept, with backups).
-- 0.2.0 (2026-11-28): absorbs `github-repository-maintainer` (Maintain lane, PR follow-up loop),
-  adds `repokeel pr next`, `repokeel release check`, and a `--help` guard so help never runs a writing command.
-- Core runtime: Node.js >= 20, no web framework dependencies. Staging lives in `.repokeel/preview/`.
-- Target hosts: Codex GUI, Claude Code, Antigravity, OpenCode, Gemini CLI, Cursor, Windsurf.
+- 0.5.0 adds translations that record their English source revision.
+- Node.js >= 20. Staged changes live in `.repokeel/preview/`.
+- Generated workflows pin actions to commit SHAs. Existing governance files
+  are kept. Adding an MIT license requires an explicit choice.
+- `--help` stops before command execution. Local skill installation uses only
+  installed hosts and prints the plan without `--yes`.
 
 ## Invocation
 
@@ -150,7 +137,7 @@ When asked: *"Use RepoKeel to audit this repository. Do not edit files."*
 When asked: *"Use RepoKeel to redesign the README homepage from real project evidence. Preview first."*
 
 1. Inspect: `repokeel plan --preset library`.
-2. Stage: `repokeel apply --preview --preset library` (writes only to `.repokeel/preview/`).
+2. Stage: `repokeel apply --preview --preset library`; review the new `.repokeel/preview/`. A previous preview moves to `.repokeel/preview-history/`.
 3. Check `.repokeel/preview/README.md` and `.repokeel/preview/assets/hero.svg`:
    - quick start has <= 5 commands to first success;
    - every badge has a backing workflow, license or registry;
@@ -219,15 +206,19 @@ When asked: *"What should I do next?"* or *"Plan tomorrow."*
 2. Report the top priorities with their first move. The next morning: `repokeel brief check`.
    Buckets, ranking and limits: [references/repo-brief.md](references/repo-brief.md).
 
-### Recipe 9: Clear, Visual README
+### Recipe 9: Clear, Accessible README
 When asked: *"Make the README clearer and more attractive."*
 
-1. `repokeel readme check` for metrics and findings; `repokeel github check` for the About box and card.
-2. Fix the first screen: one plain sentence, one real visual, a quick start of 5 commands or fewer.
-3. Add visuals only where they show something: screenshot, Mermaid flow, table, alert, collapsed
-   section, a dark-mode image. `repokeel identity social` makes the link-preview card.
-   Guides: [references/visual-readme-guide.md](references/visual-readme-guide.md),
-   [references/plain-language-and-persuasion.md](references/plain-language-and-persuasion.md).
+1. Run `repokeel readme check` and follow the source evidence in its findings.
+2. Explain the project near the title and run the quick start. Compare any prose
+   revision with the source claims and caveats.
+3. Choose visuals that answer a reader question. Verify labels, diagram
+   explanations and tables in the rendered README. For the About box or
+   social card, run `repokeel github check`.
+
+Read the [visual guide](references/visual-readme-guide.md) for accessibility
+checks and the [plain-language guide](references/plain-language-and-persuasion.md)
+for editing and localization.
 
 ### Recipe 10: Repository Settings and Commit Hygiene
 When asked: *"Is this repository set up well on GitHub?"*
@@ -259,8 +250,8 @@ When asked: *"Add Portuguese and Japanese READMEs."* or *"Make the repository re
 1. Finish the English `README.md` first; every translation follows it.
 2. `repokeel i18n add pt-BR ja` (or `--recommended` for all seven). Each new file is the English
    text under a "not translated yet" notice, and `share check` fails until it is done.
-3. Translate each file yourself: prose and headings in the target language; keep code, commands,
-   paths, identifiers and links unchanged; keep the translated note at the top. Delete the notice.
+3. Translate prose, headings, link labels, alt text and diagram explanations. Keep commands,
+   paths and identifiers intact. Verify link targets, keep the source note and delete the notice.
 4. `repokeel i18n stamp <lang...>` records which English text each file translates. It refuses a file
    that still holds the notice or still reads as English.
 5. `repokeel i18n sync` links every README in one HTML switcher; `repokeel i18n check` must be clean.

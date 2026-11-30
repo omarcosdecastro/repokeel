@@ -94,3 +94,11 @@ test('packages/lifecycle: getWorkflowPublishPath and getAgentWorkflowInstruction
   assert.ok(instructions.includes('.github/workflows/ci.yml'));
   assert.ok(instructions.includes('workflow'));
 });
+
+test('CI generator omits a workflow for incomplete or unsafe verification input', () => {
+  assert.equal(getCIWorkflow('unknown'), null);
+  for (const options of [null, { packageManager: [] }, { rootFiles: 'package.json' },
+    { rootFiles: [], verification: '' }, { rootFiles: [], verification: 'npm test\nnext-command' }]) {
+    assert.equal(getCIWorkflow('node', true, options), null);
+  }
+});

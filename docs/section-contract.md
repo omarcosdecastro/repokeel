@@ -2,53 +2,31 @@
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
-# Canonical README Section Contract
+# README section contract
 
-A high-converting, honest repository homepage follows a predictable 12-section reading order. Omit sections that lack real data; never invent placeholder promises.
+RepoKeel uses the following reading order when a project has evidence for a section. A reader should be able to identify the project, try it, and find the source for a claim. Keep the project name, commands and result in Markdown so they remain searchable and available when images are hidden.
 
-## Canonical Order
+| Section | Reader's question | What belongs here |
+| --- | --- | --- |
+| Identity | What does this project do? | Project name, audience and one concrete action. |
+| Proof strip | What can I verify? | License file, manifest version or link to a workflow run. A static image can say that tests exist. |
+| Why | What problem does it solve? | Up to three examples of actual use. |
+| Quick Start | Can I try it? | Up to five commands from a named starting directory. Give the prerequisite and an observable result. |
+| What It Does | What does it produce? | A real input and output, a screenshot of the feature or a short code example. |
+| Architecture | Where does the work happen? | A flow, table or directory tree tied to real files and symbols. |
+| Usage | How do I repeat a task? | Common commands with their effects, especially writes. |
+| Configuration | Which options matter? | Supported options, defaults and their effects. |
+| Status & Limitations | What should I expect? | Supported runtimes, known limitations and the scope of verification. |
+| Documentation | Where is the detail? | Descriptive links to the relevant guides. |
+| Contributing | How can I help? | The project's contribution guide and code of conduct, when present. |
+| Security, license and maintainers | Who receives a report? What can I reuse? | The actual reporting channel, license file and credited maintainers. |
 
-### 1. Identity Header
-- Centered SVG hero (`assets/hero.svg`) + H1 project name + single-sentence blockquote tagline.
-- Purpose: Instant visual orientation without rasterizing text into inaccessible images.
+## Choose a visual by its job
 
-### 2. Proof Strip
-- Compact SVG strip (`assets/proof-strip.svg`) or verified status shields.
-- Rule: Only display signals backed by real repository files (e.g. CI workflow, test suite, license).
+Use a screenshot for a visible result, a diagram for relationships, a table for comparable values and a numbered list for a sequence. Give an icon-only link a name that describes its destination. For a chart or diagram, put its conclusion, steps or data in nearby text. Decorative images that only repeat that text can have an empty `alt`. Label table columns and keep the units visible. Review both light and dark backgrounds when color carries information. [W3C image alternatives](https://www.w3.org/WAI/tutorials/images/) · [W3C tables](https://www.w3.org/WAI/tutorials/tables/) · [GitHub diagram formats](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)
 
-### 3. Why / Problem
-- Maximum 3 concise bullet points.
-- Answers: What concrete engineering friction does this solve? Why does this exist?
+Use project-owned screenshots or assets with documented reuse rights. Inspect example data and visible account details before sharing an image. Put essential labels in translatable text. Keep paths, commands and example outputs consistent across languages. The [visual guide](../packages/repokeel/references/visual-readme-guide.md) covers image selection and Markdown examples.
 
-### 4. Quick Start
-- At most 5 shell commands from zero to first working outcome.
-- Executable, tested commands only.
+## Edit for meaning
 
-### 5. What It Actually Does
-- Concrete proof: real CLI output, code snippet with return value, or factual demonstration.
-- No conceptual hand-waving or marketing hype.
-
-### 6. Architecture Map
-- Mermaid structural diagram or clean directory tree showing workspace packages and component boundaries.
-
-### 7. Usage
-- 2 to 3 core workflows demonstrating common daily developer interactions.
-
-### 8. Configuration Table
-- Markdown table detailing options, types, default values, and descriptions.
-
-### 9. Status & Limitations
-- Mandatory for credibility.
-- Explicitly states what the project does NOT do, supported versions, and platform constraints.
-
-### 10. Documentation Index
-- Direct links to deep guides in `docs/`.
-- The README is an entrypoint hub, not an exhaustive manual.
-
-### 11. Contributing
-- Concise summary pointing to `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
-
-### 12. Security, License & Maintainers
-- License type with clickable link to `LICENSE`.
-- Link to `SECURITY.md` for private vulnerability disclosures.
-- Active maintainer credits.
+Start with the reader's task. Replace a promotional claim with an observed result or omit it. Preserve identifiers, numbers, exceptions and the difference between a supported action and a completed check. When the example uses a specific version, scope the claim to that version. The same discipline applies to commit subjects and pull request summaries. [Google developer documentation style highlights](https://developers.google.com/style/highlights) · [RepoKeel writing guide](../packages/repokeel/references/plain-language-and-persuasion.md)

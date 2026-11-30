@@ -5,26 +5,20 @@
  * License: MIT
  *
  * Deterministic checks a reader feels in the first screen: images a screen reader cannot read,
- * vague link text, walls of text, long sentences, badge walls, tables too wide for a phone,
- * GitHub alert blocks with a type GitHub does not render, skipped heading levels, and a long
- * README with nothing to look at. Readability numbers are reported as measurements; only the
- * English Flesch score uses an English formula, and other languages get sentence length only.
+ * vague link text, walls of text, long sentences, badge walls, wide tables and GitHub formatting.
+ * Readability measurements describe the input. They do not grade the writing.
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
-import { lintGfm } from './markdown-gfm.js';
+import { ALERT_TYPES, lintGfm, maskInlineCode, rawHtmlLines, scanFences } from './markdown-gfm.js';
+import { hasLabel, localImageSize, scanImages, scanTables } from './readme-visuals.js';
 
-const ALERT_TYPES = new Set(['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION']);
 const VAGUE_LINK = /^(?:here|click here|this|link|this link|read more|more|aqui|clique aqui|este link|leia mais|saiba mais)$/i;
 const LIMITS = { paragraphWords: 120, avgSentenceWords: 25, badges: 8, tableColumns: 6, longReadmeWords: 400, imageBytes: 2 * 1024 * 1024 };
+const WORD_SEGMENTER = new Intl.Segmenter(undefined, { granularity: 'word' });
 
 /** Removes fenced code, inline code and HTML comments so prose checks see prose only. */
 export function stripCode(md) {
-  return String(md || '')
-    .replace(/^(```|~~~)[\s\S]*?^\1\s*$/gm, '')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/`[^`\n]*`/g, '');
+  return scanFences(md).visibleLines.map(maskInlineCode).join('\n');
 }
 
 function countSyllables(word) {
@@ -37,12 +31,16 @@ function countSyllables(word) {
 
 /** Paragraphs of running prose: no headings, tables, lists, quotes, HTML or badge-only lines. */
 export function proseParagraphs(md) {
-  return stripCode(md).split(/\n\s*\n/).map((block) => block.trim()).filter((block) => {
+  return runningProse(stripCode(md));
+}
+
+function runningProse(text) {
+  return text.split(/\n\s*\n/).map((block) => block.trim()).filter((block) => {
     if (!block) return false;
     const first = block.split('\n')[0];
     if (/^(#|\||[-*+] |\d+\. |>|<|!\[|\[!\[)/.test(first)) return false;
-    return /[a-zA-ZÀ-ÿ]{3,}/.test(block);
-  }).map((block) => block.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]/g, '').replace(/\s+/g, ' '));
+    return /\p{L}/u.test(block);
+  }).map((block) => block.replace(/\[([^\[\]]*)\]\([^)]*\)/g, '$1').replace(/[*_~]/g, '').replace(/\s+/g, ' '));
 }
 
 /**
@@ -51,17 +49,39 @@ export function proseParagraphs(md) {
  * @param {string} [lang='en']
  */
 export function readability(md, lang = 'en') {
-  const paras = proseParagraphs(md);
-  const text = paras.join(' ');
-  const words = text.match(/[\p{L}\p{N}'’-]+/gu) || [];
+  return measureProse(stripCode(md), lang);
+}
+
+function proseWords(text) {
+  if (/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(text)) {
+    const words = [];
+    for (const part of WORD_SEGMENTER.segment(text)) {
+      if (part.isWordLike) words.push(part.segment);
+    }
+    return words;
+  }
+  return text.match(/[\p{L}\p{N}'’-]+/gu) || [];
+}
+
+function measureProse(prose, lang) {
+  let longest = 0;
+  let sentences = 0;
+  let words = 0;
+  let syllables = 0;
+  const english = /^en(?:-|$)/i.test(lang);
+  for (const paragraph of runningProse(prose)) {
+    const paragraphWords = proseWords(paragraph);
+    if (!paragraphWords.length) continue;
+    words += paragraphWords.length;
+    longest = Math.max(longest, paragraphWords.length);
+    sentences += Math.max(1, (paragraph.match(/[。！？]+|[.!?…]+(?=\s|$)/g) || []).length);
+    if (english) syllables += paragraphWords.reduce((total, word) => total + countSyllables(word), 0);
+  }
   // No words means no sentences; otherwise at least one, even without final punctuation.
-  const sentences = words.length ? Math.max(1, (text.match(/[.!?…]+(?=\s|$)/g) || []).length) : 0;
-  const avgSentenceWords = words.length ? +(words.length / sentences).toFixed(1) : 0;
-  const longest = Math.max(0, ...paras.map((p) => (p.match(/[\p{L}\p{N}'’-]+/gu) || []).length));
-  const out = { words: words.length, sentences, avgSentenceWords, longestParagraphWords: longest, fleschReadingEase: null };
-  if (lang === 'en' && words.length >= 30) {
-    const syll = words.reduce((n, w) => n + countSyllables(w), 0);
-    out.fleschReadingEase = +(206.835 - 1.015 * (words.length / sentences) - 84.6 * (syll / words.length)).toFixed(1);
+  const avgSentenceWords = words ? +(words / sentences).toFixed(1) : 0;
+  const out = { words, sentences, avgSentenceWords, longestParagraphWords: longest, fleschReadingEase: null };
+  if (english && words >= 30) {
+    out.fleschReadingEase = +(206.835 - 1.015 * (words / sentences) - 84.6 * (syllables / words)).toFixed(1);
   }
   return out;
 }
@@ -79,15 +99,27 @@ export function firstScreenHasSentence(lines) {
     .replace(/<\/?(?:p|div|br|strong|b|em|i|span|a|center|sub|sup|picture|source)\b[^>]*>/gi, ' ');
   return screen.split(/\n\s*\n/).some((block) => {
     const text = block.replace(/^#{1,6}\s.*$/gm, '').replace(/^\s*>\s?/gm, '')
-      .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim();
+      .replace(/\[([^\[\]]*)\]\([^)]*\)/g, '$1').trim();
     if (!text || /^https?:\/\/\S+$/.test(text)) return false;
     if ((text.match(/·|\|/g) || []).length >= 2) return false;
-    return (text.match(/\p{L}{2,}/gu) || []).length >= 5; // "Fast JSON parser for Node." counts
+    return proseWords(text).filter((word) => /\p{L}/u.test(word)).length >= 5;
   });
 }
 
 function finding(id, severity, title, message, fixHint, evidencePath = 'README.md') {
   return { id, layer: 'content', severity, title, message, fixHint, evidencePath, autoFixable: false };
+}
+
+function nearbyDiagramText(lines, diagram) {
+  for (const [start, step] of [[diagram.line - 2, -1], [diagram.endLine, 1]]) {
+    for (let offset = 0; offset < 4; offset++) {
+      const line = (lines[start + step * offset] || '').trim();
+      if (!line) continue;
+      if (!/^(?:#|<h[1-6]\b|[|!])/.test(line) && /\p{L}/u.test(line.replace(/<[^<>]*>/g, ''))) return true;
+      break;
+    }
+  }
+  return false;
 }
 
 /**
@@ -99,29 +131,35 @@ export function lintReadme(md, opts = {}) {
   const file = opts.file || 'README.md';
   const findings = [];
   const raw = String(md || '');
-  const prose = stripCode(raw);
-  const lines = prose.split('\n');
+  const { lines: sourceLines, visibleLines, fences } = scanFences(raw);
+  const lines = visibleLines.map(maskInlineCode);
+  const prose = lines.join('\n');
+  const html = rawHtmlLines(visibleLines);
+  const { images, imageLinks } = scanImages(lines, html);
+  const tables = scanTables(visibleLines, html);
+  const diagrams = fences.filter(({ line, endLine, info }) => info === 'mermaid' && endLine > line + 1 &&
+    sourceLines.slice(line, endLine - 1).some((body) => {
+      const content = body.replace(/^\s*(?:>\s*)+/, '').trim();
+      return content && !content.startsWith('%%');
+    }));
 
-  // 1. Images a screen reader cannot read.
-  const mdImages = [...prose.matchAll(/!\[([^\]]*)\]\(\s*<?([^)\s>]+)>?[^)]*\)/g)].map((m) => ({ alt: m[1].trim(), src: m[2] }));
-  const htmlImages = [...prose.matchAll(/<img\b[^>]*>/gi)].map((m) => {
-    const tag = m[0];
-    const alt = /\balt\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
-    const src = /\bsrc\s*=\s*("([^"]*)"|'([^']*)')/i.exec(tag);
-    const decorative = /role\s*=\s*["']presentation["']|aria-hidden\s*=\s*["']true["']/i.test(tag);
-    return { alt: alt ? (alt[2] ?? alt[3] ?? '').trim() : null, src: src ? (src[2] ?? src[3]) : '', decorative };
-  });
-  const images = [...mdImages, ...htmlImages];
-  const badgeLike = (src) => /shields\.io|badge|\/actions\/workflows\/.*\.svg|codecov|img\.shields/i.test(src);
-  const noAlt = images.filter((i) => !i.decorative && !badgeLike(i.src) && (!i.alt || /^(image|img|screenshot|hero|logo|picture|imagem)$/i.test(i.alt)));
+  // An explicit empty alternative can correctly mark decorative or redundant content.
+  const noAlt = images.filter((i) => !i.decorative && !i.onlyLinkLabel && (i.alt === null || (i.alt.trim() && !hasLabel(i.alt))));
+  const atLines = (items) => items.slice(0, 3).map(({ line }) => line).join(', ');
   if (noAlt.length) {
     findings.push(finding('README_IMAGE_NO_ALT', 'warning', 'Images without useful alt text',
-      `${noAlt.length} image(s) have empty or generic alt text: ${noAlt.slice(0, 3).map((i) => i.src).join(', ')}.`,
-      'Describe what the image shows in one short phrase. Mark purely decorative images with alt="" role="presentation".', file));
+      `${noAlt.length} image(s) have a missing or generic alt label (lines ${atLines(noAlt)}).`,
+      'Describe what an informative image contributes. Give a decorative or redundant image empty alt text.', file));
+  }
+  const unnamedLinks = imageLinks.filter((link) => !link.labelled);
+  if (unnamedLinks.length) {
+    findings.push(finding('README_ICON_LINK_LABEL', 'warning', 'Image-only link has no useful label',
+      `${unnamedLinks.length} image-only link(s) have a missing or generic label (lines ${atLines(unnamedLinks)}).`,
+      'Name the action or destination in visible link text or in the linked image’s alt text.', file));
   }
 
   // 2. Link text that means nothing out of context.
-  const vague = [...prose.matchAll(/(?<!!)\[([^\]]+)\]\([^)]+\)/g)].map((m) => m[1].trim()).filter((t) => VAGUE_LINK.test(t));
+  const vague = [...prose.matchAll(/(?<!!)\[([^\[\]]+)\]\([^)]+\)/g)].map((m) => m[1].trim()).filter((t) => VAGUE_LINK.test(t));
   if (vague.length) {
     findings.push(finding('README_VAGUE_LINK_TEXT', 'info', 'Vague link text',
       `${vague.length} link(s) say only "${vague[0]}". Screen-reader users often list links out of context.`,
@@ -152,66 +190,69 @@ export function lintReadme(md, opts = {}) {
   }
 
   // 5. Badge wall before the first sentence.
-  const head = lines.slice(0, 30).join('\n');
-  const badges = (head.match(/!\[[^\]]*\]\([^)]*(?:shields\.io|badge|\.svg\?)[^)]*\)|<img[^>]+(?:shields\.io|badge)[^>]*>/gi) || []).length;
+  const badges = images.filter((image) => image.badge && image.line <= 30).length;
   if (badges > LIMITS.badges) {
     findings.push(finding('README_BADGE_WALL', 'info', 'Badge wall in the first screen',
-      `${badges} badges in the first 30 lines push the one-line description below the fold.`,
-      `Keep the ${LIMITS.badges} that answer "is it alive, safe, installable?"; move the rest to docs/.`, file));
+      `${badges} badge images appear in the first 30 lines.`,
+      'Keep the badges that help readers decide what to do next. Link each claim to evidence.', file));
   }
 
   // 6. Tables too wide for a phone screen.
-  const wide = lines.filter((l) => /^\s*\|.*\|\s*$/.test(l) && !/^\s*\|[\s:|-]+\|\s*$/.test(l)).find((l) => l.split('|').length - 2 > LIMITS.tableColumns);
+  const wide = tables.find((table) => table.columns > LIMITS.tableColumns);
   if (wide) {
-    findings.push(finding('README_TABLE_TOO_WIDE', 'info', 'Table too wide for mobile',
-      `A table has ${wide.split('|').length - 2} columns; GitHub's mobile view scrolls it sideways.`,
-      `Keep tables at ${LIMITS.tableColumns} columns or fewer, or split them.`, file));
+    findings.push(finding('README_TABLE_TOO_WIDE', 'info', 'Wide Markdown table',
+      `The table at line ${wide.line} has ${wide.columns} columns. Check whether it fits a narrow view.`,
+      'Keep only columns readers compare together. Split the comparison or use a list when rows stand alone.', file));
   }
 
   // 7. Plain language.
-  const metrics = readability(raw, opts.lang || 'en');
+  const locale = opts.lang || /(?:^|\/)README\.([a-z]{2,3}(?:-[a-z\d]{2,8})*)\.md$/i.exec(file)?.[1] || 'en';
+  const metrics = measureProse(prose, locale);
   if (metrics.longestParagraphWords > LIMITS.paragraphWords) {
     findings.push(finding('README_WALL_OF_TEXT', 'info', 'Wall of text',
-      `A paragraph runs ${metrics.longestParagraphWords} words. Readers scan; long blocks get skipped.`,
+      `The longest prose paragraph runs ${metrics.longestParagraphWords} words.`,
       'Split it, turn steps into a numbered list, or move detail to docs/.', file));
   }
   if (metrics.sentences >= 3 && metrics.avgSentenceWords > LIMITS.avgSentenceWords) {
     findings.push(finding('README_LONG_SENTENCES', 'info', 'Long sentences',
-      `Sentences average ${metrics.avgSentenceWords} words (aim for 20 or fewer).`,
-      'One idea per sentence; cut clauses that start with "which" or "that".', file));
+      `Recognized prose sentences average ${metrics.avgSentenceWords} words.`,
+      'Look for independent ideas you can split. Keep qualifiers and conditions with the claims they limit.', file));
   }
 
-  // 8. A long README with nothing to look at.
-  const visuals = images.filter((i) => !badgeLike(i.src)).length + (raw.match(/```mermaid/g) || []).length
-    + lines.filter((l) => /^\s*\|.*\|\s*$/.test(l)).length / 3;
+  // 8. Diagram text equivalents and navigation through longer documents.
+  const diagramsToReview = diagrams.filter((diagram) => !nearbyDiagramText(lines, diagram));
+  if (diagramsToReview.length) {
+    findings.push(finding('README_DIAGRAM_TEXT_REVIEW', 'info', 'Check for a diagram text equivalent',
+      `${diagramsToReview.length} Mermaid block(s) have no nearby prose detected (lines ${atLines(diagramsToReview)}).`,
+      'Give the main flow, decisions or relationships in nearby prose or steps. Verify that readers can use the text alone.', file));
+  }
+  const visuals = images.filter((image) => !image.badge && !image.decorative).length + diagrams.length + tables.length;
   if (metrics.words > LIMITS.longReadmeWords && visuals < 1) {
-    findings.push(finding('README_NO_VISUAL', 'info', 'No visual anchor',
-      `${metrics.words} words of prose and no screenshot, diagram or table.`,
-      'Add one picture of the result (screenshot, GIF of the main flow, or a ```mermaid diagram GitHub renders natively).', file));
+    findings.push(finding('README_NO_VISUAL', 'info', 'Review navigation in a long README',
+      `${metrics.words} words of prose with no detected image, Mermaid block or comparison table.`,
+      'Check the section headings and quick start. Use a visual only if it explains something readers need.', file));
   }
 
   // 9. Heavy local images slow the first screen.
   if (opts.rootDir) {
-    const root = path.resolve(opts.rootDir);
+    const checked = new Set();
     for (const img of images) {
-      if (!img.src || /^[a-z]+:/i.test(img.src) || img.src.startsWith('#')) continue;
-      const abs = path.resolve(root, img.src.split(/[?#]/)[0]);
-      if (!abs.startsWith(root + path.sep)) continue;
-      let size = 0;
-      try { size = fs.statSync(abs).size; } catch { continue; }
-      if (size > LIMITS.imageBytes) {
+      if (checked.has(img.src)) continue;
+      checked.add(img.src);
+      const local = localImageSize(opts.rootDir, file, img.src);
+      if (local?.size > LIMITS.imageBytes) {
         findings.push(finding('README_HEAVY_IMAGE', 'warning', 'Heavy image',
-          `${img.src} is ${(size / 1048576).toFixed(1)} MB; it delays the first screen on mobile data.`,
-          'Compress it, cut the GIF to the key 5-10 seconds, or link a video instead.', img.src));
+          `The local image at line ${img.line} is ${(local.size / 1048576).toFixed(1)} MB.`,
+          'Compress the image or link a short demo if motion is necessary.', local.file));
       }
     }
   }
 
   // 10. The first screen must say what this is in plain words.
   if (!firstScreenHasSentence(lines)) {
-    findings.push(finding('README_NO_FIRST_SENTENCE', 'warning', 'No plain description in the first screen',
-      'The first screen has no sentence saying what the project does.',
-      'Under the title, write one sentence: what it does, for whom, and why it is different.', file));
+    findings.push(finding('README_NO_FIRST_SENTENCE', 'warning', 'Review the opening description',
+      'No likely plain description was detected in the first 40 source lines.',
+      'Check that readers can find what the project does and who it is for near the title.', file));
   }
 
   // 11. GitHub-specific structure: code languages, alerts, anchors, front matter.
@@ -219,6 +260,6 @@ export function lintReadme(md, opts = {}) {
 
   metrics.images = images.length;
   metrics.badges = badges;
-  metrics.visuals = Math.floor(visuals);
+  metrics.visuals = visuals;
   return { findings, metrics };
 }

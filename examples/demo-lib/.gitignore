@@ -9,6 +9,10 @@ build/
 
 # RepoKeel preview & staging
 .repokeel/preview/
+.repokeel/preview-history/
+.repokeel/.preview-*/
+.repokeel/backup/
+.repokeel/apply.lock/
 .repokeel/cache/
 
 # Logs

@@ -70,9 +70,20 @@
  * @property {'node' | 'python' | 'go' | 'rust' | 'polyglot' | 'unknown'} manifestType
  * @property {string} [manifestPath]
  * @property {string} [version]
- * @property {{ type: string, path: string }} [license]
+ * @property {{ type?: string, path: string, content?: string }} [license]
+ * @property {string} [contributingPath]
+ * @property {Record<string, string>} [scripts]
+ * @property {string} [packageManager]
+ * @property {string[]} [makeTargets]
+ * @property {string} [nodeVersionFile]
+ * @property {string} [pythonVersionFile]
+ * @property {number} [pnpmMajor]
+ * @property {string} [pytestSource]
+ * @property {boolean} [installPythonProject]
  * @property {boolean} hasGit
  * @property {string} [gitRemote]
+ * @property {string} [author] Manifest author or license copyright holder
+ * @property {string} [manifestAuthor]
  * @property {boolean} hasWorkflows
  * @property {string[]} workflowFiles
  * @property {boolean} hasTests

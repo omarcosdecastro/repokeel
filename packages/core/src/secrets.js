@@ -14,11 +14,12 @@ import path from 'node:path';
 export const SECRET_PATTERNS = [
   { type: 'AWS Access Key ID', pattern: /\bAKIA[0-9A-Z]{16}\b/ },
   { type: 'GitHub Personal Access Token', pattern: /\b(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9_]{36,}\b/ },
+  { type: 'Fine-grained GitHub Personal Access Token', pattern: /\bgithub_pat_[A-Za-z0-9_]{82}\b/ },
   { type: 'OpenAI API Key', pattern: /\bsk-[A-Za-z0-9_-]{32,}\b/ },
   { type: 'Anthropic API Key', pattern: /\bsk-ant-[A-Za-z0-9_-]{32,}\b/ },
   { type: 'Private Key Block', pattern: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/ },
   { type: 'Slack Token', pattern: /\bxox[baprs]-[0-9]{10,}-[A-Za-z0-9]+\b/ },
-  { type: 'Hardcoded Secret Assignment', pattern: /(?:api_key|apikey|secret|password|auth_token)\s*[:=]\s*["'][A-Za-z0-9_\-+=]{16,}["']/i }
+  { type: 'Hardcoded Secret Assignment', pattern: /(?:api_key|apikey|secret|password|auth_token)\s*[:=]\s*["'](?<value>[A-Za-z0-9_\-+=]{16,})["']/i }
 ];
 
 const IGNORED_DIRS = new Set(['.git', 'node_modules', '.pnpm-store', 'dist', 'build', 'fixtures', '.repokeel']);

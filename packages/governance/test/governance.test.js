@@ -5,6 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert';
+import fs from 'node:fs';
 import { getRequiredFilesForStage, computeMissingGovernanceFiles } from '../src/matrix.js';
 import { generateGovernanceFiles, renderGovernanceFile } from '../src/writer.js';
 
@@ -47,7 +48,7 @@ test('packages/governance: generate governance files renders complete templates'
   assert.ok(files['SECURITY.md'].includes('security@test.org'));
   assert.ok(files['CODEOWNERS'].includes('@alicedev'));
   assert.ok(files['AGENTS.md'].includes('test-project'));
-  // AGENTS.md is now the lean, evidence-based file (identity, commands, layout, five rules).
+  // A sparse repository gets a short, explicit command-evidence gap.
   assert.ok(files['AGENTS.md'].split('\n').length < 100);
   assert.ok(files['AGENTS.md'].includes('## Commands'));
   assert.ok(files['.github/copilot-instructions.md'].includes('AGENTS.md'));
@@ -85,4 +86,18 @@ test('packages/governance: generate governance files renders complete templates'
   assert.ok(full.includes('Deterministic Pinning'));
   assert.ok(full.includes('Monorepo Version Alignment'));
   assert.ok(full.includes('Automated Bot PR Gate'));
+});
+
+test('packages/governance: repository and generated PR templates request observed evidence', () => {
+  const template = renderGovernanceFile('.github/pull_request_template.md', { name: 'fixture' });
+  const ownTemplate = fs.readFileSync(new URL('../../../.github/pull_request_template.md', import.meta.url), 'utf8');
+  assert.strictEqual(template, ownTemplate.replace(/^<!--[\s\S]*?-->\n/, ''));
+  assert.match(template, /what changed and why/);
+  assert.match(template, /the smallest flow, tree or diff/);
+  assert.match(template, /alt text/);
+  assert.match(template, /test command and its observed result/);
+  assert.match(template, /skipped or not run/);
+  assert.match(template, /what remains unverified/);
+  assert.match(template, /whether you can undo the change/);
+  assert.doesNotMatch(template.replace(/<!--[\s\S]*?-->/g, ''), /Fixes #|pass/i);
 });

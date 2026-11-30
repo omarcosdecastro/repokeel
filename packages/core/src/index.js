@@ -7,6 +7,7 @@
 
 export * from './types.js';
 export * from './detector.js';
+export { isProjectLicenseName } from './project-license.js';
 export * from './auditor.js';
 export * from './scorer.js';
 export * from './planner.js';

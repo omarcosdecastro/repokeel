@@ -82,6 +82,16 @@ test('packages/content: assembler produces clean canonical README without placeh
   assert.ok(!readme.includes('## Configuration'));
 });
 
+test('assembler omits unsupported sections and keeps explicit author content', () => {
+  assert.strictEqual(assembleReadme({ name: 'draft' }), '# draft\n');
+  const content = assembleReadme({ name: 'draft', contributingText: 'Open a draft proposal.',
+    starCta: 'Bookmark this example.', maintainer: 'River', licenseType: 'MIT', usage: 'Read a local file.' });
+  for (const supplied of ['Open a draft proposal.', 'Bookmark this example.', 'River', 'MIT', 'Read a local file.']) {
+    assert.ok(content.includes(supplied));
+  }
+  assert.doesNotMatch(content, /\]\(LICENSE\)|CONTRIBUTING\.md|Active v0\.x|Requires Node\.js/);
+});
+
 test('packages/content: docs-sync extracts bloated sections to hub links', () => {
   const longParagraph = 'word '.repeat(300);
   const bloatedReadme = `

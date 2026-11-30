@@ -231,9 +231,9 @@ export function buildPrBody(facts, policy, opts = {}) {
   const lines = ['## Summary', '', '<One or two sentences: what changes for the user, and why.>', ''];
   const n = opts.issue || (facts.issue && !facts.issue.error ? facts.issue.number : null);
   if (n) lines.push(`Fixes #${n}`, '');
-  lines.push('## How I tested it', '', '- <command you ran and what it showed>', '');
+  lines.push('## Testing', '', 'List each command actually run and its observed result. State which checks were not run.', '');
   if (aiAssisted || policy?.ai === 'disclose') {
-    lines.push('## AI assistance', '', '<Tool and model> helped with <which parts>. I read, ran and understand every line, and I can answer review questions myself.', '');
+    lines.push('## AI assistance', '', 'Describe which tools and models helped with which parts, or state that none were used.', '');
   }
   const checks = [];
   if (policy?.dco) checks.push('- [ ] Every commit has Signed-off-by (git commit -s)');

@@ -5,8 +5,7 @@ License: MIT
 
 # Maintenance Floor
 
-Absorbed from `github-repository-maintainer` 1.1.0. Use it in the Maintain lane after a change
-has shipped. Maintenance means more than code changes: the repository must keep telling the truth.
+Use this guide after a change ships. Check the installation steps, examples and release notes against the current code.
 
 ## Core Rules
 

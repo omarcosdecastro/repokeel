@@ -157,16 +157,16 @@ export function scanPnpmVersionConflict(rel, text, packageManager) {
   return out;
 }
 
-function readPackageManager(base) {
+function readPackageManager(base, readText) {
   try {
-    const pm = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8')).packageManager;
+    const pm = JSON.parse(readText ? readText('package.json') : fs.readFileSync(path.join(base, 'package.json'), 'utf8')).packageManager;
     return typeof pm === 'string' ? pm : undefined;
   } catch { return undefined; }
 }
 
 /**
  * @param {string} root
- * @param {{files?: string[]}} [opts] repository-relative files to scan, for example what git would push
+ * @param {{files?: string[], readText?: (rel: string) => string | null}} [opts] repository-relative files to scan, for example what git would push
  * @returns {{findings: object[], scanned: number, truncated: boolean}}
  */
 export function scanSupplyChain(root, opts = {}) {
@@ -178,15 +178,18 @@ export function scanSupplyChain(root, opts = {}) {
     }
     : listScanFiles(base);
   const findings = [];
-  const packageManager = readPackageManager(base);
+  const packageManager = readPackageManager(base, opts.readText);
   for (const abs of files) {
+    const rel = path.relative(base, abs).split(path.sep).join('/');
     let text;
     try {
-      if (fs.statSync(abs).size > MAX_BYTES) continue;
-      text = fs.readFileSync(abs, 'utf8');
+      if (opts.readText) text = opts.readText(rel);
+      else {
+        if (fs.statSync(abs).size > MAX_BYTES) continue;
+        text = fs.readFileSync(abs, 'utf8');
+      }
     } catch { continue; }
-    if (text.slice(0, 8192).includes('\0')) continue;
-    const rel = path.relative(base, abs).split(path.sep).join('/');
+    if (text == null || text.slice(0, 8192).includes('\0')) continue;
     if (TEXT_EXT.test(rel) || TEXT_NAMES.has(path.basename(rel))) findings.push(...scanText(rel, text));
     if (/^\.github\/workflows\/[^/]+\.ya?ml$/i.test(rel)) findings.push(...scanPnpmVersionConflict(rel, text, packageManager));
     findings.push(...scanHiddenUnicode(rel, text));

@@ -179,14 +179,19 @@ test('packages/lifecycle/merge-risk: evaluateMergeRiskFromDiff infers risk, blas
 
 test('packages/lifecycle/merge-risk: formatPrBody renders canonical visual PR markdown', () => {
   const prMarkdown = formatPrBody({
-    summary: 'Refactor authentication session token refresh pipeline.',
+    summary: 'Update authentication session refresh.',
+    why: 'Expired sessions should get a recoverable response.',
+    diagramDescription: 'The client sends a refresh request. The token service reads the session store.',
+    visual: 'https://example.com/compare',
+    checkCommand: 'node --test test/session.test.js',
+    checkResult: 'passed',
+    limitations: 'The production session store was untested.',
     diagram: `
 [Client] ──> (POST /auth/refresh) ──> [TokenService]
                                              │
                                      [SessionStore (Redis)]
     `,
-    evidenceTier: 'S-Tier (Visual UI + End-to-End Tests)',
-    evidenceLog: 'PASS: 42 session tests passed. Zero memory leaks.',
+    evidenceLog: 'PASS: 42 session tests passed.',
     evidenceBeforeAfter: {
       before: 'Expired sessions threw 500 unhandled errors.',
       after: 'Expired sessions return 401 with structured token renewal payload.'
@@ -200,11 +205,60 @@ test('packages/lifecycle/merge-risk: formatPrBody renders canonical visual PR ma
   assert.ok(prMarkdown.includes('[Client] ──> (POST /auth/refresh)'));
   assert.ok(prMarkdown.includes('## Evidence'));
   assert.ok(prMarkdown.includes('Evidence Grade: S-Tier'));
-  assert.ok(prMarkdown.includes('| Before | After |'));
+  assert.ok(prMarkdown.includes('### Before'));
+  assert.ok(prMarkdown.includes('### After'));
+  assert.ok(prMarkdown.includes('View the visual comparison'));
+  assert.ok(prMarkdown.includes('Reported result** — Passed'));
   assert.ok(prMarkdown.includes('## Merge Danger'));
-  assert.ok(prMarkdown.includes('Two-Way Door (Easily Reversible / Contained)'));
+  assert.ok(prMarkdown.includes('Two-Way Door (estimated from changed paths)'));
   assert.ok(prMarkdown.includes('Composite Merge Risk'));
   assert.ok(prMarkdown.includes('Sensitive Touches (2)'));
   assert.ok(prMarkdown.includes('Risk Dimension Breakdown'));
   assert.ok(prMarkdown.includes('Total / Composite'));
+});
+
+test('formatPrBody reports missing, partial and failed evidence without asserting a passing run', () => {
+  const missing = formatPrBody({ summary: ' \n ', evidenceTier: 'A-Tier', checkResult: 'prototype' });
+  assert.match(missing, /Change description not supplied/);
+  assert.match(missing, /Reason for the change not supplied/);
+  assert.match(missing, /Diagram not supplied/);
+  assert.match(missing, /Ungraded/);
+  assert.match(missing, /No check command or outcome supplied/);
+  assert.match(missing, /Not assessed. Changed paths are unavailable/);
+  assert.doesNotMatch(missing, /Two-Way Door|Low Risk|passed/i);
+
+  const partial = formatPrBody({
+    checkResult: 'skipped',
+    evidenceBeforeAfter: { before: 'Parsing failed | code `E_PARSE`' },
+    visual: 'javascript:void(0)'
+  });
+  assert.match(partial, /Skipped. Check command not supplied/);
+  assert.match(partial, /Parsing failed \| code `E_PARSE`/);
+  assert.match(partial, /After description not supplied/);
+  assert.match(partial, /Visual comparison link unavailable/);
+  assert.doesNotMatch(partial, /javascript:|Evidence Grade: [AS]-Tier/);
+
+  const failed = formatPrBody({
+    changedFiles: ['src/parser.js'],
+    checkCommand: 'pnpm test',
+    checkResult: 'failed',
+    evidenceLog: 'Test output:\n```\n<script>literal</script>'
+  });
+  assert.match(failed, /A-Tier \(reported test execution\)/);
+  assert.match(failed, /Reported result\*\* — Failed/);
+  assert.match(failed, /Estimated Medium Risk/);
+  assert.ok(failed.includes('````text\nTest output:\n```\n<script>literal</script>\n````'));
+});
+
+test('formatPrBody treats an evidence grade request as a preference when supported', () => {
+  const evidence = {
+    evidenceTier: 'A-Tier',
+    checkCommand: 'pnpm test',
+    checkResult: 'passed',
+    evidenceBeforeAfter: { before: 'Quotes were dropped.', after: 'Quotes were retained.' },
+    visual: 'https://example.com/compare'
+  };
+  assert.match(formatPrBody(evidence), /A-Tier \(reported test execution\)/);
+  assert.match(formatPrBody({ ...evidence, checkResult: 'not-run' }), /S-Tier \(supplied visual comparison\)/);
+  assert.match(formatPrBody({ ...evidence, visual: '', checkResult: 'not-run' }), /Evidence Grade: Ungraded/);
 });

@@ -11,3 +11,4 @@ export * from './writer.js';
 export * from './mandate.js';
 export * from './agent-files.js';
 export * from './skill-files.js';
+export { hasProjectScript } from './project-commands.js';

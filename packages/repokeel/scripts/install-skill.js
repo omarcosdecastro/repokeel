@@ -2,7 +2,7 @@
 /**
  * @fileoverview RepoKeel skill installer: links this skill folder into the skill directory of each
  * AI tool already installed under $HOME. It never creates a tool's home folder, never deletes a
- * real directory, and replaces only symlinks.
+ * real directory, and preserves links to other skill sources.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -44,14 +44,33 @@ export function planTargets() {
 
 async function linkInto(source, target) {
   await fs.mkdir(path.dirname(target), { recursive: true });
+  const parent = await fs.realpath(path.dirname(target));
+  const sourceParent = await fs.realpath(path.dirname(source));
+  const desired = path.join(sourceParent, path.basename(source));
+  if (path.join(parent, path.basename(target)) === desired) return; // The tool folder is also the hub.
+
+  let current;
   try {
-    const stat = await fs.lstat(target);
-    if (!stat.isSymbolicLink()) throw new Error('a real directory or file is already there; left untouched');
-    await fs.unlink(target);
+    current = await fs.readlink(target);
   } catch (err) {
-    if (err.code !== 'ENOENT') throw err;
+    if (err.code === 'ENOENT') return fs.symlink(source, target, 'dir');
+    if (err.code === 'EINVAL') throw new Error('a real directory or file is already there; left untouched');
+    throw err;
   }
-  await fs.symlink(source, target, 'dir');
+  const currentPath = path.resolve(parent, current);
+  if (currentPath === source || currentPath === desired) return;
+  // Only a direct link to this checkout can migrate to its shared hub.
+  if (source === skillPackageDir || currentPath !== skillPackageDir) {
+    throw new Error('a link to another skill source is already there; left untouched');
+  }
+  const stage = await fs.mkdtemp(path.join(parent, '.repokeel-link-'));
+  try {
+    const replacement = path.join(stage, 'repokeel');
+    await fs.symlink(source, replacement, 'dir');
+    await fs.rename(replacement, target);
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
+  }
 }
 
 /** Links the skill into every installed tool, through REPOKEEL_SKILL_HUB when it is set. */
@@ -88,7 +107,7 @@ export const USAGE = `Usage: node install-skill.js [--yes]      (or: repokeel sk
 Links the RepoKeel skill into the skill folder of each AI tool already installed under $HOME
 (.claude, .codex, .cursor, .agents, .gemini, .config/opencode). Tools that are not installed are left alone.
 Set REPOKEEL_SKILL_HUB=<folder> to keep one canonical link there and point every tool at it.
-It replaces only symlinks; a real directory is never deleted.
+Existing directories and links to other skill sources are kept. Direct links to this checkout can move to the shared hub.
 Without --yes it prints the plan and changes nothing.`;
 
 export function printPlan() {

@@ -23,4 +23,6 @@ jobs:
       - name: Run tests
         run: pnpm test
       - name: RepoKeel Audit
-        run: node ./packages/cli/bin/repokeel.js audit
+        run: node ./packages/cli/bin/repokeel.js audit --strict
+      - name: Check files for sharing
+        run: node ./packages/cli/bin/repokeel.js share check --strict

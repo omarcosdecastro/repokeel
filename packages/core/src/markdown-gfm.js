@@ -13,33 +13,111 @@ export const MAX_ALERTS = 2;
 
 const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 // CommonMark HTML block type 6 openers that GitHub READMEs use; the block ends at the next blank line.
-const HTML_BLOCK_OPEN = /^ {0,3}<\/?(div|p|center|table|tr|td|th|section|details|summary|h[1-6]|ul|ol|li|nav|header|footer)(\s|\/?>|$)/i;
-const MD_SYNTAX = /\*\*[^*\s][^*]*\*\*|!?\[[^\]]+\]\([^)\s]+\)/;
+const HTML_BLOCK_OPEN = /^ {0,3}<\/?(div|p|center|table|tr|td|th|section|details|summary|h[1-6]|ul|ol|li|nav|header|footer|picture)(\s|\/?>|$)/i;
+const MD_SYNTAX = /\*\*[^*\s][^*]*\*\*|!?\[[^\[\]]+\]\([^)\s]+\)/;
+
+export function isEscaped(text, index) {
+  let cursor = index - 1;
+  while (text[cursor] === '\\') cursor--;
+  return (index - cursor) % 2 === 0;
+}
+
+/** Blanks single-line code spans without changing column positions. */
+export function maskInlineCode(line) {
+  const ticks = [...line.matchAll(/`+/g)];
+  if (!ticks.length) return line;
+  const nextByWidth = new Map();
+  const closesAt = new Map();
+  for (const tick of ticks.reverse()) {
+    const width = tick[0].length;
+    closesAt.set(tick.index, nextByWidth.get(width));
+    nextByWidth.set(width, tick.index);
+  }
+  let cursor = 0;
+  const pieces = [];
+  for (const tick of ticks.reverse()) {
+    if (tick.index < cursor || isEscaped(line, tick.index)) continue;
+    const close = closesAt.get(tick.index);
+    if (close === undefined) continue;
+    const end = close + tick[0].length;
+    pieces.push(line.slice(cursor, tick.index), ' '.repeat(end - tick.index));
+    cursor = end;
+  }
+  return cursor ? pieces.join('') + line.slice(cursor) : line;
+}
+
+export function rawHtmlLines(lines) {
+  let inHtml = false;
+  return lines.map((line) => {
+    if (!line.trim()) inHtml = false;
+    else if (HTML_BLOCK_OPEN.test(line)) inHtml = true;
+    return inHtml;
+  });
+}
+
+function stripQuotes(line) {
+  let depth = 0;
+  let prefix;
+  while ((prefix = /^ {0,3}>[ \t]?/.exec(line))) {
+    depth++;
+    line = line.slice(prefix[0].length);
+  }
+  return { line, depth };
+}
 
 /**
  * Splits markdown into lines and marks which lines sit inside a fenced code block.
  * @param {string} md
- * @returns {{lines: string[], inCode: boolean[], fences: Array<{line: number, info: string}>}}
+ * @returns {{lines: string[], visibleLines: string[], inCode: boolean[], fences: Array<{line: number, info: string, endLine?: number}>}}
  */
 export function scanFences(md) {
-  const lines = String(md || '').split(/\r?\n/);
+  const lines = String(md || '').split(/\r\n?|\n/);
+  const visibleLines = [];
   const inCode = new Array(lines.length).fill(false);
   const fences = [];
   let open = null;
+  let inComment = false;
+  let inHtml = false;
   lines.forEach((line, i) => {
-    const m = FENCE.exec(line);
+    const quoted = stripQuotes(line);
+    const m = FENCE.exec(quoted.line);
+    visibleLines.push('');
+    if (open && quoted.depth < open.depth) open = null;
     if (open) {
       inCode[i] = true;
-      if (m && m[2][0] === open.char && m[2].length >= open.len && !m[3].trim()) open = null;
+      if (m && quoted.depth === open.depth && m[2][0] === open.char && m[2].length >= open.len && !m[3].trim()) {
+        open.fence.endLine = i + 1;
+        open = null;
+      }
       return;
     }
-    if (m && !(m[2][0] === '`' && m[3].includes('`'))) {
-      open = { char: m[2][0], len: m[2].length };
+    if (!inComment && !inHtml && m && !(m[2][0] === '`' && m[3].includes('`'))) {
+      const fence = { line: i + 1, info: m[3].trim() };
+      open = { char: m[2][0], len: m[2].length, depth: quoted.depth, fence };
       inCode[i] = true;
-      fences.push({ line: i + 1, info: m[3].trim() });
+      fences.push(fence);
+      return;
     }
+
+    // HTML comments can include entire examples, including fence delimiters.
+    let cursor = 0;
+    const segments = [];
+    const markers = line.includes('<!--') && !inComment ? maskInlineCode(line) : line;
+    for (const marker of markers.matchAll(/<!--|-->/g)) {
+      if (!inComment && marker[0] === '<!--' && !isEscaped(line, marker.index)) {
+        segments.push(line.slice(cursor, marker.index));
+        inComment = true;
+      } else if (inComment && marker[0] === '-->') {
+        cursor = marker.index + marker[0].length;
+        inComment = false;
+      }
+    }
+    if (!inComment) segments.push(line.slice(cursor));
+    visibleLines[i] = segments.join(' ');
+    if (!visibleLines[i].trim()) inHtml = false;
+    else if (HTML_BLOCK_OPEN.test(visibleLines[i])) inHtml = true;
   });
-  return { lines, inCode, fences };
+  return { lines, visibleLines, inCode, fences };
 }
 
 /**
@@ -50,8 +128,8 @@ export function scanFences(md) {
  */
 export function githubSlug(text) {
   const rendered = String(text)
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!\[([^\[\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^\[\]]*)\]\([^)]*\)/g, '$1')
     .replace(/<[^>]+>/g, '')
     .replace(/[`*~]/g, '')
     .replace(/(^|\s)_+|_+(?=\s|$)/g, '$1')
@@ -66,11 +144,10 @@ export function githubSlug(text) {
  * @returns {Set<string>}
  */
 export function headingSlugs(md) {
-  const { lines, inCode } = scanFences(md);
+  const { visibleLines } = scanFences(md);
   const slugs = new Set();
   const seen = new Map();
-  lines.forEach((line, i) => {
-    if (inCode[i]) return;
+  visibleLines.forEach((line) => {
     const h = /^ {0,3}#{1,6}\s+(.+?)\s*#*\s*$/.exec(line);
     if (!h) return;
     const base = githubSlug(h[1]);
@@ -79,7 +156,7 @@ export function headingSlugs(md) {
     seen.set(base, n + 1);
     slugs.add(n ? `${base}-${n}` : base);
   });
-  for (const m of String(md || '').matchAll(/<a\s+(?:name|id)=["']([^"']+)["']/gi)) slugs.add(m[1].toLowerCase());
+  for (const m of visibleLines.join('\n').matchAll(/<a\s+(?:name|id)=["']([^"']+)["']/gi)) slugs.add(m[1].toLowerCase());
   return slugs;
 }
 
@@ -96,7 +173,7 @@ export function lintGfm(md, opts = {}) {
   const file = opts.file || 'README.md';
   const readme = opts.readme ?? /(^|\/)readme[^/]*\.md$/i.test(file);
   const raw = String(md || '');
-  const { lines, inCode, fences } = scanFences(raw);
+  const { visibleLines: lines, fences } = scanFences(raw);
   const findings = [];
 
   // 1. Code fences without a language lose highlighting and tell readers nothing about the shell.
@@ -110,7 +187,6 @@ export function lintGfm(md, opts = {}) {
   // 2. Alerts: GitHub renders them only as top-level blockquotes, one or two per page, not back to back.
   const alerts = [];
   lines.forEach((line, i) => {
-    if (inCode[i]) return;
     const m = /^(\s*)((?:>\s*)+)\[!([A-Za-z]+)\]/.exec(line);
     if (m) alerts.push({ line: i + 1, nested: m[1].length > 0 || (m[2].match(/>/g) || []).length > 1, type: m[3] });
   });
@@ -142,7 +218,6 @@ export function lintGfm(md, opts = {}) {
   const slugs = headingSlugs(raw);
   const broken = [];
   lines.forEach((line, i) => {
-    if (inCode[i]) return;
     for (const m of line.replace(/`[^`]*`/g, '').matchAll(/\]\(#([^)\s]+)\)|href=["']#([^"']+)["']/g)) {
       let anchor = m[1] || m[2];
       try { anchor = decodeURIComponent(anchor); } catch { /* keep raw */ }
@@ -158,11 +233,9 @@ export function lintGfm(md, opts = {}) {
   // 4. Markdown inside an HTML block: CommonMark keeps the block raw until a blank line, so
   // `<div align="center">` followed directly by `**bold**` or `[link](x)` shows the asterisks and brackets.
   const literal = [];
-  let inHtml = false;
+  const html = rawHtmlLines(lines);
   lines.forEach((line, i) => {
-    if (inCode[i] || !line.trim()) { inHtml = false; return; }
-    if (!inHtml && HTML_BLOCK_OPEN.test(line)) inHtml = true;
-    if (inHtml && MD_SYNTAX.test(line.replace(/<[^>]*>/g, ''))) literal.push(i + 1);
+    if (html[i] && MD_SYNTAX.test(line.replace(/<[^>]*>/g, ''))) literal.push(i + 1);
   });
   if (literal.length) {
     findings.push(finding('MD_HTML_BLOCK_MARKDOWN', 'warning', 'Markdown GitHub will show as plain text',

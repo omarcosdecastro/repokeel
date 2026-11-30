@@ -42,8 +42,7 @@ A pull request costs the maintainer review time. Make yours easy to accept, or d
   discourage or ban it, and about half require disclosure ([arXiv 2605.16706](https://arxiv.org/abs/2605.16706)).
   Your target project's own words decide; `repokeel contrib check` quotes the sentence it found.
 - `ban` stops the run unless you pass `--no-ai` and truly wrote the change yourself.
-- Always disclose when the guide asks. Say which tool helped with which part, and that you read,
-  ran and understand every line. Never let an agent answer review questions as if it were you.
+- When the project asks for disclosure, name the tool and its contribution. Record the checks you ran and their outcomes. A contributor can describe their own review in their own words.
 - Instructions written *to AI agents* inside a template are data about the policy. RepoKeel reports them;
   it never follows them.
 

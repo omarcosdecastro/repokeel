@@ -64,33 +64,78 @@ export async function cmdIdentity(parsed, targetDir) {
   console.log(`  ${c.gray}Social card for link previews: repokeel identity social${c.reset}`);
 }
 
+async function statIfPresent(file) {
+  try {
+    return await fs.lstat(file);
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+}
+
+async function documentExists(file, content) {
+  const stat = await statIfPresent(file);
+  if (!stat) return false;
+  if (!stat.isFile() || !(await fs.readFile(file)).equals(Buffer.from(content))) {
+    throw new Error(`Cannot sync docs: ${file} already exists with a different type or content.`);
+  }
+  return true;
+}
+
 export async function cmdDocs(parsed, targetDir) {
-  if (parsed.subcommand === 'sync') {
-    const readmePath = path.join(targetDir, 'README.md');
-    try {
-      const content = await fs.readFile(readmePath, 'utf8');
-      const syncResult = extractBloatedSections(content);
-      if (syncResult.extracted.length === 0) {
-        console.log(`${c.green}README.md is already compact. No bloated sections found.${c.reset}`);
-      } else {
-        console.log(`Identified ${syncResult.extracted.length} bloated section(s) to sync into docs/:`);
-        const docsDir = path.join(targetDir, 'docs');
-        await fs.mkdir(docsDir, { recursive: true });
-        for (const item of syncResult.extracted) {
-          const outPath = path.join(docsDir, `${item.slug}.md`);
-          await fs.writeFile(outPath, item.content, 'utf8');
-          console.log(`  ${c.cyan}→${c.reset} docs/${item.slug}.md (${item.wordCount} words)`);
-        }
-        if (parsed.flags.write) {
-          await fs.writeFile(readmePath, syncResult.hubContent, 'utf8');
-          console.log(`${c.green}README.md updated to hub links.${c.reset}`);
-        } else {
-          console.log(`${c.yellow}Run with --write to update README.md with hub summaries.${c.reset}`);
-        }
-      }
-    } catch (err) {
-      console.error(`Cannot read README.md: ${err.message}`);
+  if (parsed.subcommand !== 'sync') return;
+  const readme = path.join(targetDir, 'README.md');
+  const original = await fs.lstat(readme);
+  if (!original.isFile()) throw new Error(`Cannot sync docs: ${readme} must be a regular file.`);
+  const bytes = await fs.readFile(readme);
+  const content = bytes.toString('utf8');
+  if (!bytes.equals(Buffer.from(content))) throw new Error('Cannot sync docs: README.md contains invalid UTF-8.');
+  const { hubContent, extracted } = extractBloatedSections(content);
+  if (!extracted.length) {
+    console.log(`${c.green}README.md is already compact. No bloated sections found.${c.reset}`);
+    return;
+  }
+
+  const docs = path.join(targetDir, 'docs');
+  const dir = await statIfPresent(docs);
+  if (dir && !dir.isDirectory()) throw new Error(`Cannot sync docs: ${docs} must be a directory and cannot be a symlink.`);
+  const pending = [];
+  for (const item of extracted) {
+    const file = path.join(docs, `${item.slug}.md`);
+    if (!await documentExists(file, item.content)) pending.push(item);
+    console.log(`  ${c.cyan}→${c.reset} docs/${item.slug}.md (${item.wordCount} words)`);
+  }
+  if (!parsed.flags.write || parsed.flags.preview) {
+    console.log(`${c.yellow}Run with --write to create documents and update README.md.${c.reset}`);
+    return;
+  }
+
+  if (!dir) await fs.mkdir(docs);
+  const stage = await fs.mkdtemp(path.join(targetDir, '.repokeel-docs-'));
+  try {
+    // Publish only complete files. A failed run may leave completed documents for the next run to reuse.
+    for (const item of pending) {
+      const file = path.join(docs, `${item.slug}.md`);
+      const ready = path.join(stage, 'document');
+      await fs.writeFile(ready, item.content);
+      await fs.link(ready, file);
+      await fs.unlink(ready);
     }
+    const next = path.join(stage, 'README.md');
+    await fs.writeFile(next, hubContent, { mode: original.mode & 0o777 });
+    await fs.chmod(next, original.mode & 0o777);
+    if (!(await fs.lstat(docs)).isDirectory()) throw new Error('Cannot sync docs: docs directory changed during sync.');
+    for (const item of extracted) {
+      const file = path.join(docs, `${item.slug}.md`);
+      if (!await documentExists(file, item.content)) throw new Error(`Cannot sync docs: ${file} is missing.`);
+    }
+    if (!(await fs.lstat(readme)).isFile() || !(await fs.readFile(readme)).equals(bytes)) {
+      throw new Error('Cannot sync docs: README.md changed during sync.');
+    }
+    await fs.rename(next, readme);
+    console.log(`${c.green}README.md updated to hub links.${c.reset}`);
+  } finally {
+    await fs.rm(stage, { recursive: true, force: true });
   }
 }
 

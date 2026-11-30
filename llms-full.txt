@@ -1,11 +1,11 @@
-# RepoKeel — Full Architectural & Technical Specification
+# RepoKeel — Architecture and command behavior
 
-> Repository Operating System — Complete Reference for Generative AI Models & Agents
+> Package map and operating rules for readers using a coding assistant.
 
 ## Packages
 
 - `@repokeel/cli`: Executable CLI command runner with build, maintain, contribute, ship and guard commands; the full list is in packages/repokeel/references/cli-commands.md.
-- `@repokeel/core`: Project evidence detection, 6-layer audit engine, non-theatrical scorer, secret scanner, and Pre-Flight Gate.
+- `@repokeel/core`: Project evidence detection, 6-layer audit engine, scoring, secret scanner, and Pre-Flight Gate.
 - `@repokeel/content`: 12-section README contract, canonical hub assembler, jargon filter, and GEO/SEO generator.
 - `@repokeel/governance`: Progressive maturity file matrix (`seed` -> `public` -> `community` -> `governed`), and governance template renderer.
 - `@repokeel/identity`: Pure SVG hero, verified proof-strip, and section divider generator.
@@ -22,7 +22,7 @@
    - `HG_EVIDENCE_TRUTH`: Blocks release if any badge lacks corroborating files.
    - `HG_LINK_INTEGRITY`: Blocks release if any relative link is broken.
 2. **Deterministic CLI Execution**:
-   - All write operations support `--preview` to inspect staged files in `.repokeel/preview/` before mutating disk.
+   - `apply --preview` writes proposed files under `.repokeel/preview/`. `apply --write` applies the plan. Other commands have their own write behavior. See the [CLI reference](packages/repokeel/references/cli-commands.md).
 3. **Never-Rules for AI Agents**:
    - Never invent claims or badges.
    - Never commit or push without explicit confirmation.

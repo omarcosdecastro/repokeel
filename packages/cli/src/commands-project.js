@@ -35,9 +35,11 @@ export async function cmdAudit(parsed, targetDir) {
   const findings = auditRepository(evidence, stage, parsed.options.preset || 'library');
   const scorecard = scoreRepository(findings, stage);
 
+  const strictFailure = parsed.flags.strict && findings.some(f => f.severity === 'warning' || f.severity === 'error');
+  const exitCode = strictFailure ? 1 : undefined;
   if (parsed.flags.json) {
     console.log(JSON.stringify(scorecard, null, 2));
-    return;
+    return exitCode;
   }
 
   console.log(`\n${c.cyan}${c.bold}RepoKeel Repository Scorecard${c.reset} ${c.dim}[${evidence.name}]${c.reset}`);
@@ -65,6 +67,7 @@ export async function cmdAudit(parsed, targetDir) {
     }
   }
   console.log('');
+  return exitCode;
 }
 
 export async function cmdScore(parsed, targetDir) {
@@ -165,6 +168,7 @@ export async function cmdApply(parsed, targetDir) {
   for (const f of result.filesWritten) {
     console.log(`  ${c.cyan}✓${c.reset} ${f}`);
   }
+  if (result.archivedPreview) console.log(`Previous preview kept at ${result.archivedPreview}`);
   if (result.skipped?.length) console.log(`${c.gray}Kept ${result.skipped.length} existing file(s): ${result.skipped.join(', ')}${c.reset}`);
   if (result.backups?.length) console.log(`${c.gray}Saved ${result.backups.length} original(s) under .repokeel/backup/ before replacing them${c.reset}`);
   for (const w of plan.warnings || []) console.log(`${c.yellow}! ${w}${c.reset}`);

@@ -7,7 +7,7 @@ Keywords: repository-management, developer-tools, github-actions, governance, cl
 ### What it does
 
 - Scores a repository across 6 layers (Identity, Content, Signal, Governance, Architecture, Lifecycle) and lists findings with fixes.
-- Stages every change in `.repokeel/preview/` before writing; keeps existing governance files and never picks a license.
+- `apply --preview` stages drafts in `.repokeel/preview/`. `apply --write` keeps existing governance files and backs up files it replaces. A new license requires an explicit choice.
 - Checks a repository before the first push: lean `AGENTS.md`, `llms.txt`, actions pinned to commit SHAs, no private files, home-folder paths or secrets.
 - Reads GitHub state without writing: settings, contribution rules of other projects, a daily brief, a pull-request loop that never merges.
 
@@ -16,8 +16,8 @@ Keywords: repository-management, developer-tools, github-actions, governance, cl
 ```bash
 git clone https://github.com/omarcosdecastro/repokeel.git
 cd repokeel
-corepack enable && pnpm install
-node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
+pnpm install --frozen-lockfile
+node packages/cli/bin/repokeel.js audit --path examples/demo-lib --json
 ```
 
 ## Docs
@@ -25,7 +25,7 @@ node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
 - [README](README.md): overview, quick start and command list
 - [Architecture](docs/architecture.md): packages and boundaries
 - [Pre-flight gate](docs/preflight-gate.md): the hard gates checked before a release
-- [Section contract](docs/section-contract.md): the README section order
+- [Section contract](docs/section-contract.md): README navigation, accessible visuals and clear explanations
 - [Scoring](docs/scoring.md): how findings lower each layer's score
 - [Governance matrix](docs/governance-matrix.md): files required at each maturity stage
 - [Agent skill](packages/repokeel/SKILL.md): lanes and recipes for coding agents
@@ -33,4 +33,5 @@ node packages/cli/bin/repokeel.js audit --path /path/to/your/repo
 
 ## Optional
 
+- [Example library](examples/demo-lib/README.md): one exported function and its verified use
 - [Full context](llms-full.txt): package list and operating contracts in one file

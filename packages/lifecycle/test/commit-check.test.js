@@ -72,3 +72,13 @@ test('commit-check: detectCommitPolicy reads commitlint, package.json and the gu
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('commit-check: reports a placeholder without rewriting quoted text or identifiers', () => {
+  for (const msg of ['TODO', 'fix(parser): update', 'docs: TBD']) {
+    const [finding] = lintCommitMessage(msg, { conventional: msg.includes(':') });
+    assert.strictEqual(finding.id, 'COMMIT_PLACEHOLDER_SUBJECT');
+    assert.strictEqual(finding.severity, 'warning');
+  }
+  assert.deepStrictEqual(ids('fix(parser): keep "TODO" in parseValue()', { conventional: true }), []);
+  assert.deepStrictEqual(ids('fix(parser): update quoted values', { conventional: true }), []);
+});

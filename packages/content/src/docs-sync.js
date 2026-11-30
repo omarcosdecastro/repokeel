@@ -22,6 +22,7 @@ export function extractBloatedSections(readmeContent) {
   const sections = readmeContent.split(/\n(?=##\s+)/);
   const extracted = [];
   const processedSections = [];
+  const usedSlugs = new Set();
 
   for (const rawSection of sections) {
     const headingMatch = rawSection.match(/^##\s+([^\n]+)/);
@@ -39,7 +40,12 @@ export function extractBloatedSections(readmeContent) {
 
     const words = rawSection.trim().split(/\s+/).filter(Boolean);
     if (words.length > 250) {
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+      // Bound the filename even for headings made entirely of multi-byte characters.
+      const letters = title.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-');
+      const base = Array.from(letters.replace(/^-|-$/g, '')).slice(0, 48).join('') || 'section';
+      let slug = base;
+      for (let n = 2; usedSlugs.has(slug); n++) slug = `${base}-${n}`;
+      usedSlugs.add(slug);
       const docPath = `docs/${slug}.md`;
 
       extracted.push({

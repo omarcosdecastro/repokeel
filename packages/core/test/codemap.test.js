@@ -182,7 +182,7 @@ test('packages/core/codemap: inferCodemap scaffolds grounded starter map from ev
 
   const starter = inferCodemap(mockEvidence, process.cwd());
   assert.ok(starter.nodes.length >= 2);
-  assert.strictEqual(starter.flows.length, 3);
+  assert.deepEqual(starter.flows, []);
   assert.ok(starter.nodes.some(n => n.id === 'core'));
   assert.ok(starter.nodes.some(n => n.id === 'cli'));
 });
@@ -210,6 +210,7 @@ test('packages/core/codemap: checkCodemapStale detects changes against lock', ()
     const lock = buildCodemapLock(tmpDir, mapData, jsonText, htmlText);
 
     fs.writeFileSync(path.join(codemapDir, 'codemap.json'), jsonText, 'utf8');
+    fs.writeFileSync(path.join(codemapDir, 'codemap.html'), htmlText, 'utf8');
     fs.writeFileSync(path.join(codemapDir, 'codemap.lock'), JSON.stringify(lock, null, 2), 'utf8');
 
     // Initially fresh

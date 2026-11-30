@@ -21,18 +21,22 @@ test('projectCommands: real scripts only, right package manager', () => {
   assert.deepEqual(projectCommands({ scripts: { lint: 'eslint .', test: 'x' } }), ['npm install', 'npm test', 'npm run lint']);
   assert.deepEqual(projectCommands({ makeTargets: ['all', 'test', 'deploy'] }), ['make test']);
   assert.deepEqual(projectCommands({}), []);
+  assert.deepEqual(projectCommands({ packageManager: 'bun@1', scripts: { test: 'bun test' } }), ['bun install', 'bun run test']);
+  assert.deepEqual(projectCommands({ packageManager: 'other@1', scripts: { test: 'runner' } }), []);
+  assert.deepEqual(projectCommands({ scripts: { test: 'echo "Error: no test specified" && exit 1', build: [] } }), []);
 });
 
 test('lean AGENTS.md: under the line cap, evidence only, passes its own lint', () => {
   const md = getLeanAgentsTemplate({ name: 'demo', description: 'A demo.', scripts: { test: 'vitest' }, dirs: ['src', 'node_modules', '.git', 'docs'], hasDocs: true });
   assert.ok(md.split('\n').length < AGENTS_MAX_LINES);
   assert.match(md, /```bash\nnpm install\nnpm test\n```/);
-  assert.match(md, /`src\/`/);
+  assert.match(md, /From `package\.json`/);
+  assert.doesNotMatch(md, /## Layout|TODO|`src\/`/);
   assert.doesNotMatch(md, /node_modules|\.git\//);
   assert.deepEqual(lintAgentsMd(md), []);
   const empty = getLeanAgentsTemplate({ name: 'x' });
-  assert.match(empty, /TODO: list the exact build/);
-  assert.ok(ids(empty).includes('AGENTS_NO_COMMANDS'), 'a TODO is not a command');
+  assert.match(empty, /No build or test command was detected/);
+  assert.ok(ids(empty).includes('AGENTS_NO_COMMANDS'), 'missing command evidence still triggers an audit finding');
 });
 
 test('lintAgentsMd: length, byte cap, commands and local paths', () => {
@@ -53,6 +57,7 @@ test('Copilot file points to AGENTS.md and repeats are flagged', () => {
   const copilot = getCopilotInstructionsTemplate({ name: 'demo' });
   assert.match(copilot, /AGENTS\.md/);
   assert.deepEqual(lintCopilotInstructions(copilot, agents), []);
-  assert.deepEqual(lintCopilotInstructions(agents, agents).map((f) => f.id), ['COPILOT_REPEATS_AGENTS']);
+  const repeated = 'First project-specific instruction for the test runner.\nSecond project-specific instruction for release builds.\nThird project-specific instruction for the formatter.';
+  assert.deepEqual(lintCopilotInstructions(repeated, repeated).map((f) => f.id), ['COPILOT_REPEATS_AGENTS']);
   assert.deepEqual(lintCopilotInstructions('Root: ' + LINUX_FIXTURE, '').map((f) => f.id), ['AGENTS_LOCAL_PATH']);
 });

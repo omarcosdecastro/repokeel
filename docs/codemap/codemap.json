@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-11-30T01:32:38.957Z",
-  "generated_from_commit": "e7599b49e4568b508518c91218b3a894a42161f2",
+  "generated_at": "2026-11-30T06:11:14.996Z",
+  "generated_from_commit": "eba896fc9b1771cc3a435983cfd92cf764abf802",
   "scope": [],
   "boundaries": [
     {
@@ -12,13 +12,13 @@
   "nodes": [
     {
       "id": "cli",
-      "label": "Cli",
+      "label": "CLI",
       "kind": "controller",
       "boundary": "packages",
-      "path": "packages/cli/src/index.js",
-      "role": "RepoKeel CLI — Command-line interface for the Repository Operating System",
+      "path": "packages/cli",
+      "role": "Parse arguments and dispatch repository commands.",
       "entrypoints": [
-        "parseArgs"
+        "runCli"
       ],
       "tests": [
         "packages/cli/test/cli.test.js"
@@ -27,15 +27,15 @@
       "evidence": [
         {
           "path": "packages/cli/src/index.js",
-          "symbol": "parseArgs"
+          "symbol": "runCli"
         }
       ],
       "code_names": [],
       "aliases": [
         {
-          "word": "cli",
-          "source": "README",
-          "path": "README.md"
+          "word": "runCli",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -44,25 +44,27 @@
       "label": "Content",
       "kind": "shared",
       "boundary": "packages",
-      "path": "packages/content/src/index.js",
-      "role": "RepoKeel Content — README section contract, hub assembler, jargon filter, and docs synchronization",
-      "entrypoints": [],
+      "path": "packages/content",
+      "role": "Assemble the README from supplied project data.",
+      "entrypoints": [
+        "assembleReadme"
+      ],
       "tests": [
         "packages/content/test/content.test.js"
       ],
       "constraints": [],
       "evidence": [
         {
-          "path": "packages/content/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/content/src/assembler.js",
+          "symbol": "assembleReadme"
         }
       ],
       "code_names": [],
       "aliases": [
         {
-          "word": "content",
-          "source": "README",
-          "path": "README.md"
+          "word": "assembleReadme",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -71,27 +73,31 @@
       "label": "Core",
       "kind": "shared",
       "boundary": "packages",
-      "path": "packages/core/src/index.js",
-      "role": "RepoKeel Core — Evidence detection, repository audit engine, scoring, and plan assembly",
-      "entrypoints": [],
+      "path": "packages/core",
+      "role": "Collect project evidence, evaluate findings and plan updates.",
+      "entrypoints": [
+        "auditRepository"
+      ],
       "tests": [
         "packages/core/test/core.test.js"
       ],
       "constraints": [],
       "evidence": [
         {
-          "path": "packages/core/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/core/src/auditor.js",
+          "symbol": "auditRepository"
+        },
+        {
+          "path": "packages/core/src/planner.js",
+          "symbol": "planRepository"
         }
       ],
-      "code_names": [
-        "core"
-      ],
+      "code_names": [],
       "aliases": [
         {
-          "word": "core",
-          "source": "README",
-          "path": "README.md"
+          "word": "auditRepository",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -100,25 +106,27 @@
       "label": "Governance",
       "kind": "infra",
       "boundary": "packages",
-      "path": "packages/governance/src/index.js",
-      "role": "RepoKeel Governance — File matrix by maturity stage, templates and generators",
-      "entrypoints": [],
+      "path": "packages/governance",
+      "role": "Select and render governance documents for the requested stage.",
+      "entrypoints": [
+        "generateGovernanceFiles"
+      ],
       "tests": [
         "packages/governance/test/governance.test.js"
       ],
       "constraints": [],
       "evidence": [
         {
-          "path": "packages/governance/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/governance/src/writer.js",
+          "symbol": "generateGovernanceFiles"
         }
       ],
       "code_names": [],
       "aliases": [
         {
-          "word": "governance",
-          "source": "README",
-          "path": "README.md"
+          "word": "generateGovernanceFiles",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -127,25 +135,27 @@
       "label": "Identity",
       "kind": "ui",
       "boundary": "packages",
-      "path": "packages/identity/src/index.js",
-      "role": "RepoKeel Identity — Deterministic SVG generators (hero, proof-strip, section-rule) and theme extractor",
-      "entrypoints": [],
+      "path": "packages/identity",
+      "role": "Render repository graphics from supplied text and project evidence.",
+      "entrypoints": [
+        "renderHeroSvg"
+      ],
       "tests": [
         "packages/identity/test/identity.test.js"
       ],
       "constraints": [],
       "evidence": [
         {
-          "path": "packages/identity/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/identity/src/hero.js",
+          "symbol": "renderHeroSvg"
         }
       ],
       "code_names": [],
       "aliases": [
         {
-          "word": "identity",
-          "source": "README",
-          "path": "README.md"
+          "word": "renderHeroSvg",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -154,25 +164,31 @@
       "label": "Lifecycle",
       "kind": "infra",
       "boundary": "packages",
-      "path": "packages/lifecycle/src/index.js",
-      "role": "RepoKeel Lifecycle — GitHub Actions workflows, Renovate configuration, and Changesets integration",
-      "entrypoints": [],
+      "path": "packages/lifecycle",
+      "role": "Format pull request evidence and evaluate repository maintenance state.",
+      "entrypoints": [
+        "formatPrBody"
+      ],
       "tests": [
         "packages/lifecycle/test/lifecycle.test.js"
       ],
       "constraints": [],
       "evidence": [
         {
-          "path": "packages/lifecycle/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/lifecycle/src/merge-risk.js",
+          "symbol": "formatPrBody"
+        },
+        {
+          "path": "packages/lifecycle/src/workflows.js",
+          "symbol": "getCIWorkflow"
         }
       ],
       "code_names": [],
       "aliases": [
         {
-          "word": "lifecycle",
-          "source": "README",
-          "path": "README.md"
+          "word": "formatPrBody",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
@@ -181,10 +197,10 @@
       "label": "Presets",
       "kind": "shared",
       "boundary": "packages",
-      "path": "packages/presets/src/index.js",
-      "role": "RepoKeel Presets — Configuration blueprints: seed, library, app, monorepo, profile, docs",
+      "path": "packages/presets",
+      "role": "Select a repository blueprint and its default stage.",
       "entrypoints": [
-        "PRESETS"
+        "getPreset"
       ],
       "tests": [
         "packages/presets/test/presets.test.js"
@@ -193,28 +209,28 @@
       "evidence": [
         {
           "path": "packages/presets/src/index.js",
-          "symbol": "PRESETS"
+          "symbol": "getPreset"
         }
       ],
-      "code_names": [
-        "presets"
-      ],
+      "code_names": [],
       "aliases": [
         {
-          "word": "presets",
-          "source": "README",
-          "path": "README.md"
+          "word": "getPreset",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     },
     {
       "id": "skill",
-      "label": "Skill",
+      "label": "Agent skill",
       "kind": "shared",
       "boundary": "packages",
-      "path": "packages/repokeel/src/index.js",
-      "role": "RepoKeel Skill — Agent skill contracts, prompts, and recipes for AI pair programmers",
-      "entrypoints": [],
+      "path": "packages/repokeel",
+      "role": "Read the portable skill definition from the packaged Markdown file.",
+      "entrypoints": [
+        "getSkillDefinition"
+      ],
       "tests": [
         "packages/repokeel/test/skill.test.js"
       ],
@@ -222,17 +238,15 @@
       "evidence": [
         {
           "path": "packages/repokeel/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "symbol": "getSkillDefinition"
         }
       ],
-      "code_names": [
-        "skill"
-      ],
+      "code_names": [],
       "aliases": [
         {
-          "word": "skill",
-          "source": "README",
-          "path": "README.md"
+          "word": "getSkillDefinition",
+          "source": "docs",
+          "path": "docs/architecture.md"
         }
       ]
     }
@@ -240,23 +254,45 @@
   "edges": [
     {
       "from": "cli",
-      "to": "content",
-      "type": "calls",
-      "evidence": [
-        {
-          "path": "packages/cli/src/index.js",
-          "symbol": "parseArgs"
-        }
-      ]
-    },
-    {
-      "from": "content",
       "to": "core",
       "type": "calls",
       "evidence": [
         {
-          "path": "packages/content/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/cli/src/commands-project.js",
+          "symbol": "auditRepository(evidence,"
+        }
+      ]
+    },
+    {
+      "from": "core",
+      "to": "presets",
+      "type": "calls",
+      "evidence": [
+        {
+          "path": "packages/core/src/planner.js",
+          "symbol": "getPreset(options.preset"
+        }
+      ]
+    },
+    {
+      "from": "core",
+      "to": "identity",
+      "type": "calls",
+      "evidence": [
+        {
+          "path": "packages/core/src/planner.js",
+          "symbol": "renderHeroSvg({"
+        }
+      ]
+    },
+    {
+      "from": "core",
+      "to": "content",
+      "type": "calls",
+      "evidence": [
+        {
+          "path": "packages/core/src/planner.js",
+          "symbol": "assembleReadme({"
         }
       ]
     },
@@ -266,129 +302,78 @@
       "type": "calls",
       "evidence": [
         {
-          "path": "packages/core/src/index.js",
-          "symbol": "/**\n * @fileoverview"
+          "path": "packages/core/src/planner.js",
+          "symbol": "generateGovernanceFiles(stage,"
         }
       ]
     },
     {
-      "from": "governance",
-      "to": "identity",
-      "type": "calls",
-      "evidence": [
-        {
-          "path": "packages/governance/src/index.js",
-          "symbol": "/**\n * @fileoverview"
-        }
-      ]
-    },
-    {
-      "from": "identity",
+      "from": "cli",
       "to": "lifecycle",
       "type": "calls",
       "evidence": [
         {
-          "path": "packages/identity/src/index.js",
-          "symbol": "/**\n * @fileoverview"
-        }
-      ]
-    },
-    {
-      "from": "lifecycle",
-      "to": "presets",
-      "type": "calls",
-      "evidence": [
-        {
-          "path": "packages/lifecycle/src/index.js",
-          "symbol": "/**\n * @fileoverview"
-        }
-      ]
-    },
-    {
-      "from": "presets",
-      "to": "skill",
-      "type": "calls",
-      "evidence": [
-        {
-          "path": "packages/presets/src/index.js",
-          "symbol": "PRESETS"
+          "path": "packages/cli/src/commands-pr.js",
+          "symbol": "formatPrBody({"
         }
       ]
     }
   ],
   "flows": [
     {
-      "name": "Build and Verify",
-      "trigger": "Developer runs verification test suite",
+      "name": "Audit a repository",
+      "trigger": "repokeel audit --json",
       "steps": [
         "cli",
-        "content",
         "core"
       ],
-      "outcome": "All package tests pass with zero unverified claims"
+      "outcome": "A JSON scorecard lists findings for the target repository.",
+      "evidence": [
+        {
+          "path": "packages/cli/src/commands-project.js",
+          "symbol": "auditRepository(evidence,"
+        },
+        {
+          "path": "packages/cli/src/commands-project.js",
+          "symbol": "JSON.stringify(scorecard"
+        }
+      ]
     },
     {
-      "name": "Audit Repository Architecture",
-      "trigger": "Developer runs repokeel audit",
+      "name": "Preview a README",
+      "trigger": "repokeel apply --preview",
       "steps": [
         "cli",
-        "content",
         "core",
-        "governance"
+        "content"
       ],
-      "outcome": "Scorecard health report evaluated across all architectural layers"
+      "outcome": "The plan stages a README under .repokeel/preview/ for review.",
+      "evidence": [
+        {
+          "path": "packages/cli/src/commands-project.js",
+          "symbol": "applyPlan("
+        },
+        {
+          "path": "packages/core/src/planner.js",
+          "symbol": "assembleReadme({"
+        }
+      ]
     },
     {
-      "name": "Preflight Release Gate",
-      "trigger": "Release preparation via repokeel preflight",
+      "name": "Draft a pull request",
+      "trigger": "repokeel pr format",
       "steps": [
         "cli",
-        "content",
-        "core",
-        "governance",
-        "identity",
-        "lifecycle",
-        "presets",
-        "skill"
+        "lifecycle"
       ],
-      "outcome": "Hard gates evaluated and publication verdict granted"
+      "outcome": "A Markdown draft records supplied evidence and missing checks.",
+      "evidence": [
+        {
+          "path": "packages/cli/src/commands-pr.js",
+          "symbol": "formatPrBody({"
+        }
+      ]
     }
   ],
-  "mismatches": [
-    {
-      "word": "cli",
-      "code_name": "parseArgs",
-      "path": "packages/cli/src/index.js",
-      "node": "cli",
-      "change": "word"
-    },
-    {
-      "word": "content",
-      "code_name": "/**\n * @fileoverview",
-      "path": "packages/content/src/index.js",
-      "node": "content",
-      "change": "word"
-    },
-    {
-      "word": "governance",
-      "code_name": "/**\n * @fileoverview",
-      "path": "packages/governance/src/index.js",
-      "node": "governance",
-      "change": "word"
-    },
-    {
-      "word": "identity",
-      "code_name": "/**\n * @fileoverview",
-      "path": "packages/identity/src/index.js",
-      "node": "identity",
-      "change": "word"
-    },
-    {
-      "word": "lifecycle",
-      "code_name": "/**\n * @fileoverview",
-      "path": "packages/lifecycle/src/index.js",
-      "node": "lifecycle",
-      "change": "word"
-    }
-  ]
+  "mismatches": []
 }

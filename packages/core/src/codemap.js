@@ -1,6 +1,5 @@
 /**
  * @fileoverview Canonical Codemap Engine & Words vs Names Vocabulary Drift Detector
- * Adapted from the author's codemap agent skill (v0.1.0, MIT License, 2026-11-05)
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -13,7 +12,8 @@ import { execFileSync } from 'node:child_process';
 import { CODEMAP_HTML_TEMPLATE } from './codemap-template.js';
 import { computeCodemapLayout } from './codemap-layout.js';
 import { embedJsonSafe, renderCodemapHtml } from './codemap-render.js';
-import { sha256, computeNodeFingerprints, buildCodemapLock, checkCodemapStale } from './codemap-lock.js';
+import { sha256, computeNodeFingerprints, readCodemapRevision, buildCodemapLock, checkCodemapStale } from './codemap-lock.js';
+import { codemapFolder, readCodemapFile } from './codemap-storage.js';
 import { safePath } from './codemap-path.js';
 import { inferCodemap } from './codemap-infer.js';
 
@@ -23,17 +23,18 @@ export {
   renderCodemapHtml,
   sha256,
   computeNodeFingerprints,
+  readCodemapRevision,
   buildCodemapLock,
   checkCodemapStale,
   safePath,
   inferCodemap
 };
 
-export const CODEMAP_DIR = 'docs/codemap';
-export const CODEMAP_FILES = Object.freeze(['codemap.json', 'codemap.html', 'codemap.lock']);
+export { CODEMAP_DIR, CODEMAP_FILES, publishCodemap, codemapFolder, readCodemapFile } from './codemap-storage.js';
 
 export const EDGE_TYPES = Object.freeze([
   'imports',
+  'depends_on',
   'calls',
   'reads',
   'writes',
@@ -567,22 +568,16 @@ export function validateCodemap(data, repoDir) {
  * @returns {{ passed: boolean, findings: string[], metrics: object }}
  */
 export function auditCodemap(repoDir) {
-  const jsonPath = path.join(repoDir, CODEMAP_DIR, 'codemap.json');
   const findings = [];
-
-  if (!fs.existsSync(jsonPath)) {
-    return {
-      passed: true,
-      findings: [],
-      metrics: { exists: false }
-    };
-  }
-
+  let source;
   let data;
   try {
-    data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    const dir = codemapFolder(repoDir);
+    if (!fs.existsSync(dir)) return { passed: true, findings, metrics: { exists: false } };
+    source = readCodemapFile(dir, 'codemap.json');
+    data = JSON.parse(source);
   } catch (err) {
-    findings.push(`docs/codemap/codemap.json is malformed JSON: ${err.message}`);
+    findings.push(`Cannot read docs/codemap/codemap.json: ${err.message}`);
     return { passed: false, findings, metrics: { exists: true, valid: false } };
   }
 
@@ -593,7 +588,7 @@ export function auditCodemap(repoDir) {
     }
   }
 
-  const stale = checkCodemapStale(repoDir);
+  const stale = checkCodemapStale(repoDir, source);
   if (stale.stale) {
     findings.push(`Codemap is stale: ${stale.reason || 'code files changed since lock'}`);
   }
@@ -611,7 +606,7 @@ export function auditCodemap(repoDir) {
       exists: true,
       valid: val.ok,
       stale: stale.stale,
-      nodesCount: (data.nodes || []).length,
+      nodesCount: (data?.nodes || []).length,
       redWordsCount: Object.values(val.red || {}).flat().length,
       mismatchesCount: (val.ranked_mismatches || []).length
     }
