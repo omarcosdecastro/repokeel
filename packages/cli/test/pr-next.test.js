@@ -154,17 +154,36 @@ test('copied Python fallback agrees with the native CLI and bounds file and stdi
   if (havePython.error?.code === 'ENOENT') return t.skip('Python 3 is unavailable');
   assert.equal(havePython.status, 0, havePython.stderr);
   const { target, cli, python, write } = workbench(t);
-  for (const [snapshot, status] of [
-    [{ ...base, isDraft: true, mergeStateStatus: 'DRAFT' }, 0],
-    [{ ...base, mergeStateStatus: 'UNKNOWN' }, 0],
-    [{ ...base, mergeStateStatus: 'BEHIND' }, 1],
-    [{ state: 'OPEN', mergeable: 'CONFLICTING' }, 1]
+  for (const [snapshot, ruleId, status] of [
+    [{ ...base, isDraft: true, mergeStateStatus: 'DRAFT', reviewDecision: 'REVIEW_REQUIRED' }, 'draft-ready', 0],
+    [{ ...base, mergeStateStatus: 'UNKNOWN' }, 'merge-state-unknown', 0],
+    [{ ...base, mergeStateStatus: 'BEHIND', reviewDecision: 'REVIEW_REQUIRED' }, 'branch-behind', 1],
+    [{ state: 'OPEN', mergeable: 'CONFLICTING' }, 'merge-conflict', 1]
   ]) {
     const input = JSON.stringify(snapshot);
     write('pr.json', input);
     const native = readDecision(cli(['--input', 'pr.json']), status);
+    assert.equal(native.ruleId, ruleId);
     assert.deepEqual(readDecision(python('pr.json'), status), native);
     assert.deepEqual(readDecision(python('-', [], input), status), native);
+  }
+  const optionInput = JSON.stringify({
+    ...base,
+    comments: ['acting-user', 'custom-app', 'other-app'].map((login) => ({
+      author: { login }, createdAt: '2026-11-28T11:00:00Z', body: 'Please revise'
+    }))
+  });
+  write('pr.json', optionInput);
+  const options = ['--me', 'acting-user', '--bot', 'custom-app', '--bot', 'other-app'];
+  assert.equal(readDecision(python('pr.json'), 1).ruleId, 'feedback-open');
+  assert.equal(readDecision(python('pr.json', options), 0).ruleId, 'pr-ready');
+  assert.equal(readDecision(python('-', options, optionInput), 0).ruleId, 'pr-ready');
+  for (const flag of ['--me', '--bot']) {
+    const error = new RegExp(`argument ${flag}: expected a non-blank value`);
+    for (const invalid of [[`${flag}=`], [flag, ''], [flag, ' \t'], [`${flag}=`, flag, 'example']]) {
+      badInput(python('pr.json', invalid), error);
+      badInput(python('-', invalid, optionInput), error);
+    }
   }
   const prefix = Buffer.from('{"state":"OPEN"}');
   const full = Buffer.alloc(MAX_INPUT_BYTES, 32);

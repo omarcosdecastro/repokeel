@@ -34,12 +34,12 @@ function expected({ state, escalation, atCap, conflict, failedChecks, feedback, 
   if (!snapshotComplete) return ['snapshot-incomplete', 'wait'];
   if (checks === 'unknown') return ['checks-unknown', 'wait'];
   if (review === 'unknown') return ['review-unknown', 'wait'];
+  if (merge === 'behind') return ['branch-behind', 'update-branch'];
+  if (merge === 'draft') return ['draft-ready', 'ready'];
   if (review === 'required') return ['review-required', 'wait'];
   if (merge === 'blocked') return ['branch-blocked', 'wait'];
   if (merge === 'unstable') return ['branch-unstable', 'wait'];
   if (merge === 'unknown') return ['merge-state-unknown', 'wait'];
-  if (merge === 'behind') return ['branch-behind', 'update-branch'];
-  if (merge === 'draft') return ['draft-ready', 'ready'];
   assert.equal(merge, 'clear');
   return ['pr-ready', 'ready'];
 }
@@ -119,7 +119,10 @@ print(json.dumps({"pairs": pairs, "decisions": decisions}))
   });
   assert.equal(result.status, 0, result.error?.message || result.stderr);
   const { pairs, decisions } = JSON.parse(result.stdout);
-  assert.deepEqual(pairs, combinations.map(expected));
+  assert.equal(pairs.length, combinations.length);
+  for (const [index, facts] of combinations.entries()) {
+    assert.deepEqual(pairs[index], expected(facts), JSON.stringify(facts));
+  }
   assert.equal(decisions.length, cases.length);
   for (const [index, { name, snapshot, opts }] of cases.entries()) {
     assert.deepEqual(decisions[index], decidePrNextStep(snapshot, opts), name);

@@ -274,13 +274,19 @@ def count_option(raw):
     raise argparse.ArgumentTypeError("expected a nonnegative safe integer")
 
 
+def nonblank_option(raw):
+    if not raw.strip():
+        raise argparse.ArgumentTypeError("expected a non-blank value")
+    return raw
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pr_json", help="file with gh pr view --json output (max 2 MiB), or - for stdin")
-    ap.add_argument("--me", default="", help="login whose events are not reviews (default: the PR author)")
+    ap.add_argument("--me", type=nonblank_option, help="login whose events are not reviews (default: the PR author)")
     ap.add_argument("--cap", type=count_option, default=3, help="pushes since the last human event before asking (default 3)")
     ap.add_argument("--pushes", type=count_option, help="fix pushes this loop made on the open problem (overrides the count)")
-    ap.add_argument("--bot", action="append", default=[], help="extra bot or app login (repeatable)")
+    ap.add_argument("--bot", type=nonblank_option, action="append", default=[], help="extra bot or app login (repeatable)")
     args = ap.parse_args(argv)
     if args.cap < 1 or (args.pushes is not None and args.pushes < 0):
         print("error: --cap must be at least 1 and --pushes at least 0", file=sys.stderr)
@@ -295,7 +301,7 @@ def main(argv=None) -> int:
     except (OSError, ValueError, RecursionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
-    result = decide(pr, args.me, args.cap, args.pushes, frozenset(args.bot))
+    result = decide(pr, args.me or "", args.cap, args.pushes, frozenset(args.bot))
     print(json.dumps(result))
     return 0 if result["action"] in ("stop", "wait", "ready") else 1
 

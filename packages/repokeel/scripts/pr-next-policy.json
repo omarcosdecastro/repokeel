@@ -26,12 +26,12 @@
     { "id": "snapshot-incomplete", "when": { "snapshotComplete": false }, "action": "wait", "reason": "the PR snapshot is incomplete or malformed" },
     { "id": "checks-unknown", "when": { "checks": "unknown" }, "action": "wait", "reason": "the PR check status is missing or unknown" },
     { "id": "review-unknown", "when": { "review": "unknown" }, "action": "wait", "reason": "the PR review decision is unknown" },
+    { "id": "branch-behind", "when": { "merge": "behind" }, "action": "update-branch", "reason": "the branch is behind its base" },
+    { "id": "draft-ready", "when": { "merge": "draft" }, "action": "ready", "reason": "draft: mark ready only when the user asks" },
     { "id": "review-required", "when": { "review": "required" }, "action": "wait", "reason": "waiting for a required review" },
     { "id": "branch-blocked", "when": { "merge": "blocked" }, "action": "wait", "reason": "GitHub reports that merging is blocked" },
     { "id": "branch-unstable", "when": { "merge": "unstable" }, "action": "wait", "reason": "GitHub reports non-passing commit status" },
     { "id": "merge-state-unknown", "when": { "merge": "unknown" }, "action": "wait", "reason": "GitHub has no confirmed merge state" },
-    { "id": "branch-behind", "when": { "merge": "behind" }, "action": "update-branch", "reason": "the branch is behind its base" },
-    { "id": "draft-ready", "when": { "merge": "draft" }, "action": "ready", "reason": "draft: mark ready only when the user asks" },
     { "id": "pr-ready", "when": { "merge": "clear" }, "action": "ready", "reason": "branch rules and humans merge" }
   ]
 }
