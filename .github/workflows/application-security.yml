@@ -57,7 +57,7 @@ jobs:
       - name: Load the pinned RepoKeel summary reader outside the application checkout
         working-directory: ${{ runner.temp }}
         env:
-          REPOKEEL_REVISION: 9b9ee42b9bfb144f82d3f57a83cd4a5641e926cf
+          REPOKEEL_REVISION: 1455405ebf1f81fe220e42442ed271b42dd36142
         shell: bash
         run: |
           git init -q repokeel-summary
@@ -65,20 +65,29 @@ jobs:
           git -C repokeel-summary checkout --quiet --detach "$REPOKEEL_REVISION"
       - name: Summarize the local CodeQL report
         working-directory: ${{ runner.temp }}/repokeel-summary
+        env:
+          REVIEWED_SET_SHA256: ${{ vars.REPOKEEL_CODEQL_BASELINE_SHA256 }}
         shell: bash
         run: |
           node --input-type=module <<'JS'
+          import { createHash } from 'node:crypto';
           import { appendFileSync } from 'node:fs';
           import { readCheckedBytes } from './packages/core/src/readme-file.js';
           import { summarizeSarif } from './packages/cli/src/security-sarif.js';
-          import { matchesCodeqlBaseline } from './packages/cli/src/codeql-baseline.js';
+          import { codeqlCandidate, matchesCodeqlBaseline } from './packages/cli/src/codeql-baseline.js';
 
           try {
             const bytes = readCheckedBytes(process.env.RUNNER_TEMP, 'repokeel-codeql-results/javascript.sarif', 8 * 1024 * 1024, true);
             const sarif = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
             const report = summarizeSarif(sarif);
-            const compare = process.env.GITHUB_REPOSITORY === 'omarcosdecastro/repokeel';
-            const baseline = compare ? (matchesCodeqlBaseline(sarif) ? 'match' : 'mismatch') : 'not applicable';
+            let baseline = 'not applicable';
+            if (process.env.GITHUB_REPOSITORY === 'omarcosdecastro/repokeel') {
+              baseline = matchesCodeqlBaseline(sarif) ? 'match' : 'mismatch';
+            } else if (process.env.REVIEWED_SET_SHA256) {
+              const candidate = codeqlCandidate(sarif, report);
+              const digest = createHash('sha256').update(JSON.stringify(candidate)).digest('hex');
+              baseline = digest === process.env.REVIEWED_SET_SHA256 ? 'match' : 'mismatch';
+            }
             const lines = [
               '### CodeQL JavaScript and TypeScript',
               `SARIF status: ${report.status}. Runs: ${report.runs.total}.`,
@@ -93,7 +102,7 @@ jobs:
             console.log(`Reviewed finding identities: ${baseline}`);
             if (report.status !== 'reported' || baseline === 'mismatch') process.exitCode = 1;
           } catch {
-            console.error('Expected a readable inline CodeQL SARIF report within the 8 MiB limit.');
+            console.error('Could not validate the CodeQL report or its finding identities.');
             process.exitCode = 1;
           }
           JS

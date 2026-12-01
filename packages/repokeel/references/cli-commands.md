@@ -148,7 +148,7 @@ The native check reads committed GitHub Actions workflows and action manifests. 
 
 ### Scanner reports
 
-For JavaScript or TypeScript source, eligible projects can opt into GitHub CodeQL. CodeQL performs the analysis on a GitHub-hosted runner. The workflow keeps raw SARIF on the runner and publishes counts and a baseline verdict. RepoKeel requires an exact match to its two reviewed findings. Copied workflows report counts for other repositories. [Workflow](../../../.github/workflows/application-security.yml) · [Setup and eligibility](../../../docs/security-reports.md#scan-javascript-or-typescript-with-codeql)
+For JavaScript or TypeScript source, eligible projects can opt into GitHub CodeQL. CodeQL performs the analysis on a GitHub-hosted runner. The workflow keeps raw SARIF on the runner and publishes counts and a baseline verdict. RepoKeel requires an exact match to its two reviewed findings. Other projects can set `REPOKEEL_CODEQL_BASELINE_SHA256` in copied workflows or use `security summarize --baseline FILE` in their own CI. [Workflow](../../../.github/workflows/application-security.yml) · [Setup and eligibility](../../../docs/security-reports.md#scan-javascript-or-typescript-with-codeql)
 
 For an existing private SARIF 2.1.0 report, run `security summarize --path DIR --file REPORT [--json]`. Give the report filename relative to its private directory. The command prints counts and a SHA-256 digest. It records `localAnalysis: NOT_RUN` because it reads the report without invoking a scanner. Record the scanner version, configuration and scanned commit separately. [Security report guide](../../../docs/security-reports.md#read-the-report)
 

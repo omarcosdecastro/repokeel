@@ -25,9 +25,53 @@ To enable the same job in an eligible project, copy the [application security wo
 
 In RepoKeel, a successful run must match the two reviewed findings by rule, repository-relative file and CodeQL location fingerprints. The check accepts a change in result order. A replacement, duplicate, missing record or unreadable report fails the job. The log and job summary show the verdict without printing individual findings.
 
-To review a mismatch, reproduce the scan privately on the same revision and compare each finding with the reviewed code. If the change is intended, review the matcher update and pin the workflow reader to the reviewed commit. The workflow never learns new findings from a PR scan. Copies in other repositories keep the aggregate report and display the RepoKeel-specific baseline as inapplicable. For a different scanner or language, use the existing-report procedure below.
+To review a mismatch, reproduce the scan privately on the same revision and compare each finding with the reviewed code. If the change is intended, review the matcher update and pin the workflow reader to the reviewed commit. The workflow never learns new findings from a PR scan. Copies in other repositories report counts by default and can enforce their own reviewed set. For a different scanner or language, use the existing-report procedure below.
 
 The integration runs on a GitHub-hosted runner and uses the JavaScript/TypeScript analyzer without a build step. This public MIT-licensed repository fits the open-source use case in the CodeQL CLI terms. For another repository, check GitHub Code Security availability and the terms that apply to your organization before enabling the workflow. CodeQL has its own license. [GitHub code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/code-scanning-with-codeql) · [CodeQL CLI terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md)
+
+### Require your own reviewed CodeQL baseline in CI
+
+For JavaScript/TypeScript projects, opt in with `security summarize --baseline FILE`. The gate accepts a single complete inline CodeQL run. It resolves ungrouped `js/` rules and grouped rules from `codeql/javascript-queries`. Configure the scanner language, suite, version and source revision in trusted CI. The report alone cannot establish scan coverage, particularly when it has no findings.
+
+Generate a candidate privately from a known base scan. Inspect the raw findings and the affected code with an independent reviewer. Keep both the candidate and the accepted file private. The command reads the report and prints only the schema and digests. It does not write or approve a baseline.
+
+```sh
+umask 077
+repokeel security summarize --path "$private_dir" --file base.sarif --candidate-digests > "$private_dir/candidate.json"
+```
+
+The JSON object has exactly two fields. `schema` must equal `repokeel-codeql-js-baseline-v1`. Each entry in `digests` is the lowercase SHA-256 of the UTF-8 JSON array `[ruleId, relativeFileURI, primaryLocationLineHash, primaryLocationStartColumnFingerprint]`, serialized without whitespace. Order is immaterial. Repeated identities retain their multiplicity. Use `{"schema":"repokeel-codeql-js-baseline-v1","digests":[]}` to require zero findings. Digests can be compared against guessed identities. Store the accepted file in a protected private repository or equivalent private, versioned storage.
+
+After the existing CodeQL analysis step, run the following in a trusted CI job. Provision `REPOKEEL_CLI` as the absolute path to the installed CLI from an independently reviewed, full commit SHA that includes this feature. Provision `POLICY_CHECKOUT` as a separate checkout of your private policy repository at the approved, immutable base revision. Use read-only access for that checkout. The analyzed pull request must not control either revision, the job definition, or the comparison directory.
+
+```sh
+set -eu
+umask 077
+private_dir=$(mktemp -d)
+trap 'rm -rf "$private_dir"' EXIT
+cp "$RUNNER_TEMP/repokeel-codeql-results/javascript.sarif" "$private_dir/current.sarif"
+cp "$POLICY_CHECKOUT/reviewed-codeql.json" "$private_dir/reviewed.json"
+node "$REPOKEEL_CLI" security summarize --path "$private_dir" \
+  --file current.sarif --baseline reviewed.json
+```
+
+Make the job a required check. Its public output contains aggregate counts, the report digest and the comparison verdict. Keep raw reports and baselines out of uploaded artifacts and logs. Exit 0 means an exact match. Exit 1 means an identity was added, removed, replaced or its count changed. Exit 2 means the check could not validate the input. Investigate changes privately. Update the accepted baseline through independent review. Never generate an accepted baseline in a PR job. A matching scan does not approve a PR.
+
+### Enable the check in a copied GitHub workflow
+
+After reviewing the baseline privately, compute its set digest with Node.js:
+
+```sh
+node --input-type=module - "$private_dir/reviewed.json" <<'JS'
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+const { schema, digests } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const reviewed = JSON.stringify({ schema, digests: digests.sort() });
+console.log(createHash('sha256').update(reviewed).digest('hex'));
+JS
+```
+
+Set the repository Actions variable `REPOKEEL_CODEQL_BASELINE_SHA256` to the printed digest and copy the workflow with its pinned reader. The digest covers every finding and its multiplicity. The reviewed file can stay private. A mismatch fails the check. An unset variable selects aggregate reporting in downstream repositories. Restrict changes to Actions variables and the workflow, and require its check on the protected branch.
 
 ### Inspect findings from a hosted run
 
