@@ -237,3 +237,27 @@ test('detector: author comes from package.json or LICENSE', async () => {
     assert.strictEqual((await detectProject(dir)).author, 'Alan Turing');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('diagram descriptions and link labels use text outside quoted tag attributes', () => {
+  const diagram = '~~~mermaid\nflowchart LR\nA --> B\n~~~\n\n';
+  const wrapper = '<span title="lower > upper"></span>';
+  assert.ok(ids(diagram + wrapper).includes('README_DIAGRAM_TEXT_REVIEW'));
+  assert.ok(!ids(diagram + '0 < lower > 0').includes('README_DIAGRAM_TEXT_REVIEW'));
+  const image = '<a href="guide.md"><img src="guide.svg" alt="">';
+  assert.ok(ids(image + wrapper + '</a>').includes('README_ICON_LINK_LABEL'));
+  assert.ok(!ids(image + '0 < limit > 0</a>').includes('README_ICON_LINK_LABEL'));
+});
+
+test('only visible prose in a wrapped inline element describes a diagram', () => {
+  const diagram = '~~~mermaid\nflowchart LR\nA --> B\n~~~\n';
+  const tag = '<span title="lower > upper\nrange used by the index">';
+  assert.ok(ids(diagram + tag + '</span>').includes('README_DIAGRAM_TEXT_REVIEW'));
+  assert.ok(!ids(diagram + tag + 'Data flows from A to B.</span>').includes('README_DIAGRAM_TEXT_REVIEW'));
+});
+
+test('the first screen counts inline prose and ignores hidden attributes and heading text', () => {
+  const title = '<span title="first > five hidden words inside the attribute\ncontinued">';
+  assert.equal(firstScreenHasSentence(('# Tool\n\nRead ' + title + '</span>').split('\n')), false);
+  assert.equal(firstScreenHasSentence(('# Tool\n\nRead ' + title + 'the files from this folder.</span>').split('\n')), true);
+  assert.equal(firstScreenHasSentence(['<h1 title="first > second">Five words inside a heading only</h1>']), false);
+});

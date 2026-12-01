@@ -5,6 +5,7 @@
  * License: MIT
  */
 
+import { visibleHtmlText } from './markdown-html-text.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isEscaped } from './markdown-gfm.js';
@@ -103,7 +104,7 @@ export function scanImages(lines, rawHtml) {
           anchor.start = image.end;
         }
         parts.push(text.slice(anchor.start, index));
-        const visibleLabel = parts.join('').replace(/<[^>]*>/g, '').trim();
+        const visibleLabel = visibleHtmlText(parts.join('')).trim();
         if (!hasLabel(visibleLabel) && !hasLabel(anchor.label)) {
           for (const { item } of anchor.images) item.onlyLinkLabel = true;
           imageLinks.push({ line: anchor.line, labelled: anchor.images.some(({ item }) => !item.decorative && hasLabel(item.alt)) });

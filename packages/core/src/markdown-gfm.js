@@ -7,6 +7,9 @@
  * License: MIT
  */
 
+import { htmlTokens, isEscaped, visibleHtmlText } from './markdown-html-text.js';
+
+export { isEscaped };
 export const ALERT_TYPES = new Set(['NOTE', 'TIP', 'IMPORTANT', 'WARNING', 'CAUTION']);
 // GitHub docs: "limit them to one or two per article" and "avoid placing alerts consecutively".
 export const MAX_ALERTS = 2;
@@ -16,31 +19,29 @@ const FENCE = /^( {0,3})(`{3,}|~{3,})(.*)$/;
 const HTML_BLOCK_OPEN = /^ {0,3}<\/?(div|p|center|table|tr|td|th|section|details|summary|h[1-6]|ul|ol|li|nav|header|footer|picture)(\s|\/?>|$)/i;
 const MD_SYNTAX = /\*\*[^*\s][^*]*\*\*|!?\[[^\[\]]+\]\([^)\s]+\)/;
 
-export function isEscaped(text, index) {
-  let cursor = index - 1;
-  while (text[cursor] === '\\') cursor--;
-  return (index - cursor) % 2 === 0;
+/** Map single-line backtick openers to the end of the next run of equal width. */
+function inlineCodeEnds(line) {
+  const ticks = [...line.matchAll(/`+/g)];
+  const nextByWidth = new Map();
+  const ends = new Map();
+  for (const tick of ticks.reverse()) {
+    const width = tick[0].length;
+    const next = nextByWidth.get(width);
+    if (next !== undefined && !isEscaped(line, tick.index)) ends.set(tick.index, next + width);
+    nextByWidth.set(width, tick.index);
+  }
+  return ends;
 }
 
 /** Blanks single-line code spans without changing column positions. */
 export function maskInlineCode(line) {
-  const ticks = [...line.matchAll(/`+/g)];
-  if (!ticks.length) return line;
-  const nextByWidth = new Map();
-  const closesAt = new Map();
-  for (const tick of ticks.reverse()) {
-    const width = tick[0].length;
-    closesAt.set(tick.index, nextByWidth.get(width));
-    nextByWidth.set(width, tick.index);
-  }
+  if (!line.includes('`')) return line;
+  const ends = inlineCodeEnds(line);
   let cursor = 0;
   const pieces = [];
-  for (const tick of ticks.reverse()) {
-    if (tick.index < cursor || isEscaped(line, tick.index)) continue;
-    const close = closesAt.get(tick.index);
-    if (close === undefined) continue;
-    const end = close + tick[0].length;
-    pieces.push(line.slice(cursor, tick.index), ' '.repeat(end - tick.index));
+  for (const [start, end] of [...ends].reverse()) {
+    if (start < cursor) continue;
+    pieces.push(line.slice(cursor, start), ' '.repeat(end - start));
     cursor = end;
   }
   return cursor ? pieces.join('') + line.slice(cursor) : line;
@@ -53,6 +54,37 @@ export function rawHtmlLines(lines) {
     else if (HTML_BLOCK_OPEN.test(line)) inHtml = true;
     return inHtml;
   });
+}
+
+/** Project contiguous paragraphs, optionally restricted to raw HTML blocks. */
+export function projectTextLines(lines, { include, omitHeadings = false } = {}) {
+  const result = lines.slice();
+  for (let start = 0; start < lines.length; start++) {
+    if (!lines[start].trim() || (include && !include[start])) continue;
+    let end = start + 1;
+    while (end < lines.length && lines[end].trim() && (!include || include[end])) end++;
+    const source = lines.slice(start, end).join('\n');
+    if (!source.includes('<')) { start = end - 1; continue; }
+    const block = visibleHtmlText(source, undefined, omitHeadings).split('\n');
+    for (let i = start; i < end; i++) result[i] = block[i - start];
+    start = end - 1;
+  }
+  return result;
+}
+
+// A paragraph can wrap a quoted HTML attribute across lines. Keep every offset
+// when masking its tags so comments still select the corresponding source text.
+function paragraphTagMask(lines, start, end, rawHtml) {
+  const block = lines.slice(start, end).join('\n');
+  if (!block.includes('<!--')) return [];
+  const pieces = [];
+  let cursor = 0;
+  for (const token of htmlTokens(block, rawHtml ? undefined : inlineCodeEnds(block))) {
+    if (token.kind !== 'tag') continue;
+    pieces.push(block.slice(cursor, token.start), block.slice(token.start, token.end).replace(/[^\n]+/g, chars => ' '.repeat(chars.length)));
+    cursor = token.end;
+  }
+  return cursor ? (pieces.join('') + block.slice(cursor)).split('\n') : [];
 }
 
 function stripQuotes(line) {
@@ -79,6 +111,10 @@ export function scanFences(md, onTopLevelLine, containerLine = stripQuotes) {
   let open = null;
   let inComment = false;
   let inHtml = false;
+  const hasComments = lines.some(line => line.includes('<!--'));
+  let paragraphStart = 0;
+  let paragraphEnd = 0;
+  let tagMask = [];
   const containers = {};
   lines.forEach((line, i) => {
     const quoted = containerLine(line, containers, Boolean(open));
@@ -106,14 +142,34 @@ export function scanFences(md, onTopLevelLine, containerLine = stripQuotes) {
     // HTML comments can include entire examples, including fence delimiters.
     let cursor = 0;
     const segments = [];
-    const markers = line.includes('<!--') && !inComment ? maskInlineCode(line) : line;
-    for (const marker of markers.matchAll(/<!--|-->/g)) {
-      if (!inComment && marker[0] === '<!--' && !isEscaped(line, marker.index)) {
-        segments.push(line.slice(cursor, marker.index));
-        inComment = true;
-      } else if (inComment && marker[0] === '-->') {
-        cursor = marker.index + marker[0].length;
-        inComment = false;
+    if (inComment) {
+      const close = line.indexOf('-->');
+      if (close === -1) {
+        inHtml = false;
+        return;
+      }
+      cursor = close + 3;
+      inComment = false;
+    }
+    if (hasComments && i >= paragraphEnd && line.includes('<')) {
+      const rawHtml = inHtml || HTML_BLOCK_OPEN.test(line);
+      paragraphStart = i;
+      paragraphEnd = i + 1;
+      while (paragraphEnd < lines.length && lines[paragraphEnd].trim()) {
+        // Fences interrupt Markdown paragraphs. Inside a raw block their text is literal.
+        if (!rawHtml && /^(?:[ \t>]*(?:[-+*]|\d+[.)])?[ \t]*)(?:`{3,}|~{3,})/.test(lines[paragraphEnd])) break;
+        paragraphEnd++;
+      }
+      tagMask = paragraphTagMask(lines, paragraphStart, paragraphEnd, rawHtml);
+    }
+    const rest = (tagMask[i - paragraphStart] ?? line).slice(cursor);
+    if (rest.includes('<!--')) {
+      const offset = cursor;
+      for (const token of htmlTokens(rest, inlineCodeEnds(rest))) {
+        if (token.kind !== 'comment') continue;
+        segments.push(line.slice(cursor, offset + token.start));
+        inComment = !token.closed;
+        cursor = offset + token.end;
       }
     }
     if (!inComment) segments.push(line.slice(cursor));
@@ -131,10 +187,10 @@ export function scanFences(md, onTopLevelLine, containerLine = stripQuotes) {
  * @returns {string}
  */
 export function githubSlug(text) {
-  const rendered = String(text)
+  const heading = String(text);
+  const rendered = visibleHtmlText(heading, inlineCodeEnds(heading))
     .replace(/!\[([^\[\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\[([^\[\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<[^>]+>/g, '')
     .replace(/[`*~]/g, '')
     .replace(/(^|\s)_+|_+(?=\s|$)/g, '$1')
     .trim();
@@ -238,8 +294,8 @@ export function lintGfm(md, opts = {}) {
   // `<div align="center">` followed directly by `**bold**` or `[link](x)` shows the asterisks and brackets.
   const literal = [];
   const html = rawHtmlLines(lines);
-  lines.forEach((line, i) => {
-    if (html[i] && MD_SYNTAX.test(line.replace(/<[^>]*>/g, ''))) literal.push(i + 1);
+  projectTextLines(lines, { include: html }).forEach((line, i) => {
+    if (html[i] && MD_SYNTAX.test(line)) literal.push(i + 1);
   });
   if (literal.length) {
     findings.push(finding('MD_HTML_BLOCK_MARKDOWN', 'warning', 'Markdown GitHub will show as plain text',

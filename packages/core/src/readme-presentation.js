@@ -4,7 +4,7 @@
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
  */
-import { isEscaped, maskInlineCode, rawHtmlLines, scanFences } from './markdown-gfm.js';
+import { isEscaped, maskInlineCode, projectTextLines, rawHtmlLines, scanFences } from './markdown-gfm.js';
 import { firstScreenHasSentence } from './readme-quality.js';
 import { LOCALIZED_HEADINGS } from '@repokeel/content';
 
@@ -41,7 +41,7 @@ function readStructure(content) {
     openSections.push(heading);
   }
   // Markdown inside raw HTML blocks is literal text on GitHub, not a link or heading.
-  const readerLines = lines.map((line, i) => html[i] ? line.replace(/<[^>]*>/g, '') : line);
+  const readerLines = projectTextLines(lines);
   const bodyMarkers = readerLines.map(line => !/^\s*[#<]/.test(line) && /\p{L}/u.test(line));
   for (const heading of headings) {
     for (let i = heading.line; i < heading.body; i++) bodyMarkers[i] = false;
