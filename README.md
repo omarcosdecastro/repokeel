@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### Use with a coding agent
 
-From your project root, preview the optional skill entries for Codex and Claude Code. When the preview looks right, run the command again with `--yes` to write the files.
+From your project root, preview the skill files. [Choose your coding assistant](docs/project-integration.md#preview-and-install-the-project-skill), or [hand off a review to a bot](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). Add `--yes` after reviewing the preview.
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \

@@ -12,11 +12,28 @@ import { randomUUID } from 'node:crypto';
 const checkout = ['tools', 'repokeel'];
 const skillDirectory = [...checkout, 'packages', 'repokeel'];
 const cliDirectory = [...checkout, 'packages', 'cli', 'bin'];
+const readmeCheckDirectory = [...checkout, 'bin'];
 const skillFile = 'SKILL.md';
-const hostFolders = { codex: '.agents', claude: '.claude' };
+const cliFile = 'repokeel.js';
+const readmeCheckFile = 'readme-check.mjs';
 const adapterName = 'repokeel-project';
 const canonicalSkill = [...skillDirectory, skillFile].join('/');
-const canonicalCli = [...cliDirectory, 'repokeel.js'].join('/');
+const canonicalCli = [...cliDirectory, cliFile].join('/');
+const canonicalReadmeCheck = [...readmeCheckDirectory, readmeCheckFile].join('/');
+
+const sharedHosts = ['codex', 'antigravity', 'gemini', 'opencode', 'hermes', 'openclaw', 'shared'];
+const hostFolders = new Map([
+  ...sharedHosts.map((host) => [host, ['.agents']]),
+  ['claude', ['.claude']],
+  ['cursor', ['.cursor']],
+  ['grok', ['.grok']],
+  ['copilot', ['.github']]
+]);
+const allFolders = [...new Set([...hostFolders.values()].flat())];
+export const DEFAULT_PROJECT_HOST = 'both';
+hostFolders.set(DEFAULT_PROJECT_HOST, [...hostFolders.get('codex'), ...hostFolders.get('claude')]);
+hostFolders.set('all', allFolders);
+export const PROJECT_HOSTS = Object.freeze([...hostFolders.keys()]);
 
 const adapter = Buffer.from(`---
 name: repokeel-project
@@ -34,7 +51,8 @@ X/Twitter: @oMarcosdeCastro
 
 1. Follow this project's repository instructions and work from its root.
 2. Read the [pinned RepoKeel skill](../../../${canonicalSkill}) and resolve its references from that file's directory. If the checkout is missing, ask the user to initialize the recorded submodule.
-3. With the CLI workspace dependencies in place, run \`node ${canonicalCli} audit --path .\` for a read-only audit.
+3. Run \`node ${canonicalReadmeCheck} --path .\` for a read-only README check without installing dependencies.
+4. With the CLI workspace dependencies in place, you can run \`node ${canonicalCli} audit --path .\` for a broader read-only audit.
    In the pinned skill's recipes, replace \`repokeel\` with \`node ${canonicalCli}\`.
    Use the pinned skill's preview and approval steps before repo changes.
 `);
@@ -106,7 +124,8 @@ function checkSource(project, checkoutDir) {
   if (path.relative(expected, checkoutDir)) {
     throw new Error('Run the installer from the RepoKeel checkout at tools/repokeel inside the selected project.');
   }
-  for (const [directory, file] of [[skillDirectory, skillFile], [cliDirectory, 'repokeel.js']]) {
+  const files = [[skillDirectory, skillFile], [readmeCheckDirectory, readmeCheckFile], [cliDirectory, cliFile]];
+  for (const [directory, file] of files) {
     if (!enterProjectPath(project, directory) || !entryStat(file)?.isFile()) {
       throw new Error(`Expected a regular file at ${[...directory, file].join('/')} in the pinned checkout.`);
     }
@@ -166,15 +185,14 @@ function reportConflict(relative, reason = 'destination already exists with diff
   console.error(`  conflict ${relative} (${reason})`);
 }
 
-export function installProjectSkill({ projectPath, host, write, checkoutDir }) {
+export function installProjectSkill({ projectPath, host = DEFAULT_PROJECT_HOST, write, checkoutDir }) {
   const originalCwd = process.cwd();
   try {
     const project = selectProject(projectPath);
     checkSource(project, checkoutDir);
     console.log(`RepoKeel project skill plan\nSource: ${canonicalSkill}`);
-    const hosts = host === 'both' ? Object.keys(hostFolders) : [host];
-    const plans = hosts.map((selected) => {
-      const components = [hostFolders[selected], 'skills', adapterName];
+    const plans = hostFolders.get(host).map((folder) => {
+      const components = [folder, 'skills', adapterName];
       const relative = [...components, skillFile].join('/');
       try {
         const status = enterProjectPath(project, components) ? adapterState() : 'create';

@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### 코딩 에이전트와 함께 사용하기
 
-Codex와 Claude Code의 스킬 연동은 선택 사항입니다. 프로젝트 루트에서 연동 파일을 미리 확인하고, 같은 명령에 `--yes`를 붙여 파일을 생성하세요.
+프로젝트 루트에서 스킬 파일을 미리 확인하세요. [코딩 어시스턴트를 선택하거나](docs/project-integration.md#preview-and-install-the-project-skill) [봇에 검토를 맡길 수 있습니다](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). 미리 보기를 확인한 뒤 `--yes`를 추가하세요.
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \

@@ -12,7 +12,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { installProjectSkill } from './install-project-skill.js';
+import { DEFAULT_PROJECT_HOST, installProjectSkill, PROJECT_HOSTS } from './install-project-skill.js';
 
 const scriptFile = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(scriptFile);
@@ -103,8 +103,9 @@ export async function installSkill() {
   return linked;
 }
 
+const hostChoices = PROJECT_HOSTS.join(', ');
 export const USAGE = `Usage: repokeel skill install [--yes]
-       repokeel skill install --scope project --path DIRECTORY [--host codex|claude|both] [--yes]
+       repokeel skill install --scope project --path DIRECTORY [--host HOST] [--yes]
        node install-skill.js [same options]
 
 Personal installation links the skill into the skill folder of each AI tool already installed under $HOME
@@ -113,7 +114,9 @@ Set REPOKEEL_SKILL_HUB=<folder> to keep one canonical link there and point every
 Existing directories and links to other skill sources are kept. Direct links to this checkout can move to the shared hub.
 
 Project installation uses the checkout at DIRECTORY/tools/repokeel.
-The default host is both. Existing project files are kept.
+Project hosts are ${hostChoices}.
+The default ${DEFAULT_PROJECT_HOST} selects .agents and .claude. Select all for all five project skill directories.
+Existing project files are kept.
 Without --yes the installer prints the plan and changes nothing.`;
 
 export function printPlan() {
@@ -153,8 +156,8 @@ function parseInstallOptions(args) {
       Buffer.byteLength(values.path) > 4096 || (path.parse(values.path).root && !path.isAbsolute(values.path))) {
     throw new Error('--scope project requires a valid --path DIRECTORY.');
   }
-  if (values.host !== undefined && !['codex', 'claude', 'both'].includes(values.host)) {
-    throw new Error('--host must be codex, claude, or both.');
+  if (values.host !== undefined && !PROJECT_HOSTS.includes(values.host)) {
+    throw new Error(`--host must be one of ${hostChoices}.`);
   }
   return values;
 }
@@ -175,7 +178,7 @@ export async function runSkillInstaller(args) {
     if (options.scope === 'project') {
       return installProjectSkill({
         projectPath: options.path,
-        host: options.host ?? 'both',
+        host: options.host,
         write: options.yes,
         checkoutDir: path.resolve(skillPackageDir, '../..')
       });
@@ -189,7 +192,16 @@ export async function runSkillInstaller(args) {
   }
 }
 
-if (process.argv[1] && path.basename(process.argv[1]) === path.basename(scriptFile) &&
-    realpathSync(process.argv[1]) === scriptFile) {
+function isScriptEntryPoint() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(scriptFile);
+  } catch (err) {
+    if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return false;
+    throw err;
+  }
+}
+
+if (import.meta.main ?? isScriptEntryPoint()) {
   process.exitCode = await runSkillInstaller(process.argv.slice(2));
 }

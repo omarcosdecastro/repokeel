@@ -103,7 +103,7 @@ The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the c
 | `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned package execution commands in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |
-| `skill install --scope project --path DIR [--host codex\|claude\|both] [--yes]` | with `--yes` | Preview or create portable entries for Codex and Claude Code from the project's pinned `tools/repokeel` checkout. See the [project integration guide](../../../docs/project-integration.md). |
+| `skill install --scope project --path DIR [--host HOST] [--yes]` | with `--yes` | Preview or create portable entries for supported hosts from the project's pinned `tools/repokeel` checkout. See the [project integration guide](../../../docs/project-integration.md). |
 
 ### Security review
 

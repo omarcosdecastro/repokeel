@@ -80,7 +80,7 @@ Keep a repository telling the truth about itself, from the first commit to every
   are kept. Adding an MIT license requires an explicit choice.
 - `--help` stops before command execution. Skill installation prints the plan
   without `--yes`. The default links to installed personal hosts. Project scope
-  creates entries for Codex and Claude Code from a pinned in-project checkout.
+  creates shared or host-specific entries from a pinned in-project checkout.
 
 ## Invocation
 

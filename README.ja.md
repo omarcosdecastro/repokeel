@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### コーディングエージェントと使う
 
-プロジェクトのルートで、Codex と Claude Code 向けの任意のスキル連携ファイルをプレビューします。内容を確認したら、同じコマンドに `--yes` を付けてファイルを書き込みます。
+プロジェクトのルートでスキルファイルをプレビューします。[コーディングアシスタントを選ぶ](docs/project-integration.md#preview-and-install-the-project-skill)ことも、[ボットにレビューを依頼する](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant)こともできます。プレビューを確認したら `--yes` を付けます。
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \

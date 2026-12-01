@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### Mit einem Programmieragenten arbeiten
 
-Starten Sie im Stammverzeichnis Ihres Projekts. Lassen Sie sich die optionalen Skill-Dateien für Codex und Claude Code in einer Vorschau anzeigen. Prüfen Sie die Vorschau und führen Sie den Befehl mit `--yes` erneut aus, um die Dateien zu schreiben.
+Prüfen Sie im Projektstamm die Vorschau der Skill-Dateien. [Wählen Sie Ihren Programmierassistenten](docs/project-integration.md#preview-and-install-the-project-skill) oder [übergeben Sie eine Prüfung an einen Bot](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). Fügen Sie nach der Prüfung der Vorschau `--yes` hinzu.
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \

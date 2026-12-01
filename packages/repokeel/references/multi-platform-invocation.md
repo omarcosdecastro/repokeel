@@ -8,7 +8,7 @@ The portable skill lives in `packages/repokeel/` in this repository. Its `SKILL.
 
 ## Share the skill with a project
 
-Follow the [project integration guide](../../../docs/project-integration.md) to pin RepoKeel at `tools/repokeel`. From the project root, preview the Codex and Claude Code skill entries.
+Follow the [project integration guide](../../../docs/project-integration.md) to pin RepoKeel at `tools/repokeel`. From the project root, preview the shared and Claude Code entries, or select a host from the guide.
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js --scope project --path .

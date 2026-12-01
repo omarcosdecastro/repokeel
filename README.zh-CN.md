@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### 配合编程智能体使用
 
-在项目根目录预览用于 Codex 和 Claude Code 的可选技能入口文件。确认预览后，为同一条命令加上 `--yes` 即可写入文件。
+在项目根目录预览技能文件。[选择你的编程助手](docs/project-integration.md#preview-and-install-the-project-skill)，或[将审查交给机器人](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant)。确认预览后，添加 `--yes`。
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \

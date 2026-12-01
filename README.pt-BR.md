@@ -1,4 +1,4 @@
-<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=0be1d28619afb8ca0158922c78ef4a8f4d26a7964b901fe945dfec4510aa78ba -->
+<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
@@ -42,7 +42,7 @@ pnpm repokeel audit --path ../my-project
 
 ### Use com um agente de programação
 
-Na raiz do seu projeto, veja a prévia dos arquivos opcionais da skill para Codex e Claude Code. Depois de conferir a prévia, rode o mesmo comando com `--yes` para gravar os arquivos.
+Na raiz do seu projeto, veja a prévia dos arquivos da skill. [Escolha seu assistente de código](docs/project-integration.md#preview-and-install-the-project-skill) ou [envie uma revisão a um bot](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). Após conferir a prévia, adicione `--yes`.
 
 ```sh
 node tools/repokeel/packages/repokeel/scripts/install-skill.js \
