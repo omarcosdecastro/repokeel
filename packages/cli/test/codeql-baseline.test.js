@@ -5,7 +5,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { matchesCodeqlBaseline } from '../src/codeql-baseline.js';
+import { codeqlCandidate, matchesCodeqlBaseline, matchesReviewedBaseline } from '../src/codeql-baseline.js';
 
 function finding(ruleId, uri, hash, column) {
   return {
@@ -120,3 +120,30 @@ for (const [name, mutate] of Object.entries({
     assert.equal(matchesCodeqlBaseline(log), false);
   });
 }
+
+test('portable identities match across grouped and ungrouped representations', () => {
+  const reviewed = codeqlCandidate(groupedScan());
+  reviewed.digests.reverse();
+  assert.equal(matchesReviewedBaseline(codeqlCandidate(scan()), reviewed), true);
+  const replacement = scan();
+  replacement.runs[0].results[0].partialFingerprints.primaryLocationLineHash = 'abcd:2';
+  assert.equal(matchesReviewedBaseline(codeqlCandidate(replacement), reviewed), false);
+});
+
+test('portable candidates require repository-relative files and supported CodeQL fingerprints', () => {
+  for (const uri of [undefined, '', '/outside.js', 'file:///outside.js', 'C:%5Cfoo.js',
+    '../outside.js', 'src/%2e%2e/outside.js', 'src/%00.js', 'src/%zz.js']) {
+    const input = scan();
+    input.runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri = uri;
+    assert.throws(() => codeqlCandidate(input));
+  }
+  for (const [key, value] of [['primaryLocationLineHash', ''], ['primaryLocationLineHash', 123],
+    ['primaryLocationStartColumnFingerprint', null], ['primaryLocationStartColumnFingerprint', 'a']]) {
+    const input = scan();
+    input.runs[0].results[0].partialFingerprints[key] = value;
+    assert.throws(() => codeqlCandidate(input));
+  }
+  const input = scan();
+  input.runs[0].results[0].ruleId = 'py/example';
+  assert.throws(() => codeqlCandidate(input));
+});

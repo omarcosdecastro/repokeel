@@ -3,6 +3,7 @@
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
  */
+import { createHash } from 'node:crypto';
 import { summarizeSarif } from './security-sarif.js';
 
 const baseline = [
@@ -57,26 +58,51 @@ function primaryFile(run, result) {
   return file.uri;
 }
 
+const schema = 'repokeel-codeql-js-baseline-v1';
+
+function digest(row) {
+  return createHash('sha256').update(JSON.stringify(row)).digest('hex');
+}
+
+function relativeFile(uri) {
+  if (typeof uri !== 'string' || !uri || /[?#]/.test(uri)) return false;
+  const decoded = decodeURIComponent(uri);
+  return !/^[a-z][a-z+.-]*:/i.test(decoded) && !/[\\\x00-\x1f\x7f]/.test(decoded) &&
+    decoded.split('/').every(part => part && part !== '.' && part !== '..');
+}
+
+export function codeqlCandidate(sarif, report = summarizeSarif(sarif)) {
+  if (report.status !== 'reported' || report.runs.total !== 1 || report.conversions.total ||
+      report.results.withSuppressionRecords || report.results.baselineAbsent ||
+      report.results.kinds.fail !== report.results.total || sarif.runs[0].tool.driver.name !== 'CodeQL') {
+    throw new Error('Unsupported CodeQL scan.');
+  }
+  const [run] = sarif.runs;
+  const digests = run.results.map(result => {
+    const file = primaryFile(run, result);
+    const line = result.partialFingerprints?.primaryLocationLineHash;
+    const column = result.partialFingerprints?.primaryLocationStartColumnFingerprint;
+    if (typeof result.ruleId !== 'string' || !/^js\/[^\s]+$/.test(result.ruleId) || !validRule(run, result) ||
+        !relativeFile(file) || typeof line !== 'string' || !/^[0-9a-f]+:[1-9][0-9]*$/.test(line) ||
+        typeof column !== 'string' || !/^[0-9]+$/.test(column)) throw new Error('Unsupported CodeQL identity.');
+    return digest([result.ruleId, file, line, column]);
+  });
+  return { schema, digests: digests.sort() };
+}
+
+export function matchesReviewedBaseline(candidate, reviewed) {
+  if (reviewed?.schema !== schema || Object.keys(reviewed).length !== 2 || !Array.isArray(reviewed.digests) ||
+      !reviewed.digests.every(value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value))) {
+    throw new Error('Invalid reviewed baseline.');
+  }
+  const expected = [...reviewed.digests].sort();
+  return candidate.digests.length === expected.length && expected.every((value, i) => value === candidate.digests[i]);
+}
+
 export function matchesCodeqlBaseline(sarif) {
   try {
-    const report = summarizeSarif(sarif);
-    if (report.status !== 'reported' || report.runs.total !== 1 || report.conversions.total ||
-        report.results.withSuppressionRecords || report.results.baselineAbsent ||
-        report.results.total !== baseline.length || report.results.kinds.fail !== baseline.length) return false;
-    const [run] = sarif.runs;
-    if (run.tool.driver.name !== 'CodeQL') return false;
-
-    const remaining = new Set(baseline.map(row => JSON.stringify(row)));
-    for (const result of run.results) {
-      if (!validRule(run, result)) return false;
-      const fingerprint = result.partialFingerprints;
-      const identity = [result.ruleId, primaryFile(run, result),
-        fingerprint?.primaryLocationLineHash, fingerprint?.primaryLocationStartColumnFingerprint];
-      if (!remaining.delete(JSON.stringify(identity))) return false;
-    }
-    return remaining.size === 0;
+    return matchesReviewedBaseline(codeqlCandidate(sarif), { schema, digests: baseline.map(digest) });
   } catch {
-    // Unreadable or externally stored scan data cannot establish the baseline.
     return false;
   }
 }

@@ -180,3 +180,58 @@ test('conversion failures and notifications stay separate from original analysis
     assert.equal(report.conversions.errorNotifications, Number(Boolean(entry?.toolExecutionNotifications)));
   }
 });
+
+test('private CodeQL candidates drive an exact downstream gate without revealing scanner data', t => {
+  const { dir, name, file, cli } = fixture(t);
+  const record = {
+    message, ruleId: 'js/' + marker,
+    locations: [{ physicalLocation: { artifactLocation: { uri: marker + '.js' }, region: { startLine: 1 } } }],
+    partialFingerprints: { primaryLocationLineHash: 'a:1', primaryLocationStartColumnFingerprint: '2' }
+  };
+  const input = log(run([record, record], { tool: { driver: { name: 'CodeQL' } } }));
+  const save = () => fs.writeFileSync(file, JSON.stringify(input));
+  const invoke = (...args) => cli(['summarize', '--file', name, ...args]);
+  save();
+  const candidate = invoke('--candidate-digests');
+  assert.equal(candidate.status, 0);
+  const baseline = JSON.parse(candidate.stdout);
+  const digest = createHash('sha256').update(JSON.stringify([record.ruleId, marker + '.js', 'a:1', '2'])).digest('hex');
+  assert.deepEqual(baseline, { schema: 'repokeel-codeql-js-baseline-v1', digests: [digest, digest] });
+  const baselinePath = path.join(dir, 'reviewed.json');
+  fs.writeFileSync(baselinePath, candidate.stdout);
+  const compare = () => invoke('--baseline', 'reviewed.json', '--json');
+  assert.equal(compare().status, 0);
+  assert.equal(JSON.parse(compare().stdout).baseline, 'match');
+  input.runs[0].results.pop();
+  save();
+  assert.equal(compare().status, 1);
+  assert.equal(JSON.parse(compare().stdout).baseline, 'mismatch');
+  input.runs[0].results = [];
+  save();
+  fs.writeFileSync(baselinePath, JSON.stringify({ ...baseline, digests: [] }));
+  assert.equal(compare().status, 0);
+  input.runs[0].invocations = [];
+  save();
+  assert.equal(compare().status, 2);
+  assert.equal(invoke('--candidate-digests').status, 2);
+});
+
+test('baseline options fail closed for unsafe, missing, oversized or malformed inputs', t => {
+  const { dir, parent, name, file, cli } = fixture(t);
+  fs.writeFileSync(file, JSON.stringify(log(run([], { tool: { driver: { name: 'CodeQL' } } }))));
+  const invoke = (...args) => cli(['summarize', '--file', name, '--json', ...args]);
+  const target = path.join(dir, 'baseline.json');
+  const valid = { schema: 'repokeel-codeql-js-baseline-v1', digests: [] };
+  for (const content of ['', '{', Buffer.from([0xff]), 'null', '{}', Buffer.alloc(8 * 1024 * 1024 + 1),
+    JSON.stringify({ ...valid, secret: marker }), JSON.stringify({ ...valid, digests: [marker] }),
+    JSON.stringify({ ...valid, schema: 'unknown' })]) {
+    fs.writeFileSync(target, content);
+    assert.equal(invoke('--baseline', 'baseline.json').status, 2);
+  }
+  fs.writeFileSync(path.join(parent, 'outside.json'), JSON.stringify(valid));
+  fs.symlinkSync(path.join(parent, 'outside.json'), path.join(dir, 'linked.json'));
+  for (const value of ['', ' ', 'absent.json', '../outside.json', 'linked.json', '.']) {
+    assert.equal(invoke('--baseline', value).status, 2);
+  }
+  assert.equal(invoke('--candidate-digests', '--baseline', 'baseline.json').status, 2);
+});

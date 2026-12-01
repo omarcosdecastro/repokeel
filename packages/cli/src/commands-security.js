@@ -9,17 +9,20 @@ import { parseArgs } from 'node:util';
 import { readCheckedBytes } from '@repokeel/core';
 import { reviewCommits } from '@repokeel/lifecycle';
 import { reviewUsage, runSecurityReview } from './commands-security-review.js';
+import { codeqlCandidate, matchesReviewedBaseline } from './codeql-baseline.js';
 import { summarizeSarif } from './security-sarif.js';
 
-const usage = 'Usage: repokeel security summarize --file REPORT [--path DIR] [--json]';
+const usage = 'Usage: repokeel security summarize --file REPORT [--path DIR] [--baseline FILE | --candidate-digests] [--json]';
 const limit = 8 * 1024 * 1024;
 const exit = { reported: 0, partial: 1, invalid: 2 };
 
 function options(args) {
   const { values, tokens } = parseArgs({ args, tokens: true, options: {
-    file: { type: 'string' }, path: { type: 'string' }, json: { type: 'boolean' }
+    file: { type: 'string' }, path: { type: 'string' }, json: { type: 'boolean' },
+    baseline: { type: 'string' }, 'candidate-digests': { type: 'boolean' }
   } });
   if (!values.file?.trim() || (values.path !== undefined && !values.path.trim()) ||
+      (values.baseline !== undefined && (!values.baseline.trim() || values['candidate-digests'])) ||
       tokens.some(token => token.kind !== 'option') || new Set(tokens.map(t => t.name)).size !== tokens.length) {
     throw new Error('Invalid arguments.');
   }
@@ -69,14 +72,35 @@ export function cmdSecurity(args) {
   } catch {
     return invalid(json, 'Expected a readable regular report within the selected directory, up to 8 MiB.');
   }
-  let report;
+  let report, log;
   try {
-    const log = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    log = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     report = summarizeSarif(log);
   } catch {
     return invalid(json, 'Expected a supported inline SARIF 2.1.0 report in UTF-8 JSON.');
   }
   report.inputSha256 = createHash('sha256').update(bytes).digest('hex');
-  console.log(json ? JSON.stringify(report, null, 2) : formatted(report));
+  if (values.baseline !== undefined || values['candidate-digests']) {
+    let candidate;
+    try {
+      candidate = codeqlCandidate(log, report);
+    } catch {
+      return invalid(json, 'Expected one complete, supported CodeQL JavaScript/TypeScript run.');
+    }
+    if (values['candidate-digests']) {
+      console.log(JSON.stringify(candidate, null, 2));
+      return 0;
+    }
+    try {
+      const data = readCheckedBytes(values.path ?? process.cwd(), values.baseline, limit, true);
+      const reviewed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));
+      report.baseline = matchesReviewedBaseline(candidate, reviewed) ? 'match' : 'mismatch';
+    } catch {
+      return invalid(json, 'Expected a readable, supported reviewed baseline within the selected directory, up to 8 MiB.');
+    }
+  }
+  const human = () => formatted(report) + (report.baseline ? '\nReviewed baseline: ' + report.baseline : '');
+  console.log(json ? JSON.stringify(report, null, 2) : human());
+  if (report.baseline === 'mismatch') return 1;
   return exit[report.status];
 }
