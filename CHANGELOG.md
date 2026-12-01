@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pin RepoKeel inside a project and preview or install a shared skill or a host-specific entry. The installer preserves existing agent instructions. The README links to the project setup and puts the runnable check first.
+
 - `pr next` reports the matching rule ID with `--json`. Incomplete GitHub evidence prevents a `ready` result. The CLI and Python fallback use the same rule table.
 - `pr calibrate` checks distinct observe receipts against human reviews on the same commit. Older label-only logs remain readable for diagnostics.
 

@@ -78,8 +78,9 @@ Keep a repository telling the truth about itself, from the first commit to every
 - Node.js >= 20. Staged changes live in `.repokeel/preview/`.
 - Generated workflows pin actions to commit SHAs. Existing governance files
   are kept. Adding an MIT license requires an explicit choice.
-- `--help` stops before command execution. Local skill installation uses only
-  installed hosts and prints the plan without `--yes`.
+- `--help` stops before command execution. Skill installation prints the plan
+  without `--yes`. The default links to installed personal hosts. Project scope
+  creates shared or host-specific entries from a pinned in-project checkout.
 
 ## Invocation
 

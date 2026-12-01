@@ -13,6 +13,8 @@ REPO="/path/to/my-project"
 
 You can also give an agent the example request under each task. Point the agent to the [RepoKeel skill](../packages/repokeel/SKILL.md) and name the target checkout.
 
+For a team setup, [add RepoKeel to your project](project-integration.md) and pin the commit you want everyone to use.
+
 ## Check a README without installing packages
 
 From the RepoKeel checkout, run the following with Node.js 20 or later.
@@ -46,7 +48,7 @@ Run this from the RepoKeel checkout, with `REPO` set to the Git project you plan
 pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
 ```
 
-Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. Earlier commits need a separate history review.
+Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. Earlier commits need a separate history review. Git submodules also need a separate scan. A recorded submodule makes the parent scan incomplete and causes `--strict` to fail.
 
 For a scanner report, follow the [private security report review guide](security-reports.md).
 

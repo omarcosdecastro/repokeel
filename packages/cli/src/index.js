@@ -77,6 +77,7 @@ export function parseArgs(args) {
  */
 export async function runCli(argv) {
   if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
+  if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
   const parsed = parseArgs(argv);
   parsed.rawArgs = argv.slice(1);
   if (parsed.command === 'integrate') return cmdIntegrate(parsed.rawArgs);
@@ -143,9 +144,6 @@ export async function runCli(argv) {
     case 'share':
       return cmdShare(parsed, targetDir);
 
-    case 'skill':
-      return cmdSkill(parsed, targetDir);
-
     case 'i18n':
       return cmdI18n(parsed, targetDir);
 
@@ -209,7 +207,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}security summarize${c.reset} --file REPORT [--json]  Summarize local SARIF 2.1.0 records offline
   ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
   ${c.cyan}brief${c.reset} [--write] [--no-gh] | check      Daily brief: at most 3 priorities from git and GitHub state
-  ${c.cyan}skill install${c.reset}                       Link the RepoKeel skill into installed AI tools (--yes)
+  ${c.cyan}skill install${c.reset} [--scope project]     Preview personal links or project entries (see skill install --help)
   ${c.cyan}gate status | enable | disable | pass | check${c.reset}  Verification stop gate & comprehension gate
   ${c.cyan}codemap status | build | validate | stale | infer${c.reset} Evidence-checked codemap & vocabulary drift
   ${c.cyan}pr risk | format | approve | calibrate | next${c.reset}  Merge risk, PR anatomy, approval policy, follow-up loop
