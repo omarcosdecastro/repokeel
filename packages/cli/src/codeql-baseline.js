@@ -10,13 +10,37 @@ const baseline = [
   ['js/second-order-command-line-injection', 'packages/lifecycle/src/gh-runner.js', '38170d9102f3a67f:1', '27']
 ];
 
+function optionalIndex(index) {
+  return index === undefined || (Number.isSafeInteger(index) && index >= -1);
+}
+
+function resolvePack(tool, ref) {
+  if (!ref || typeof ref !== 'object' || Array.isArray(ref) || !optionalIndex(ref.index)) return;
+  if (!(ref.index >= 0) && ref.name === undefined && ref.guid === undefined) return;
+  const packs = tool.extensions?.filter((pack, index) =>
+    pack.name === 'codeql/javascript-queries' &&
+    (!(ref.index >= 0) || index === ref.index) &&
+    (ref.name === undefined || ref.name === pack.name) &&
+    (ref.guid === undefined || ref.guid === pack.guid));
+  if (packs?.length === 1) return packs[0];
+}
+
 function validRule(run, result) {
   const rule = result.rule;
   if (rule !== undefined && (!rule || typeof rule !== 'object' || Array.isArray(rule) ||
-      rule.toolComponent !== undefined || (rule.id !== undefined && rule.id !== result.ruleId))) return false;
-  if (rule?.index !== undefined && result.ruleIndex !== undefined && rule.index !== result.ruleIndex) return false;
-  const index = rule?.index ?? result.ruleIndex;
-  return index === undefined || (Number.isInteger(index) && index >= 0 && run.tool.driver.rules?.[index]?.id === result.ruleId);
+      (rule.id !== undefined && rule.id !== result.ruleId))) return false;
+  if (!optionalIndex(rule?.index) || !optionalIndex(result.ruleIndex)) return false;
+  if (rule?.index >= 0 && result.ruleIndex >= 0 && rule.index !== result.ruleIndex) return false;
+  const ref = rule?.toolComponent;
+  const component = ref === undefined ? run.tool.driver : resolvePack(run.tool, ref);
+  if (!component) return false;
+  const index = rule?.index >= 0 ? rule.index : result.ruleIndex;
+  if (ref === undefined && !(index >= 0) && rule?.guid === undefined) return true;
+  const rules = component.rules;
+  if (!Array.isArray(rules)) return false;
+  const candidates = index >= 0 ? [rules[index]] : rules.filter(entry => entry.id === result.ruleId);
+  return candidates.length === 1 && candidates[0]?.id === result.ruleId &&
+    (rule?.guid === undefined || rule.guid === candidates[0].guid);
 }
 
 function primaryFile(run, result) {

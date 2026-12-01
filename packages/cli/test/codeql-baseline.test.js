@@ -71,3 +71,52 @@ test('rejects malformed, missing and multiple runs', () => {
     assert.equal(matchesCodeqlBaseline(input), false);
   }
 });
+
+function groupedScan() {
+  const log = scan();
+  const [run] = log.runs;
+  const pack = {
+    name: 'codeql/javascript-queries', guid: '9f5fb991-3a09-4529-8d94-9ececb9f8dde',
+    rules: run.results.map(result => ({ id: result.ruleId }))
+  };
+  run.tool.driver.rules = [];
+  run.tool.extensions = [{ name: 'codeql/javascript-all', rules: [] }, pack];
+  for (const [index, result] of run.results.entries()) {
+    result.rule = { id: result.ruleId, index, toolComponent: { index: 1 } };
+  }
+  return log;
+}
+
+test('resolves grouped CodeQL rules from index, name and GUID, including unspecified indices', () => {
+  const log = groupedScan();
+  assert.equal(matchesCodeqlBaseline(log), true);
+  const [run] = log.runs;
+  const [first, second] = run.results;
+  first.ruleIndex = -1;
+  first.rule.toolComponent = { name: 'codeql/javascript-queries' };
+  second.rule.toolComponent = { index: -1, guid: run.tool.extensions[1].guid };
+  second.rule.index = -1;
+  assert.equal(matchesCodeqlBaseline(log), true);
+});
+
+for (const [name, mutate] of Object.entries({
+  'other extension': r => { r.results[0].rule.toolComponent.index = 0; },
+  'contradictory component name': r => { r.results[0].rule.toolComponent.name = 'other'; },
+  'contradictory component GUID': r => { r.results[0].rule.toolComponent.guid = 'other'; },
+  'ambiguous pack name': r => {
+    r.tool.extensions.push(r.tool.extensions[1]);
+    r.results[0].rule.toolComponent = { name: 'codeql/javascript-queries' };
+  },
+  'unreviewed pack': r => { r.tool.extensions[1].name = 'other'; },
+  'conflicting rule indices': r => { r.results[0].ruleIndex = 1; },
+  'conflicting rule GUID': r => { r.results[0].rule.guid = 'other'; },
+  'other indexed descriptor': r => { r.results[0].rule.index = 1; },
+  'malformed negative index': r => { r.results[0].ruleIndex = -2; },
+  'absent grouped rules': r => { delete r.tool.extensions[1].rules; }
+})) {
+  test('rejects grouped result with ' + name, () => {
+    const log = groupedScan();
+    mutate(log.runs[0]);
+    assert.equal(matchesCodeqlBaseline(log), false);
+  });
+}
