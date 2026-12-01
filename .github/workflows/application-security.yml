@@ -57,7 +57,7 @@ jobs:
       - name: Load the pinned RepoKeel summary reader outside the application checkout
         working-directory: ${{ runner.temp }}
         env:
-          REPOKEEL_REVISION: 16bd02034c037cd6cfbec0fccad89dd8fb79922d
+          REPOKEEL_REVISION: 9b9ee42b9bfb144f82d3f57a83cd4a5641e926cf
         shell: bash
         run: |
           git init -q repokeel-summary
@@ -79,24 +79,6 @@ jobs:
             const report = summarizeSarif(sarif);
             const compare = process.env.GITHUB_REPOSITORY === 'omarcosdecastro/repokeel';
             const baseline = compare ? (matchesCodeqlBaseline(sarif) ? 'match' : 'mismatch') : 'not applicable';
-            if (baseline === 'mismatch') {
-              const run = sarif.runs[0];
-              const rows = run.results ?? [];
-              const both = predicate => rows.length === 2 && rows.every(predicate);
-              const ids = new Set(['js/incomplete-multi-character-sanitization', 'js/second-order-command-line-injection']);
-              const paths = new Set(['packages/governance/test/governance.test.js', 'packages/lifecycle/src/gh-runner.js']);
-              const files = r => r.locations?.[0]?.physicalLocation?.artifactLocation;
-              const f = r => r.partialFingerprints ?? {};
-              console.log('Baseline diagnostics:', JSON.stringify({
-                codeql: run.tool?.driver?.name === 'CodeQL', rules: both(r => ids.has(r.ruleId)),
-                inlinePaths: both(r => paths.has(files(r)?.uri)), sourceBase: both(r => !files(r)?.uriBaseId || files(r).uriBaseId === '%SRCROOT%'),
-                lineHashes: both(r => ['1ec517543db2673d:1', '38170d9102f3a67f:1'].includes(f(r).primaryLocationLineHash)),
-                columns: both(r => ['20', '27'].includes(f(r).primaryLocationStartColumnFingerprint)),
-                singleLocation: both(r => r.locations?.length === 1), ruleIdsConsistent: both(r => r.ruleIndex === undefined || run.tool.driver.rules?.[r.ruleIndex]?.id === r.ruleId),
-                indexedPathsConsistent: both(r => files(r)?.index === undefined || run.artifacts?.[files(r).index]?.location?.uri === files(r)?.uri),
-                artifactBasesConsistent: both(r => files(r)?.index === undefined || run.artifacts?.[files(r).index]?.location?.uriBaseId === files(r)?.uriBaseId)
-              }));
-            }
             const lines = [
               '### CodeQL JavaScript and TypeScript',
               `SARIF status: ${report.status}. Runs: ${report.runs.total}.`,
