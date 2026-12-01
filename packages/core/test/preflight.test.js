@@ -179,3 +179,9 @@ test('presentation score never grants or prevents a local preflight pass', async
   assert.strictEqual(high.verdict, 'BLOCKED');
   assert.ok(high.blockers.length > 0);
 });
+
+test('section content comes from visible HTML text', () => {
+  const section = '# Tool\n\n## Architecture\n\n';
+  assert.equal(presentation(section + '<p title=\'limit > range\'></p>').criteria.credibility.score, 0);
+  assert.equal(presentation(section + '<p>0 < limit > 0</p>').criteria.credibility.score, 10);
+});

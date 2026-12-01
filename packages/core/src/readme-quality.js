@@ -9,7 +9,7 @@
  * Readability measurements describe the input. They do not grade the writing.
  */
 
-import { ALERT_TYPES, lintGfm, maskInlineCode, rawHtmlLines, scanFences } from './markdown-gfm.js';
+import { ALERT_TYPES, lintGfm, maskInlineCode, projectTextLines, rawHtmlLines, scanFences } from './markdown-gfm.js';
 import { missingPackageScripts } from './readme-scripts.js';
 import { hasLabel, localImageSize, scanImages, scanTables } from './readme-visuals.js';
 
@@ -88,16 +88,14 @@ function measureProse(prose, lang) {
 }
 
 /**
- * True when the first 40 lines hold a block of at least six words that is not a heading, a bare
- * URL, an image or a navigation row. Centered HTML paragraphs count: many READMEs put the
- * description in <p align="center">.
+ * Find an opening paragraph with at least five words, including centered HTML descriptions.
  */
 export function firstScreenHasSentence(lines) {
-  const screen = lines.slice(0, 40).join('\n')
-    .replace(/<h[1-6]\b[^>]*>[\s\S]*?<\/h[1-6]>/gi, '')
-    .replace(/<img\b[^>]*>/gi, '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
-    .replace(/<\/?(?:p|div|br|strong|b|em|i|span|a|center|sub|sup|picture|source)\b[^>]*>/gi, ' ');
+  return hasOpeningSentence(projectTextLines(lines, { omitHeadings: true }));
+}
+
+function hasOpeningSentence(projectedLines) {
+  const screen = projectedLines.slice(0, 40).join('\n').replace(/!\[[^\]]*\]\([^)]*\)/g, '');
   return screen.split(/\n\s*\n/).some((block) => {
     const text = block.replace(/^#{1,6}\s.*$/gm, '').replace(/^\s*>\s?/gm, '')
       .replace(/\[([^\[\]]*)\]\([^)]*\)/g, '$1').trim();
@@ -111,12 +109,14 @@ function finding(id, severity, title, message, fixHint, evidencePath = 'README.m
   return { id, layer: 'content', severity, title, message, fixHint, evidencePath, autoFixable: false };
 }
 
-function nearbyDiagramText(lines, diagram) {
+function nearbyDiagramText(lines, projected, diagram) {
   for (const [start, step] of [[diagram.line - 2, -1], [diagram.endLine, 1]]) {
     for (let offset = 0; offset < 4; offset++) {
-      const line = (lines[start + step * offset] || '').trim();
-      if (!line) continue;
-      if (!/^(?:#|<h[1-6]\b|[|!])/.test(line) && /\p{L}/u.test(line.replace(/<[^<>]*>/g, ''))) return true;
+      const i = start + step * offset;
+      if (/^(?:#|<h[1-6]\b|[|!])/i.test((lines[i] || '').trim())) break;
+      const text = (projected[i] || '').trim();
+      if (!text) continue;
+      if (/\p{L}/u.test(text)) return true;
       break;
     }
   }
@@ -222,7 +222,8 @@ export function lintReadme(md, opts = {}) {
   }
 
   // 8. Diagram text equivalents and navigation through longer documents.
-  const diagramsToReview = diagrams.filter((diagram) => !nearbyDiagramText(lines, diagram));
+  const projected = projectTextLines(lines, { omitHeadings: true });
+  const diagramsToReview = diagrams.filter((diagram) => !nearbyDiagramText(lines, projected, diagram));
   if (diagramsToReview.length) {
     findings.push(finding('README_DIAGRAM_TEXT_REVIEW', 'info', 'Check for a diagram text equivalent',
       `${diagramsToReview.length} Mermaid block(s) have no nearby prose detected (lines ${atLines(diagramsToReview)}).`,
@@ -251,7 +252,7 @@ export function lintReadme(md, opts = {}) {
   }
 
   // 10. The first screen must say what this is in plain words.
-  if (!firstScreenHasSentence(lines)) {
+  if (!hasOpeningSentence(projected)) {
     findings.push(finding('README_NO_FIRST_SENTENCE', 'warning', 'Review the opening description',
       'No likely plain description was detected in the first 40 source lines.',
       'Check that readers can find what the project does and who it is for near the title.', file));

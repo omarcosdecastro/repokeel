@@ -33,9 +33,14 @@ export async function findBrokenRelativeLinks(content, baseDir, onUncheckedLink)
     // Ignore external URLs and mailto
     if (/^(https?:\/\/|mailto:)/i.test(rawLink)) continue;
 
-    // In-page anchor link e.g. [Quick Start](#quick-start)
-    if (rawLink.startsWith('#')) {
-      const anchor = rawLink.slice(1).toLowerCase();
+    const hash = rawLink.indexOf('#');
+    const beforeFragment = hash < 0 ? rawLink : rawLink.slice(0, hash);
+    const [cleanPath] = beforeFragment.split('?', 1);
+    let anchor = hash < 0 ? '' : rawLink.slice(hash + 1);
+    try { anchor = decodeURIComponent(anchor); } catch { /* A literal % can occur in an explicit anchor. */ }
+    anchor = anchor.toLowerCase();
+
+    if (!cleanPath) {
       if (!anchor) continue;
       headings ??= headingSlugs(content);
       if (!headings.has(anchor)) {
@@ -43,10 +48,6 @@ export async function findBrokenRelativeLinks(content, baseDir, onUncheckedLink)
       }
       continue;
     }
-
-    // Relative file link with optional anchor e.g. docs/architecture.md#layer-a
-    const [cleanPath, anchor] = rawLink.split('?')[0].split('#');
-    if (!cleanPath) continue;
 
     const relative = path.relative(root, path.resolve(root, cleanPath));
     const candidate = safePath(root, relative || '.');
@@ -74,7 +75,7 @@ export async function findBrokenRelativeLinks(content, baseDir, onUncheckedLink)
       onUncheckedLink?.(rawLink);
       continue;
     }
-    if (!linkedHeadings.get(resolved).has(anchor.toLowerCase())) brokenLinks.push(rawLink);
+    if (!linkedHeadings.get(resolved).has(anchor)) brokenLinks.push(rawLink);
   }
 
   return brokenLinks;

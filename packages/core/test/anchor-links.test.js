@@ -70,6 +70,24 @@ Check [Section One](./guide.md#section-one) or [Self Section](#overview).
   }
 });
 
+test('link checks decode fragments once and keep paths and reported links as written', async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-encoded-anchors-'));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const headings = '# Café\n<a id="literal%"></a>\n';
+  await fs.writeFile(path.join(root, 'guide%20one.md'), headings);
+  const links = [
+    '#caf%C3%A9', '?view=full#caf%C3%A9', 'guide%20one.md#caf%C3%A9',
+    'guide%20one.md?view=full#caf%C3%A9', '#literal%', 'guide%20one.md#literal%',
+    '#', 'guide%20one.md#', '#caf%25C3%25A9', 'guide%20one.md?view=full#absent',
+    '?view=full#absent', '#missing%', 'guide%20one.md#missing%',
+  ];
+  const content = headings + links.map(link => '[Read](' + link + ')').join('\n');
+  assert.deepEqual(await findBrokenRelativeLinks(content, root), [
+    '#caf%25C3%25A9', 'guide%20one.md?view=full#absent', '?view=full#absent',
+    '#missing%', 'guide%20one.md#missing%',
+  ]);
+});
+
 test('link checks inspect internal symlinks and skip destinations outside the repository', async (t) => {
   const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-linked-docs-'));
   t.after(() => fs.rm(parent, { recursive: true, force: true }));
