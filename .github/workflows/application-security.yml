@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   scan:
-    uses: omarcosdecastro/repokeel/.github/workflows/repokeel-codeql-job.yml@d876bc99e6d6f8123c81d8e5fb6106c76cafb6ac
+    uses: omarcosdecastro/repokeel/.github/workflows/repokeel-codeql-job.yml@620d7679c2902fb3f36a3aef0ac9a8fdc480d36e
     with:
       # Set true in the protected caller to require the downstream reviewed set.
       require-reviewed-baseline: false
