@@ -38,6 +38,20 @@ export async function cmdDeps(parsed, targetDir) {
   }
 }
 
+function lockfileLabel(health) {
+  if (!health.hasLockfile) return c.gray + 'None detected' + c.reset;
+  const types = [...new Set(health.lockfiles.map(file => file.type))].join(', ');
+  return 'Present (' + types + ') — manifest agreement not checked';
+}
+
+function verdictLabel(verdict) {
+  return {
+    pass: c.green + '✓ PASS',
+    fail: c.red + '✗ ISSUES FOUND',
+    inconclusive: c.yellow + '! INCONCLUSIVE'
+  }[verdict] + c.reset;
+}
+
 function handleDepsCheck(parsed, targetDir, isJson) {
   const health = analyzeDependencyHealth(targetDir);
 
@@ -48,10 +62,26 @@ function handleDepsCheck(parsed, targetDir, isJson) {
 
   console.log(`\n${c.cyan}${c.bold}RepoKeel Dependency Health & Pin Safety Auditor${c.reset}`);
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
-  console.log(`Manifests Scanned   : ${health.manifestsCount}`);
-  console.log(`Total Dependencies  : ${health.totalDependencies}`);
-  console.log(`Lockfile Status     : ${health.hasLockfile ? c.green + `✓ Valid (${health.lockfileType})` : c.red + '✗ Missing'}${c.reset}`);
-  console.log(`Health Verdict      : ${health.ok ? c.green + '✓ PASS' : c.red + '✗ ISSUES FOUND'}${c.reset}\n`);
+  console.log('Manifest Coverage   : ' + health.coverage);
+  console.log('Manifests Scanned   : ' + health.manifestsCount);
+  for (const manifest of health.auditedManifests) {
+    console.log('  ' + manifest.path + ' [' + manifest.ecosystem + ', ' + manifest.coverage +
+      ', declarations checked: ' + manifest.declarationsChecked + ']');
+  }
+  console.log('Declarations Checked: ' + health.totalDependencies);
+  console.log('Lockfile Status     : ' + lockfileLabel(health));
+  console.log('Health Verdict      : ' + verdictLabel(health.verdict) + '\n');
+
+  if (health.coverage === 'none') console.log('No supported dependency manifest was detected.\n');
+  if (health.coverageIssues.length > 0) {
+    console.log('Coverage Gaps (' + health.coverageIssues.length + ')');
+    for (const issue of health.coverageIssues.slice(0, 10)) {
+      const location = issue.path + (issue.line ? ':' + issue.line : '') + (issue.section ? ' [' + issue.section + ']' : '');
+      console.log('  ! ' + location + ' — ' + issue.message);
+    }
+    if (health.coverageIssues.length > 10) console.log('  See --json for the remaining gaps.');
+    console.log('');
+  }
 
   if (health.unpinned.length > 0) {
     console.log(`${c.red}${c.bold}Unpinned Dependencies (${health.unpinned.length}):${c.reset}`);
@@ -173,11 +203,13 @@ function handleDepsStatus(parsed, targetDir, isJson) {
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
   console.log(`Dependabot (.github/dependabot.yml) : ${hasDependabot ? (dependabotValid?.ok ? c.green + '✓ Active (Hardened)' : c.yellow + '! Issues detected') : c.gray + 'None'}${c.reset}`);
   console.log(`Renovate (renovate.json)            : ${hasRenovate ? c.green + '✓ Active' : c.gray + 'None'}${c.reset}`);
-  console.log(`Manifests / Workspaces              : ${health.manifestsCount}`);
-  console.log(`Total Dependencies                  : ${health.totalDependencies}`);
-  console.log(`Lockfile                            : ${health.hasLockfile ? c.green + `✓ Present (${health.lockfileType})` : c.red + '✗ Missing'}${c.reset}`);
-  console.log(`Pin Safety Issues                   : ${health.unpinned.length === 0 ? c.green + '0 unpinned' : c.red + `${health.unpinned.length} unpinned`}${c.reset}`);
-  console.log(`Monorepo Version Drift              : ${health.monorepoDrift.length === 0 ? c.green + '0 drift' : c.yellow + `${health.monorepoDrift.length} conflicting packages`}${c.reset}`);
+  console.log('Manifest Coverage                  : ' + health.coverage);
+  console.log('Manifests Scanned                   : ' + health.manifestsCount);
+  console.log('Declarations Checked                : ' + health.totalDependencies);
+  console.log('Lockfile                            : ' + lockfileLabel(health));
+  console.log('Health Verdict                      : ' + verdictLabel(health.verdict));
+  console.log('Pin Safety Issues                   : ' + health.unpinned.length + ' unpinned and ' + health.gitDependencies.length + ' direct references flagged');
+  console.log('Monorepo Version Drift              : ' + health.monorepoDrift.length + ' conflicting packages');
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}\n`);
 
   return 0;
@@ -196,7 +228,7 @@ Options:
   --write          Persist generated configuration files to disk
   --bot <bName>    Bot target: dependabot (default), renovate, or both
   --stage <stage>  Project stage calibration: seed, public (default), community, governed
-  --strict         Exit with code 1 if dependency safety issues or drift exist
-  --json           Output machine-readable JSON
+  --strict         Exit with code 1 if checks fail or coverage is incomplete
+  --json           Output machine-readable JSON (check exits 1 unless it passes)
 `);
 }
