@@ -4,6 +4,8 @@ name: Application security
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -55,7 +57,7 @@ jobs:
       - name: Load the pinned RepoKeel summary reader outside the application checkout
         working-directory: ${{ runner.temp }}
         env:
-          REPOKEEL_REVISION: 4b1dda31c4732ad543a1774627d14e53391091e6
+          REPOKEEL_REVISION: 16bd02034c037cd6cfbec0fccad89dd8fb79922d
         shell: bash
         run: |
           git init -q repokeel-summary
@@ -69,21 +71,27 @@ jobs:
           import { appendFileSync } from 'node:fs';
           import { readCheckedBytes } from './packages/core/src/readme-file.js';
           import { summarizeSarif } from './packages/cli/src/security-sarif.js';
+          import { matchesCodeqlBaseline } from './packages/cli/src/codeql-baseline.js';
 
           try {
             const bytes = readCheckedBytes(process.env.RUNNER_TEMP, 'repokeel-codeql-results/javascript.sarif', 8 * 1024 * 1024, true);
-            const report = summarizeSarif(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+            const sarif = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+            const report = summarizeSarif(sarif);
+            const compare = process.env.GITHUB_REPOSITORY === 'omarcosdecastro/repokeel';
+            const baseline = compare ? (matchesCodeqlBaseline(sarif) ? 'match' : 'mismatch') : 'not applicable';
             const lines = [
               '### CodeQL JavaScript and TypeScript',
               `SARIF status: ${report.status}. Runs: ${report.runs.total}.`,
               `Result records: ${report.results.total}. Kind fail: ${report.results.kinds.fail}.`,
               `Explicit error: ${report.results.explicitLevels.error}. Explicit warning: ${report.results.explicitLevels.warning}.`,
               `Failed invocations: ${report.invocations.failed}. Error notifications: ${report.invocations.errorNotifications}.`,
-              'Review reported findings in a separately authorized local analysis.'
+              `Reviewed finding identities: ${baseline}.`,
+              'Investigate unexpected results privately before updating the baseline.'
             ];
             appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
             console.log(`CodeQL summary: status=${report.status} runs=${report.runs.total} results=${report.results.total} failingKind=${report.results.kinds.fail} explicitErrors=${report.results.explicitLevels.error} explicitWarnings=${report.results.explicitLevels.warning}`);
-            if (report.status !== 'reported') process.exitCode = 1;
+            console.log(`Reviewed finding identities: ${baseline}`);
+            if (report.status !== 'reported' || baseline === 'mismatch') process.exitCode = 1;
           } catch {
             console.error('Expected a readable inline CodeQL SARIF report within the 8 MiB limit.');
             process.exitCode = 1;
