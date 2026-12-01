@@ -14,95 +14,27 @@ permissions:
   security-events: read
 
 jobs:
+  scan:
+    uses: omarcosdecastro/repokeel/.github/workflows/repokeel-codeql-job.yml@d876bc99e6d6f8123c81d8e5fb6106c76cafb6ac
+    with:
+      # Set true in the protected caller to require the downstream reviewed set.
+      require-reviewed-baseline: false
+    secrets:
+      reviewed-set-sha256: ${{ vars.REPOKEEL_CODEQL_BASELINE_SHA256 }}
+
   codeql:
     name: CodeQL JavaScript and TypeScript
+    needs: scan
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    env:
-      # Keep a full source scan and its database on this runner.
-      CODEQL_OVERLAY_DATABASE_MODE: none
-      CODEQL_ACTION_DEBUG_COMBINED_SARIF: 'false'
-      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
-      CODEQL_ACTION_QA_TELEMETRY: 'false'
+    permissions: {}
     steps:
-      - name: Require standard runner logging
+      - name: Require a successful analysis job
+        env:
+          SCAN_RESULT: ${{ needs.scan.result }}
         shell: bash
         run: |
-          if [[ "${RUNNER_DEBUG:-0}" == 1 ]]; then
-            echo 'CodeQL debug mode would upload diagnostic artifacts. Run without debug logging.' >&2
+          if [[ "$SCAN_RESULT" != success ]]; then
+            echo 'The CodeQL analysis job did not complete successfully.' >&2
             exit 1
           fi
-      - name: Check out application source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Initialize GitHub CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
-        with:
-          tools: linked
-          languages: javascript-typescript
-          build-mode: none
-          source-root: .
-          db-location: ${{ runner.temp }}/repokeel-codeql-db
-          trap-caching: 'false'
-          dependency-caching: 'false'
-          debug: 'false'
-      - name: Analyze application source
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
-        with:
-          output: ${{ runner.temp }}/repokeel-codeql-results
-          upload: never
-          upload-database: 'false'
-          wait-for-processing: 'false'
-      - name: Load the pinned RepoKeel summary reader outside the application checkout
-        working-directory: ${{ runner.temp }}
-        env:
-          REPOKEEL_REVISION: 1455405ebf1f81fe220e42442ed271b42dd36142
-        shell: bash
-        run: |
-          git init -q repokeel-summary
-          git -C repokeel-summary fetch --quiet --no-tags --depth=1 https://github.com/omarcosdecastro/repokeel.git "$REPOKEEL_REVISION"
-          git -C repokeel-summary checkout --quiet --detach "$REPOKEEL_REVISION"
-      - name: Summarize the local CodeQL report
-        working-directory: ${{ runner.temp }}/repokeel-summary
-        env:
-          REVIEWED_SET_SHA256: ${{ vars.REPOKEEL_CODEQL_BASELINE_SHA256 }}
-        shell: bash
-        run: |
-          node --input-type=module <<'JS'
-          import { createHash } from 'node:crypto';
-          import { appendFileSync } from 'node:fs';
-          import { readCheckedBytes } from './packages/core/src/readme-file.js';
-          import { summarizeSarif } from './packages/cli/src/security-sarif.js';
-          import { codeqlCandidate, matchesCodeqlBaseline } from './packages/cli/src/codeql-baseline.js';
-
-          try {
-            const bytes = readCheckedBytes(process.env.RUNNER_TEMP, 'repokeel-codeql-results/javascript.sarif', 8 * 1024 * 1024, true);
-            const sarif = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-            const report = summarizeSarif(sarif);
-            let baseline = 'not applicable';
-            if (process.env.GITHUB_REPOSITORY === 'omarcosdecastro/repokeel') {
-              baseline = matchesCodeqlBaseline(sarif) ? 'match' : 'mismatch';
-            } else if (process.env.REVIEWED_SET_SHA256) {
-              const candidate = codeqlCandidate(sarif, report);
-              const digest = createHash('sha256').update(JSON.stringify(candidate)).digest('hex');
-              baseline = digest === process.env.REVIEWED_SET_SHA256 ? 'match' : 'mismatch';
-            }
-            const lines = [
-              '### CodeQL JavaScript and TypeScript',
-              `SARIF status: ${report.status}. Runs: ${report.runs.total}.`,
-              `Result records: ${report.results.total}. Kind fail: ${report.results.kinds.fail}.`,
-              `Explicit error: ${report.results.explicitLevels.error}. Explicit warning: ${report.results.explicitLevels.warning}.`,
-              `Failed invocations: ${report.invocations.failed}. Error notifications: ${report.invocations.errorNotifications}.`,
-              `Reviewed finding identities: ${baseline}.`,
-              'Investigate unexpected results privately before updating the baseline.'
-            ];
-            appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n');
-            console.log(`CodeQL summary: status=${report.status} runs=${report.runs.total} results=${report.results.total} failingKind=${report.results.kinds.fail} explicitErrors=${report.results.explicitLevels.error} explicitWarnings=${report.results.explicitLevels.warning}`);
-            console.log(`Reviewed finding identities: ${baseline}`);
-            if (report.status !== 'reported' || baseline === 'mismatch') process.exitCode = 1;
-          } catch {
-            console.error('Could not validate the CodeQL report or its finding identities.');
-            process.exitCode = 1;
-          }
-          JS

@@ -71,7 +71,20 @@ console.log(createHash('sha256').update(reviewed).digest('hex'));
 JS
 ```
 
-Set the repository Actions variable `REPOKEEL_CODEQL_BASELINE_SHA256` to the printed digest and copy the workflow with its pinned reader. The digest covers every finding and its multiplicity. The reviewed file can stay private. A mismatch fails the check. An unset variable selects aggregate reporting in downstream repositories. Restrict changes to Actions variables and the workflow, and require its check on the protected branch.
+1. Copy the [application security workflow](../.github/workflows/application-security.yml). It calls the analysis workflow by full commit SHA. Review that revision when you adopt or update it.
+2. Set the repository Actions variable `REPOKEEL_CODEQL_BASELINE_SHA256` to the printed digest. Use exactly 64 lowercase hexadecimal characters. The caller passes the variable through a reusable workflow secret. Keep the reviewed file private.
+3. In the copied workflow, change `require-reviewed-baseline: false` to `require-reviewed-baseline: true`. Commit this setting to the protected workflow. The check then fails if the variable is cleared. With the default `false`, downstream projects get counts when the variable is unset and an enforced comparison when it is set. RepoKeel itself always enforces its built-in reviewed set.
+4. Restrict changes to the caller, the checked revision of the reusable workflow, and the Actions variable. Require the terminal check named `CodeQL JavaScript and TypeScript` for the protected branch. Confirm the required check comes from GitHub Actions and appears for the current revision.
+
+### Diagnose a copied workflow check
+
+| Observation | What to verify |
+| --- | --- |
+| Configuration error before checkout | Check the tracked boolean and the repository variable. A malformed nonempty digest fails in both modes. A missing digest fails in required downstream mode. |
+| Missing or skipped job | Check the event, branch filters, workflow eligibility and Actions policy. The terminal check accepts only a successful analysis job. If the caller never runs, require its check and keep the change pending. |
+| Green check on an earlier commit | Compare the current PR head and the analysis checkout recorded by GitHub. A PR can analyze a test merge commit. Verify the new head with its current base before using the result. |
+| Partial report, failed invocation or unexpected coverage | Inspect the scanner setup, source root, language, query suite, analyzed revision and invocation status. Zero results alone cannot establish coverage. |
+| Reviewed identities mismatch | Reproduce the scan privately on the same revision with matching scanner settings. Compare identities and multiplicity before changing the protected baseline. |
 
 ### Inspect findings from a hosted run
 
