@@ -15,8 +15,6 @@ metadata:
 
 ## Section Index
 
-Read only the part the task needs:
-
 | Task | Read |
 |---|---|
 | Audit, scaffold, README from evidence | Recipes 1-3 |
@@ -135,10 +133,9 @@ Keep sensitive details private. Review any proposed patch through the project's 
 ### Recipe 1: Audit Repository (Read-Only)
 When asked: *"Use RepoKeel to audit this repository. Do not edit files."*
 
-1. Run `repokeel audit` (add `--json` for machine-readable output).
-2. Read the scorecard across the 6 layers.
-3. Report findings by severity (`error`, `warning`, `info`) with exact evidence paths.
-4. Recommend fixes without modifying files.
+1. Read all six layers in `repokeel audit --json`.
+2. For `requirements.txt` and `uv.lock` without `pyproject.toml`, [compare pins read-only](references/cli-commands.md#dependency-evidence).
+3. Report severity (`error`, `warning`, `info`), paths and fixes. Leave files unchanged.
 
 ### Recipe 2: Redesign README Homepage from Evidence (Preview First)
 When asked: *"Use RepoKeel to redesign the README homepage from real project evidence. Preview first."*

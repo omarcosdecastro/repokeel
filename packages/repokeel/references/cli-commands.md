@@ -43,7 +43,7 @@ The source checkout has `CITATION.cff` for author credit.
 | `docs sync [--write]` | with `--write` | Move bloated README sections into `docs/` |
 | `codemap status / build / validate / stale / infer` | `build`, `infer --write` | Evidence-checked codemap and vocabulary drift |
 | `compare arch BASE HEAD` | no | Architecture drift, topology and scope between two models |
-| `deps check / config / status` | `config --write` | Pin safety, loose ranges, monorepo drift, bot configs |
+| `deps check / config / status` | `config --write` | Dependency declaration coverage, pin safety, version drift, bot configs |
 | `integrate github [--stage S] [--schedule daily/weekly/off] [--mode report/enforce] [--write]` | `--write`: `.github/workflows/repokeel-audit.yml` | Print a GitHub Actions caller workflow. Weekly and report are the defaults. Enforce fails on warnings or errors |
 | `github status` | no | GitHub CLI and token authentication |
 | `github check [--repo o/r] [--stage S]` | no | About box, social preview, license, security reporting, rulesets, release immutability |
@@ -55,6 +55,41 @@ The source checkout has `CITATION.cff` for author credit.
 `codemap infer` maps local packages and their declared `workspace:` dependencies. It leaves runtime flows and documentation aliases empty until they have source evidence.
 
 An interrupted codemap build can leave a `.repokeel-codemap-write` directory under `docs/codemap/`. It holds recovery files. Inspect it before starting another build. The `stale` command compares both the map data and its HTML with the lock.
+
+## Dependency evidence
+
+Run `repokeel deps check --json` and cite the repository-relative paths in
+`auditedManifests`. Each entry gives its ecosystem, declaration count and coverage.
+Read `coverageIssues` for skipped files or declarations. The pin verdict covers
+manifest declarations. `lockfiles` records presence and `lockfileAgreement` stays
+`not-checked` even when the pin verdict is `pass`. For an independent nested project outside
+discovery, rerun `repokeel deps check --json --path DIR` with its own root.
+
+For `requirements.txt` beside `uv.lock` without `pyproject.toml`, compare direct
+pins offline after confirming that both files belong to the same project. A project-level `uv lock --check` needs
+project metadata. This comparison needs neither generated metadata nor installation.
+
+1. Read the requirements file. Keep the line number for each unconditional
+   `name==version` pin. Record ranges, extras, markers, wildcards, URLs,
+   includes, options and malformed declarations as unverified.
+2. Parse the lockfile as TOML, for example with Python's `tomllib`. Check its
+   header and records against the supported uv lock schema. An unknown format,
+   malformed header or invalid package record leaves agreement unverified.
+   Index the `[[package]]` entries by normalized distribution name. For both files,
+   lowercase names and replace each run of hyphens, underscores or dots with one
+   hyphen. [Python package name normalization](https://packaging.python.org/en/latest/specifications/name-normalization/)
+3. Compare each pin with the single applicable entry. With an existing
+   `packaging.specifiers.SpecifierSet`, evaluate
+   `SpecifierSet("==" + pin).contains(locked, prereleases=True)` for the locked
+   version. Thus `Sample_Pkg==1.0` accepts `sample-pkg` at `1.0.0+vendor`.
+   Artifact identity requires separate hash evidence. A missing name or
+   incompatible version is a discrepancy. Conditional or ambiguous candidates,
+   invalid data and unavailable parsers leave agreement unverified.
+   [PEP 440 version matching](https://packaging.python.org/en/latest/specifications/version-specifiers/#version-matching)
+4. Report matched pins out of all direct declarations, with file and line for
+   each discrepancy or unverified item. Zero comparable declarations leave
+   agreement unverified. Limit each match to the direct declaration. Transitive
+   resolution and environment freshness require separate evidence.
 
 ## Contribute
 
@@ -125,7 +160,7 @@ For an existing private SARIF 2.1.0 report, run `security summarize --path DIR -
 - `pr calibrate` returns 0 for a readable log. Automation reads `readyToPromote` and `blockerCode`. An unreadable log exits with 2.
 - `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.
 - `release check`: 0 clean or warnings only; 1 errors, or warnings with `--strict`; 2 usage error.
-- `deps check --strict`: 1 when safety issues or drift exist.
+- `deps check --strict` and `deps check --json`: 0 for a pass, 1 for a failure or inconclusive input. Read both the verdict and coverage.
 - `github check`: 0 no errors; 1 errors; 2 usage error.
 - `contrib check`: 0 for `go` or `ask-first`; 1 for `stop`; 2 usage error.
 - `commit check`, `readme check`: 0 clean; 1 errors, or warnings with `--strict`; 2 usage error.
