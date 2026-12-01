@@ -29,6 +29,11 @@ To review a mismatch, reproduce the scan privately on the same revision and comp
 
 The integration runs on a GitHub-hosted runner and uses the JavaScript/TypeScript analyzer without a build step. This public MIT-licensed repository fits the open-source use case in the CodeQL CLI terms. For another repository, check GitHub Code Security availability and the terms that apply to your organization before enabling the workflow. CodeQL has its own license. [GitHub code scanning](https://docs.github.com/en/code-security/concepts/code-scanning/codeql/code-scanning-with-codeql) · [CodeQL CLI terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md)
 
+### Update the public analysis workflow pin
+
+1. Merge the reviewed reusable workflow into RepoKeel’s `main`. Record the full SHA of the resulting commit on `main`. A squash merge creates a new SHA.
+2. In a second pull request, update `jobs.scan.uses` in the application security workflow to that SHA. CI verifies that the public workflow pin is reachable from RepoKeel’s `main`. After this update merges, downstream projects can copy the caller from `main` or update only their `uses` line and preserve their baseline settings.
+
 ### Require your own reviewed CodeQL baseline in CI
 
 For JavaScript/TypeScript projects, opt in with `security summarize --baseline FILE`. The gate accepts a single complete inline CodeQL run. It resolves ungrouped `js/` rules and grouped rules from `codeql/javascript-queries`. Configure the scanner language, suite, version and source revision in trusted CI. The report alone cannot establish scan coverage, particularly when it has no findings.
