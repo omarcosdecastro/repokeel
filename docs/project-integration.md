@@ -85,6 +85,43 @@ node tools/repokeel/packages/cli/bin/repokeel.js audit --path .
 
 The checkout's CLI also accepts `skill install --scope project --path .` with the same options as the standalone installer. See [common RepoKeel tasks](using-repokeel.md) for more examples.
 
+## Review changes from Pages CMS
+
+If your team already uses Pages CMS, select an editorial branch in the editor. Each save commits to the selected branch. Protect the publishing branch in GitHub. Require a pull request, approval, and the relevant status checks before merging. Apply those requirements to the Pages CMS GitHub App too. Deploy only from the protected publishing branch. [GitHub protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
+
+This example lets editors change the body of an existing `docs/editor-note.md` that uses YAML front matter. Merge these entries into your existing `.pages.yml` and keep the other content entries and settings. In this document format, `settings.content.merge: true` preserves existing front matter values that the form does not expose. A save can still change formatting, so review the actual Git diff. [Pages CMS content formats](https://github.com/hunvreus/pagescms/blob/ece554914e9ecb3b70263cd84bf78448ed738b87/docs/public/configuration/content/formats.md) · [Pages CMS merge setting](https://github.com/hunvreus/pagescms/blob/ece554914e9ecb3b70263cd84bf78448ed738b87/docs/public/configuration/settings.md#content-merging)
+
+```yaml
+content:
+  - name: editor-note
+    label: Editor note
+    type: file
+    path: docs/editor-note.md
+    format: yaml-frontmatter
+    operations: false
+    fields:
+      - name: body
+        label: Body
+        type: rich-text
+        options:
+          media: false
+settings:
+  content:
+    merge: true
+```
+
+Run the following from a clean checkout of the editorial branch. Set `BASE` to the reviewed pull request base ref or SHA. Set `REPOKEEL_CLI` to the CLI script in a separate, trusted RepoKeel checkout pinned to a reviewed commit. The gate requires exactly one change, a modification to the existing `docs/editor-note.md`.
+
+The strict scan is for a site without Git submodules. If the site tracks submodules, review the reported coverage and inspect the submodules separately as described above.
+
+```sh
+changed=$(git diff --name-status --no-renames "${BASE:?}...HEAD" --) &&
+[ "$changed" = "$(printf 'M\tdocs/editor-note.md')" ] &&
+node "${REPOKEEL_CLI:?}" share check --path . --strict
+```
+
+Review the full pull request diff, including the front matter. Run the project's usual site build and review the rendered page before approving the pull request.
+
 ## Hand off a review to a bot or cloud assistant
 
 A managed assistant needs access to the repository and the revision you want reviewed. Give it only the repository access needed for the review. For a recurring workflow, run the [read-only GitHub Action](github-audit.md) and give the assistant a link to the run and the expected commit SHA. Use this request in chat or save it through the assistant's own skill feature.
