@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- `deps check` reports coverage for each audited manifest, including supported Python requirements files and `pyproject.toml`. It records lockfile presence separately and marks agreement as unchecked. (#6)
+- README checks use visible text for presentation and quality signals and resolve links with percent-encoded heading fragments. (#7)
+- RepoKeel checks its CodeQL results against the identities of its two reviewed findings. Other JavaScript and TypeScript projects can compare results with their own reviewed baseline. (#8, #9)
+- Downstream workflows can require a reviewed CodeQL baseline and fail if it is missing. RepoKeel CI verifies that the reusable workflow's pinned commit is reachable from the public `main` branch. (#10, #11)
+- The Pages CMS guide explains how to review edits from an editorial branch before publishing. The sharing guide shows how to scan unpublished Git commits for secrets with redacted output. (#12, #13)
+
+## 0.1.0
+
 - Pin RepoKeel inside a project and preview or install a shared skill or a host-specific entry. The installer preserves existing agent instructions. The README links to the project setup and puts the runnable check first.
 
 - `pr next` reports the matching rule ID with `--json`. Incomplete GitHub evidence prevents a `ready` result. The CLI and Python fallback use the same rule table.
@@ -25,10 +35,6 @@
 - The README and seven translations include a runnable example, accessible visual guidance and links to the CLI and agent skill.
 - Scaffolds select CI and contribution instructions from the target project. Previous previews remain available for recovery. Documentation previews leave source files untouched.
 - Inferred architecture maps distinguish declared dependencies from runtime calls. Map validation checks both the JSON data and the rendered HTML. The CI workflow runs strict audit and sharing checks.
-
-## 0.1.0 (development baseline)
-
-The workspace manifests declare version 0.1.0. This entry documents the source baseline.
 
 - Audit six aspects of a repository and preview proposed README, governance and workflow files.
 - Generate repository graphics, maintain translations and check files before sharing.

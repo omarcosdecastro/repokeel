@@ -175,7 +175,7 @@ export async function runCli(argv) {
     case 'help':
     default: {
       console.log(`
-${c.cyan}${c.bold}RepoKeel${c.reset} — Repository Operating System (v0.1.0)
+${c.cyan}${c.bold}RepoKeel${c.reset} — Repository Operating System (v0.2.0)
 ${c.gray}Audit a project, preview changes, or install a recurring repository check.${c.reset}
 
 ${c.bold}USAGE:${c.reset}

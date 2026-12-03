@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/identity",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "RepoKeel Identity — Deterministic SVG generators (hero, proof-strip, section-rule) and theme extractor",
   "type": "module",
   "main": "./src/index.js",
