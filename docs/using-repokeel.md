@@ -48,9 +48,32 @@ Run this from the RepoKeel checkout, with `REPO` set to the Git project you plan
 pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
 ```
 
-Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. Earlier commits need a separate history review. Git submodules also need a separate scan. A recorded submodule makes the parent scan incomplete and causes `--strict` to fail.
+Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. For earlier commits, see [Check unpublished commits](#check-unpublished-commits). Git submodules also need a separate scan. A recorded submodule makes the parent scan incomplete and causes `--strict` to fail.
 
 For a scanner report, follow the [private security report review guide](security-reports.md).
+
+### Check unpublished commits
+
+Use this optional redacted Gitleaks check in a trusted full clone of a branch with an already published ancestor. Set `REPO` as above. Set `PUBLISHED_BASE` to a reviewed published ancestor and `REVIEWED_GITLEAKS_CONFIG` to the absolute path to a rules file you control and have reviewed. To include the built-in rules, set `useDefault = true` in the config's `[extend]` section.
+
+```sh
+(
+  test "$(git -C "${REPO:?}" rev-parse --is-shallow-repository)" = false &&
+  base=$(git -C "$REPO" rev-parse --verify --end-of-options "${PUBLISHED_BASE:?}^{commit}") &&
+  head=$(git -C "$REPO" rev-parse --verify 'HEAD^{commit}') &&
+  git -C "$REPO" merge-base --is-ancestor "$base" "$head" &&
+  git_dir=$(git -C "$REPO" rev-parse --absolute-git-dir) &&
+  gitleaks git --config "${REVIEWED_GITLEAKS_CONFIG:?}" --redact=100 \
+    --gitleaks-ignore-path "$git_dir" --ignore-gitleaks-allow \
+    --log-opts "$base..$head --diff-merges=first-parent --no-ext-diff --no-textconv" "$git_dir"
+)
+```
+
+Git selects the commits reachable from `HEAD` that are outside the published base's history. Gitleaks scans their patches. Using the Git metadata directory keeps working-tree ignore rules outside the scan.
+
+Keep diagnostics private and investigate any nonzero exit status. If you find a real exposed credential, revoke or rotate it before considering a history rewrite. [GitHub guidance for removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
+
+For a first publication with no published ancestor, or when pushing other refs, use the Git mode to scan the history you actually plan to push. [Gitleaks Git documentation](https://github.com/gitleaks/gitleaks/blob/83d9cd684c87d95d656c1458ef04895a7f1cbd8e/README.md#git)
 
 ## Preview and Apply Fixes
 
