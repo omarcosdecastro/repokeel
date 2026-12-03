@@ -1,6 +1,6 @@
 {
   "name": "repokeel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Audit, scaffold and guard GitHub repositories so the README, badges, agent files and CI state only what the code proves.",
   "repository": {
     "type": "git",
