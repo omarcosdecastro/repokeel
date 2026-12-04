@@ -25,22 +25,20 @@ Examples of substantive claims:
 
 Claims must not be trivial statements (e.g. merely that a symbol exists). They assert behaviors, invariants, boundaries, lifecycles, and security guarantees.
 
-### 2.2 Versioned Code Citations (`repo://` URI)
-Each substantive Claim must cite one or more versioned repository spans:
+### 2.2 Code Citations in the Checkout
+Link substantive claims to repository-relative files or line spans.
 ```text
-repo://packages/core/src/secrets.js#L18-L45
-repo://packages/lifecycle/src/github-bridge.js#L22-L68
+repo://packages/core/src/scorer.js#L12-L20
+repo://packages/governance/src/agent-files.js
 ```
 - Spans are bounded language-agnostic line ranges.
 - Whole-file citations (`repo://packages/core/src/secrets.js`) are permitted only when the entire file constitutes the evidence.
 
-### 2.3 Stale Claim Invalidation & Reconciliation Loop
-When code changes alter line ranges or delete referenced symbols:
-1. The verification gate detects evidence drift and marks the Claim as `stale`.
-2. The author or agent must reconcile every `stale` Claim deliberately:
-   - **Confirm**: Verify the claim remains true and update the line span if it shifted.
-   - **Revise**: Update both the documentation prose and the citation to reflect altered functionality.
-   - **Retract**: If the functionality was removed, delete the assertion from the docs and retract the Claim ID.
+### 2.3 Verify the File and the Claim
+
+RepoKeel checks that a citation names a readable repository file within the 1 MiB read limit. It verifies that a line range uses valid numbers in order and falls inside the file. The check uses the selected checkout.
+
+Review the cited code or run the relevant test to verify the meaning of the claim. Update the citation when the evidence moves. Revise the claim when the behavior changes.
 
 ---
 

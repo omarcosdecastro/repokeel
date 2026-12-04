@@ -15,8 +15,9 @@ import { headingSlugs } from './markdown-gfm.js';
 import { findBrokenRelativeLinks } from './relative-links.js';
 import { readProjectTools } from './project-tooling.js';
 import { readProjectLicense } from './project-license.js';
+import { verifyGroundedClaims } from './grounded-claims.js';
 
-export { findBrokenRelativeLinks, lintMermaidBlocks, lintSvgContent };
+export { findBrokenRelativeLinks, lintMermaidBlocks, lintSvgContent, verifyGroundedClaims };
 
 /**
  * Checks if a file or directory exists.
@@ -84,52 +85,6 @@ export function extractBadges(content) {
  */
 export function extractHeadingSlugs(markdown) {
   return headingSlugs(markdown);
-}
-
-/**
- * Extracts and verifies repo:// grounded claims in markdown content.
- * @param {string} content 
- * @param {string} baseDir 
- * @returns {Promise<Array<{ raw: string, filePath: string, startLine?: number, endLine?: number, valid: boolean, error?: string }>>}
- */
-export async function verifyGroundedClaims(content, baseDir) {
-  const claims = [];
-  const claimRegex = /repo:\/\/([a-zA-Z0-9_\-\.\/]+)(?:#L(\d+)(?:-L(\d+))?)?/g;
-  let match;
-
-  while ((match = claimRegex.exec(content)) !== null) {
-    const raw = match[0];
-    const relPath = match[1];
-    const startLine = match[2] ? parseInt(match[2], 10) : undefined;
-    const endLine = match[3] ? parseInt(match[3], 10) : (startLine || undefined);
-
-    const fullPath = path.resolve(baseDir, relPath);
-    let valid = false;
-    let error = undefined;
-
-    try {
-      const stats = await fs.stat(fullPath);
-      if (!stats.isFile()) {
-        error = `Target path '${relPath}' is a directory, not a file`;
-      } else if (startLine !== undefined) {
-        const fileContent = await fs.readFile(fullPath, 'utf8');
-        const lineCount = fileContent.split('\n').length;
-        if (startLine > lineCount || (endLine && endLine > lineCount)) {
-          error = `Line range #L${startLine}${endLine ? '-L' + endLine : ''} exceeds file line count (${lineCount}) in ${relPath}`;
-        } else {
-          valid = true;
-        }
-      } else {
-        valid = true;
-      }
-    } catch {
-      error = `Referenced file '${relPath}' does not exist on disk`;
-    }
-
-    claims.push({ raw, filePath: relPath, startLine, endLine, valid, error });
-  }
-
-  return claims;
 }
 
 const IGNORED_SCAN_DIRS = new Set([

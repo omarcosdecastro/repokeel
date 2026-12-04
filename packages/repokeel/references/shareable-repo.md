@@ -33,6 +33,8 @@ repo/
 
 ## Agent Files
 
+Run `repokeel agents inventory --json` to see the supported files and their sizes. Treat the result as a file inventory. An assistant may load a different set. Use `repokeel agents check --strict` in CI for checks that RepoKeel can enforce. Keep authorization and other decisions that need judgment in short instructions.
+
 | File | Who reads it | Rule |
 |---|---|---|
 | `AGENTS.md` | Codex, Copilot, Cursor, Gemini CLI, OpenCode and others | Under 100 lines (RepoKeel's limit) and under 32 KiB (Codex stops reading there by default). Exact commands in a `bash` block. Repository-relative paths only. |

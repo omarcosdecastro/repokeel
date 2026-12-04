@@ -5,6 +5,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { verifyGroundedClaims, lintMermaidBlocks } from '../src/detector.js';
@@ -39,6 +41,66 @@ Invalid claims:
   assert.ok(claims[0].error.includes('does not exist on disk'));
   assert.strictEqual(claims[1].valid, false);
   assert.ok(claims[1].error.includes('exceeds file line count'));
+});
+
+test('packages/core: verifyGroundedClaims requires positive, ordered safe integer lines', async () => {
+  const invalidRanges = ['#', '#L0', '#L3-L0', '#L5-L1', '#L1-L', '#L1.5', '#L9007199254740992'];
+  const content = ['repo://package.json', 'repo://package.json#L2.',
+    ...invalidRanges.map(range => `repo://package.json${range}`)].join('\n');
+  const claims = await verifyGroundedClaims(content, goodRepoDir);
+  assert.equal(claims.length, 2 + invalidRanges.length);
+  assert.equal(claims[0].valid, true);
+  assert.equal(claims[1].valid, true);
+  assert.equal(claims[1].startLine, 2);
+  assert.equal(claims[1].endLine, 2);
+  for (const claim of claims.slice(2)) {
+    assert.equal(claim.valid, false, claim.raw);
+    assert.equal(claim.error, 'Citation line range must use positive, ordered line numbers');
+  }
+});
+
+test('packages/core: verifyGroundedClaims checks only bounded regular files within the checkout', async (t) => {
+  const scratch = await mkdtemp(path.join(tmpdir(), 'repokeel-citations-'));
+  t.after(() => rm(scratch, { recursive: true, force: true }));
+  const checkout = path.join(scratch, 'checkout');
+  const neighboringFolder = path.join(scratch, 'checkout-neighbor');
+  await mkdir(checkout);
+  await mkdir(neighboringFolder);
+  await writeFile(path.join(checkout, 'at-limit.txt'), Buffer.alloc(1024 * 1024, 'a'));
+  await writeFile(path.join(checkout, 'over-limit.txt'), Buffer.alloc(1024 * 1024 + 1, 'a'));
+  await writeFile(path.join(neighboringFolder, 'example.txt'), 'sample\n');
+  await symlink(neighboringFolder, path.join(checkout, 'neighbor'), 'junction');
+
+  const claims = await verifyGroundedClaims([
+    'repo://at-limit.txt#L1',
+    'repo://over-limit.txt',
+    'repo://over-limit.txt#L1',
+    'repo://neighbor/example.txt',
+    'repo://neighbor/example.txt#L1',
+  ].join('\n'), checkout);
+  assert.deepEqual(claims.map(claim => claim.valid), [true, false, false, false, false]);
+  assert.deepEqual(claims.map(claim => claim.error), [
+    undefined,
+    'Citation requires a readable, regular checkout file of at most 1048576 bytes',
+    'Citation requires a readable, regular checkout file of at most 1048576 bytes',
+    'Citation path must stay within the checkout',
+    'Citation path must stay within the checkout',
+  ]);
+
+  const findings = auditRepository({
+    hasReadme: true,
+    readmePath: 'README.md',
+    readmeH1Count: 1,
+    readmeWordCount: 300,
+    brokenRelativeLinks: [],
+    badges: [],
+    governanceFiles: {},
+    structure: { rootFiles: [] },
+    groundedClaims: claims,
+  }, 'seed', 'library');
+  const finding = findings.find(item => item.id === 'SIGNAL_STALE_GROUNDED_CLAIM');
+  assert.match(finding.message, /Citation path must stay within the checkout/);
+  assert.doesNotMatch(finding.message, /neighbor|example\.txt|over-limit\.txt|sample/);
 });
 
 test('packages/core: lintMermaidBlocks detects reserved keyword collisions and unquoted labels', () => {

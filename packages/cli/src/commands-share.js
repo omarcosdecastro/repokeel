@@ -18,7 +18,14 @@ import { c } from './colors.js';
 import { inventoryError, listError, loadPrivateTerms, privacyFindings, publicFindings } from './share-privacy.js';
 import { inventory, localEntryExists, workingText as read } from './share-snapshots.js';
 import { skillResourceFindings } from './skill-resources.js';
+import { agentSelection, cmdAgentInventory, fallbackPaths, isSkill } from './agent-inventory.js';
 export { loadPrivateTerms } from './share-privacy.js';
+
+const AGENTS_INVENTORY_INCOMPLETE = {
+  id: 'AGENTS_INVENTORY_INCOMPLETE', layer: 'governance', severity: 'warning',
+  title: 'Agent files could not all be selected', message: 'File discovery failed or reached its limit.',
+  fixHint: 'Check Git or directory access and rerun the check.', evidencePath: '.', autoFixable: false
+};
 
 function llmsFindings(root, readFile = rel => read(root, rel)) {
   const text = readFile('llms.txt');
@@ -26,44 +33,35 @@ function llmsFindings(root, readFile = rel => read(root, rel)) {
   return lintLlmsTxt(text, { exists: (rel) => localEntryExists(root, rel) });
 }
 
-function agentFindings(root, selected, readFile = rel => read(root, rel)) {
-  const agents = readFile('AGENTS.md');
-  const copilot = readFile('.github/copilot-instructions.md');
+function agentFindings(root, paths, { selected, readFile = rel => read(root, rel) } = {}) {
+  const agents = paths.has('AGENTS.md') ? readFile('AGENTS.md') : null;
+  const copilotPath = '.github/copilot-instructions.md';
+  const copilot = paths.has(copilotPath) ? readFile(copilotPath) : null;
   const out = [];
   if (agents == null) {
-    out.push({ id: 'AGENTS_MISSING', layer: 'governance', severity: 'info', title: 'No AGENTS.md',
-      message: 'No AGENTS.md at the root. Codex, Copilot, Cursor and other agents read it.', fixHint: 'Run `repokeel plan` and `repokeel apply --preview` to draft a short one from the repository.', evidencePath: 'AGENTS.md' });
+    out.push({ id: 'AGENTS_MISSING', layer: 'governance', severity: 'info', title: 'No root AGENTS.md checked',
+      message: 'No readable root AGENTS.md was selected for this check.', fixHint: 'Run `repokeel plan` and `repokeel apply --preview` to draft a short one from the repository.', evidencePath: 'AGENTS.md' });
   } else {
     out.push(...lintAgentsMd(agents));
   }
   if (copilot != null) out.push(...lintCopilotInstructions(copilot, agents || ''));
-  for (const rel of selected ?? skillFiles(root)) {
-    if (!/(^|\/)SKILL\.md$/.test(rel)) continue;
+  for (const rel of paths) {
+    if (!isSkill(rel)) continue;
     const dirName = path.basename(path.dirname(path.join(root, rel)));
     const text = readFile(rel);
-    if (text == null) continue;
+    if (text == null) {
+      out.push({
+        id: 'SKILL_UNAVAILABLE', layer: 'governance', severity: 'warning', title: 'Skill could not be checked',
+        message: 'The selected SKILL.md is unavailable as readable UTF-8 text.',
+        fixHint: 'Restore or include a regular UTF-8 file of at most 1 MiB.',
+        evidencePath: rel, autoFixable: false
+      });
+      continue;
+    }
     out.push(...lintSkillMd(text, { file: rel, dirName: dirName === path.basename(root) && rel === 'SKILL.md' ? undefined : dirName }));
     out.push(...skillResourceFindings(root, rel, text, selected));
   }
   return out;
-}
-
-/** Find SKILL.md files by a bounded walk outside Git. */
-function skillFiles(root) {
-  const found = [];
-  const walk = (dir, depth) => {
-    if (depth > 6 || found.length >= 200) return;
-    let entries = [];
-    try { entries = fs.readdirSync(path.join(root, dir), { withFileTypes: true }); } catch { return; }
-    for (const e of entries) {
-      if (e.isSymbolicLink() || ['node_modules', '.git', 'dist', 'build'].includes(e.name)) continue;
-      const rel = dir ? `${dir}/${e.name}` : e.name;
-      if (e.isDirectory()) walk(rel, depth + 1);
-      else if (e.name === 'SKILL.md') found.push(rel);
-    }
-  };
-  walk('', 0);
-  return found;
 }
 
 /** Files git would push: tracked plus untracked-but-not-ignored. Null when this is not a git work tree. */
@@ -82,12 +80,15 @@ export function cmdGeoCheck(parsed, targetDir) {
 }
 
 export function cmdAgents(parsed, targetDir) {
+  if (parsed.subcommand === 'inventory') return cmdAgentInventory(parsed, targetDir);
   if (parsed.subcommand !== 'check') {
-    console.log('Usage: repokeel agents check [--strict] [--json]');
+    console.log('Usage: repokeel agents check [--strict] [--json]\n       repokeel agents inventory [--json]');
     return parsed.subcommand ? 2 : 0;
   }
-  const files = pushableFiles(targetDir);
-  return report(parsed, 'Agent Files Check', agentFindings(targetDir, files && new Set(files)));
+  const { source, paths, incomplete } = agentSelection(targetDir);
+  const findings = agentFindings(targetDir, paths, { selected: source === 'git' ? paths : null });
+  if (incomplete) findings.push(AGENTS_INVENTORY_INCOMPLETE);
+  return report(parsed, 'Agent Files Check', findings);
 }
 
 export function cmdSupply(parsed, targetDir) {
@@ -141,6 +142,8 @@ export async function cmdShare(parsed, targetDir) {
     findings.push({ id: 'SHARE_SUPPLY_INCOMPLETE', layer: 'lifecycle', severity: 'warning', title: 'Supply-chain scan reached its limit',
       message: 'The working tree exceeds the supply-chain file limit.', fixHint: 'Review remaining files separately before sharing.', evidencePath: '.' });
   }
-  findings.push(...agentFindings(root, selected, readFile), ...llmsFindings(root, readFile), ...supply.findings, ...lintTranslations(readmes));
+  const { paths, incomplete } = selected ? { paths: selected } : fallbackPaths(root);
+  if (incomplete) findings.push(AGENTS_INVENTORY_INCOMPLETE);
+  findings.push(...agentFindings(root, paths, { selected, readFile }), ...llmsFindings(root, readFile), ...supply.findings, ...lintTranslations(readmes));
   return report(parsed, 'Share Check', publicFindings(findings, [...redactions]));
 }

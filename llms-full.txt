@@ -25,10 +25,7 @@
 2. **CLI execution**:
    - `node bin/readme-check.mjs --path DIR --json` runs the README checker from the source checkout before installing workspace packages.
    - `apply --preview` writes proposed files under `.repokeel/preview/`. `apply --write` applies the plan. Other commands have their own write behavior. See the [CLI reference](packages/repokeel/references/cli-commands.md).
-3. **Never-Rules for AI Agents**:
-   - Never invent claims or badges.
-   - Never commit or push without explicit confirmation.
-   - Never dump deep technical encyclopedias into `README.md`; offload to `docs/`.
+3. **Repository instructions**: See [AGENTS.md](AGENTS.md) for approval, scope and evidence requirements.
 4. **Languages**:
    - `README.md` is English and is the source. Translations (`README.pt-BR.md`, `README.fr.md`, `README.es.md`, `README.de.md`, `README.zh-CN.md`, `README.ja.md`, `README.ko.md`) record the SHA-256 of the English text they translate; `repokeel i18n check` reports pending or stale ones.
 5. **Before a first push**:

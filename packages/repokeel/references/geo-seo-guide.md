@@ -1,29 +1,13 @@
 <!--
-Author: Marcos de Castro · X/Twitter: @oMarcosdeCastro
-License: MIT
+Author: Marcos de Castro
+X/Twitter: @oMarcosdeCastro
 -->
 
-# Generative Engine Optimization (GEO) & GitHub SEO Guide
+# Documentation Index and Topics
 
-This guide establishes the rules and best practices for making any repository managed by RepoKeel maximally discoverable and cited by AI engines (ChatGPT, Claude, Perplexity, Copilot, Gemini) and traditional search engines.
+- Use `repokeel geo` to preview the documentation index and topic suggestions.
+- If the user approves the change, `repokeel geo --write` writes the index and suggestions. Use `--force` only to replace an existing `llms.txt`.
+- Use `repokeel geo check` to validate the index. Review the text and linked guides against the project.
+- Select GitHub topics that describe the project. Publish them only with authorization.
 
-## 1. The llms.txt Standard
-
-Every public repository should maintain an `llms.txt` file at the root:
-- Summarizes the project's purpose and problem domain in plain Markdown.
-- Lists key capabilities and core documentation links.
-- Points to `llms-full.txt` for exhaustive API and architectural specifications.
-- Eliminates AI hallucinations by providing authoritative ground truth for crawlers.
-
-## 2. High-Intent GitHub Topics
-
-GitHub search uses topics as primary category filters. Repositories must define 5 to 10 relevant topic tags in `.github/topics.json`:
-- Domain tag (e.g. `repository-management`, `developer-tools`)
-- Architecture tag (e.g. `cli`, `monorepo`, `library`)
-- Integration tag (e.g. `github-actions`, `agent-skills`, `ai-agents`)
-- Compliance tag (e.g. `governance`, `open-source`)
-
-## 3. Structured Data (JSON-LD)
-
-Where web documentation or GitHub Pages are deployed, embed Schema.org `SoftwareSourceCode`:
-- Name, description, license URL (SPDX), repository URL, and programming language.
+Link `llms-full.txt` when the project maintains one. If the project publishes structured data, verify its name, license and other fields on the website.

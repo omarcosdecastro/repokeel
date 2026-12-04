@@ -22,7 +22,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
 | `readme check [--file F] [--lang L] [--strict]` | no | README clarity, accessibility, GitHub formatting and documented package scripts. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
-| `map [--write] [--out FILE]` | with `--write` | Grounded repo map: Start Here, Main Flow, Ignore First |
+| `map [--write] [--out FILE]` | with `--write` or `--out FILE` | File and configuration signals with open questions for unverified behavior |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
 | `geo check` | no | `llms.txt` against llmstxt.org: H1, summary, H2 sections that are link lists, links that exist |
 | `i18n list` / `i18n add LANG... \| --recommended [--force]` | `add` writes | Scaffold `README.<lang>.md` from the English README, marked not translated yet; updates every switcher |
@@ -42,7 +42,7 @@ The source checkout has `CITATION.cff` for author credit.
 |---|---|---|
 | `docs sync [--write]` | with `--write` | Move bloated README sections into `docs/` |
 | `codemap status / build / validate / stale / infer` | `build`, `infer --write` | Evidence-checked codemap and vocabulary drift |
-| `compare arch BASE HEAD` | no | Architecture drift, topology and scope between two models |
+| `compare arch BASE HEAD [--verify] [--html FILE]` | with `--html FILE` in text mode | Architecture drift between two models. `--verify` adds a text report. `--json` returns the diff. |
 | `deps check / config / status` | `config --write` | Dependency declaration coverage, pin safety, version drift, bot configs |
 | `integrate github [--stage S] [--schedule daily/weekly/off] [--mode report/enforce] [--write]` | `--write`: `.github/workflows/repokeel-audit.yml` | Print a GitHub Actions caller workflow. Weekly and report are the defaults. Enforce fails on warnings or errors |
 | `github status` | no | GitHub CLI and token authentication |
@@ -134,7 +134,8 @@ The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the c
 |---|---|---|
 | `preflight [--json] [--stage S]` | no | Five local publication gates and an advisory README presentation checklist |
 | `share check [--strict] [--json]` | no | Before the first push, checks README, translations, agent files, `SKILL.md` and linked skill resources, `llms.txt`, supply chain, invisible characters, private files, home-folder paths, secrets and private terms in the files Git would push. Private list options are `--private-terms FILE`, `.git/info/repokeel-private-terms` and `$XDG_CONFIG_HOME/repokeel/private-terms.txt`. |
-| `agents check [--strict] [--json]` | no | Checks `AGENTS.md` length, commands and machine paths, duplicate Copilot instructions and `SKILL.md` format. Reports inline links to missing, Git-excluded or symlinked files in the skill’s `references/`, `scripts/` and `assets/` folders. |
+| `agents inventory [--json]` | no | Lists supported agent files and technical docs with path, role, byte size and coverage from file metadata. |
+| `agents check [--strict] [--json]` | no | Checks root `AGENTS.md`, Copilot instructions and `SKILL.md`. Warns when a selected skill is unreadable and when a bundled file link points to a missing, Git-excluded or symlinked resource. |
 | `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned package execution commands in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |

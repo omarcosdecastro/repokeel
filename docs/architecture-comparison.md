@@ -147,7 +147,7 @@ console.log(result.valid);  // true if no errors
 
 ## 6. Command Line Interface (CLI)
 
-RepoKeel CLI includes full support for architecture comparison and verification:
+The CLI compares two local models. In text mode, `--verify` prints the composition verdict and `--html FILE` writes an explorer. Use the [JavaScript verifier](#4-composition--verification-gate-verifyarchitecturecomposition) to enforce a composition verdict in automation. `--json` returns the diff.
 
 ```bash
 # Compare architecture models and print terminal diff
