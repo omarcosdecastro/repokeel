@@ -20,13 +20,13 @@ const CONFIG_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-config-'));
 const run = (args, cwd) => spawnSync(process.execPath, [BIN, ...args], { cwd, encoding: 'utf8', timeout: 60000, env: { ...process.env, XDG_CONFIG_HOME: CONFIG_HOME } });
 const json = (res) => JSON.parse(res.stdout.slice(res.stdout.indexOf('{')));
 
-function repo(files) {
+function repo(files, git = true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-share-'));
   for (const [rel, text] of Object.entries(files)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
   }
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
+  if (git) execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
   return dir;
 }
 
@@ -84,6 +84,122 @@ const CLEAN = {
   'LICENSE': 'MIT',
   'AGENTS.md': '# Demo\n\n```bash\nnpm test\n```\n'
 };
+
+const SKILL_DIR = '.agents/skills/file-demo';
+const SKILL_FILE = SKILL_DIR + '/SKILL.md';
+const skillText = (...lines) => [
+  '---',
+  'name: file-demo',
+  'description: Use this skill to check demo files. [Example](references/metadata.md)',
+  '---',
+  '',
+  ...lines,
+  ''
+].join('\n');
+
+function resourceLines(result) {
+  const findings = json(result).findings.filter(f => f.id === 'SKILL_RESOURCE_UNAVAILABLE');
+  for (const { severity, evidencePath } of findings) {
+    assert.strictEqual(severity, 'warning');
+    assert.strictEqual(evidencePath, SKILL_FILE);
+  }
+  return findings.map(f => f.line);
+}
+
+test('agents and share check report absent skill resources without printing the destination', t => {
+  const dir = repo({
+    ...CLEAN,
+    [SKILL_FILE]: skillText(
+      'Open the [procedure](./references/fixture-marker-in-link.md?view=1#setup).',
+      'See the [asset](<assets/Guide One.gif> "Sample asset").',
+      'Run the [script](scripts/run).'
+    ).replaceAll('\n', '\r\n'),
+    [SKILL_DIR + '/assets/Guide One.gif']: Buffer.from([0, 255, 127]),
+    [SKILL_DIR + '/scripts/run']: ''
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  for (const command of ['agents', 'share']) {
+    const args = [command, 'check', '--path', dir, '--json'];
+    const advisory = run(args, dir);
+    assert.strictEqual(advisory.status, 0, advisory.stdout + advisory.stderr);
+    assert.deepStrictEqual(resourceLines(advisory), [6]);
+    const strict = run([...args, '--strict'], dir);
+    assert.strictEqual(strict.status, 1, strict.stdout + strict.stderr);
+    assert.deepStrictEqual(resourceLines(strict), [6]);
+    assert.doesNotMatch(strict.stdout, /fixture-marker-in-link/);
+    assert.doesNotMatch(strict.stderr, /fixture-marker-in-link/);
+  }
+});
+
+test('agents and share check reject ignored files and symlink resources from Git selection', t => {
+  const dir = repo({
+    ...CLEAN,
+    '.gitignore': 'ignored.md\nignored-skill/\n',
+    [SKILL_FILE]: skillText(
+      '[Ignored](references/ignored.md)',
+      '[Linked file](references/pointer.md)',
+      '[Linked parent](references/alias/guide.md)',
+      '[Included](references/guide.md)'
+    ),
+    [SKILL_DIR + '/references/ignored.md']: 'Local only\n',
+    [SKILL_DIR + '/references/guide.md']: 'Bundled\n',
+    'ignored-skill/SKILL.md': skillText('[Never selected](references/missing.md)')
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const refs = path.join(dir, SKILL_DIR, 'references');
+  fs.symlinkSync('guide.md', path.join(refs, 'pointer.md'), 'file');
+  fs.symlinkSync('.', path.join(refs, 'alias'), 'dir');
+
+  for (const command of ['agents', 'share']) {
+    const result = run([command, 'check', '--path', dir, '--json', '--strict'], dir);
+    assert.strictEqual(result.status, 1, result.stdout + result.stderr);
+    assert.deepStrictEqual(resourceLines(result), [6, 7, 8]);
+  }
+});
+
+test('agent resource checks outside Git handle encoded paths and exclude non-resource links', t => {
+  const dir = repo({
+    ...CLEAN,
+    [SKILL_FILE]: skillText(
+      '[Bundled](./references/%2E/Guide%20One.md?view=1#part)',
+      '[Large binary](assets/large.gif)',
+      '[Anchor](#section) [Empty]() [External](https://example.com/references/file.md)',
+      '[Network](//example.com/references/file.md) [Other docs](../../../docs/missing.md)',
+      '[Directory](references/chapter) [Directory form](assets/missing/)',
+      '[Malformed](references/bad%ZZ.md) [Null](references/bad%00.md)',
+      '[Escape](references/%2e%2e/%2e%2e/missing.md) [Invalid Markdown](references/two words.md)',
+      '<!-- [Hidden](references/comment.md) -->',
+      '`[Inline example](references/inline-example.md)`',
+      '`Multiline example',
+      '[Sample](references/multiline-example.md)`',
+      '',
+      '    [Indented example](references/indented-example.md)',
+      '',
+      '- List item',
+      '  ```markdown',
+      '  [Fenced example](references/fenced-example.md)',
+      '  ```',
+      '',
+      '[Unsafe parent](references/pointer/guide.md)',
+      '[Missing',
+      'link](references/missing.md)'
+    ),
+    [SKILL_DIR + '/references/Guide One.md']: 'Bundled\n',
+    [SKILL_DIR + '/references/chapter/guide.md']: 'Bundled\n',
+    [SKILL_DIR + '/assets/large.gif']: Buffer.alloc(1024 * 1024 + 1)
+  }, false);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const refs = path.join(dir, SKILL_DIR, 'references');
+  fs.symlinkSync(path.join(refs, 'chapter'), path.join(refs, 'pointer'), 'junction');
+
+  const agents = run(['agents', 'check', '--path', dir, '--json', '--strict'], dir);
+  assert.strictEqual(agents.status, 1, agents.stdout + agents.stderr);
+  assert.deepStrictEqual(resourceLines(agents), [25, 26]);
+  const share = run(['share', 'check', '--path', dir, '--json'], dir);
+  assert.deepStrictEqual(resourceLines(share), [25, 26]);
+  assert.ok(json(share).findings.some(f => f.id === 'SHARE_NO_GIT'));
+});
 
 test('share check: private terms from .git/info or --private-terms block the push; the list itself must stay unpushed', () => {
   const dir = repo({ ...CLEAN, 'docs/setup.md': 'Clone it next to the Acme-Internal-Hub checkout.\n', 'docs/table.md': 'A table of results.\n' });
