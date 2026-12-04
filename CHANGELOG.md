@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.0
+
+- The full CLI adds `agents inventory`. It lists paths, roles, byte sizes and coverage for supported instruction and documentation files using metadata. (#17)
+- `agents check --strict` and `share check --strict` fail when agent-file discovery is incomplete or a selected `SKILL.md` is unreadable. The project integration guide shows how to run the full CLI's strict agent check in CI. The root GitHub Action runs the repository audit. (#17)
+- `map` reports observed files and configuration signals and marks unverified runtime behavior as unknown. (#17)
+- README audits validate `repo://` citations against readable files inside the checkout and check that any line range is positive, ordered and within the file. (#17)
+- RepoKeel's own instructions are shorter, and its agent guides show how to turn repeatable rules into executable checks. (#17)
+
 ## 0.2.1
 
 - `agents check` and `share check` warn when explicit relative links in `SKILL.md` point to unavailable bundled files under `references/`, `scripts/`, or `assets/`. (#15)
