@@ -62,6 +62,6 @@ Because a merger subagent executes deterministic Git merge commands, its context
 
 RepoKeel embeds these invariants into:
 - **`AGENTS.md` Generation (`packages/governance/src/templates.js`)**: Repositories bootstrapped or governed by RepoKeel provide explicit instructions to visiting coding agents.
-- **Root `AGENTS.md` (Never-Rule 6)**: Protecting the RepoKeel monorepo during autonomous pair programming sessions.
+- [Root `AGENTS.md`](../AGENTS.md) sets RepoKeel's rule for fresh contexts and isolated worktrees.
 - **`packages/repokeel/SKILL.md`**: Enforcing subagent freshness when agents execute the `repokeel` skill.
 - **`docs/wayfinding-and-planning.md`**: Guiding multi-session roadmap execution across issue frontiers.

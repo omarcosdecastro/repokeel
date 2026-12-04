@@ -40,6 +40,28 @@ Use the text report to review findings or the JSON report for a script. The audi
 
 For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
 
+## Audit Agent Instructions
+
+Run these from the RepoKeel checkout with `REPO` pointing at the project.
+
+```sh
+pnpm --silent repokeel agents inventory --path "${REPO:?}" --json
+pnpm --silent repokeel agents check --path "${REPO:?}" --strict
+```
+
+Use the inventory to locate long instructions, rules and skill resources. It reports paths, roles, sizes and coverage from file metadata. Check which files an assistant loads in its own host.
+
+Git mode covers tracked paths and unignored new files within `--path`. The inventory reports partial coverage if it cannot get regular-file metadata for a listed path. Outside Git it searches up to six nested directories and inspects up to 10,000 entries. Check the `coverage` field before using the result.
+
+Start with one rule that prevents a recurring defect. Add a regression test, schema check or lint to the workflow that owns the rule. Run it on both a passing case and the defect before you shorten the instruction. Keep approval decisions and guidance that depends on judgment. See [the project integration guide](project-integration.md#check-instructions-in-ci) for the CI step.
+
+### Compare instruction changes
+
+1. Pick a representative task. Record its probes, score and decision threshold before running it.
+2. Use independent copies of the same commit. Vary only the instructions and references under review. Keep the model, tools and dependencies fixed.
+3. Run each version in at least three fresh sessions. Record automatically loaded text, observed reads, token use and elapsed time.
+4. Give a separate reviewer anonymous diffs and artifacts. Run the same probes for every patch. Apply the decision only to the task and rules the study covered.
+
 ## Check Files Before a Public Push
 
 Run this from the RepoKeel checkout, with `REPO` set to the Git project you plan to share.

@@ -158,6 +158,71 @@ test('agents and share check reject ignored files and symlink resources from Git
   }
 });
 
+test('agents check lints root controls only when Git selects them', t => {
+  const copilot = '.github/copilot-instructions.md';
+  const dir = repo({
+    '.gitignore': `/AGENTS.md\n/${copilot}\n`,
+    'AGENTS.md': `${CLEAN['AGENTS.md']}\nLocal root: ${HOME_PATH}/agents-fixture\n`,
+    [copilot]: `Local root: ${HOME_PATH}/copilot-fixture\n`
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const args = ['agents', 'check', '--strict', '--json'];
+  const ignored = run(args, dir);
+  assert.equal(ignored.status, 0, ignored.stdout + ignored.stderr);
+  assert.equal((ignored.stdout + ignored.stderr).includes(HOME_PATH), false);
+  assert.ok(json(ignored).findings.every(f => f.severity === 'info'));
+
+  execFileSync('git', ['add', '-f', 'AGENTS.md', copilot], { cwd: dir });
+  const tracked = run(args, dir);
+  assert.equal(tracked.status, 1, tracked.stdout + tracked.stderr);
+  assert.deepEqual(json(tracked).findings.map(f => [f.id, f.evidencePath]), [
+    ['AGENTS_LOCAL_PATH', 'AGENTS.md'], ['AGENTS_LOCAL_PATH', copilot]
+  ]);
+});
+
+test('agents and share checks account for selected unavailable skills while skipping Git exclusions', t => {
+  const canary = 'selected-skill-unavailable-fixture-canary';
+  const dir = repo({
+    ...CLEAN,
+    '.gitignore': 'ignored-skill/\n',
+    [SKILL_FILE]: skillText('Valid instructions.'),
+    'invalid/SKILL.md': Buffer.concat([Buffer.from([0xc3, 0x28]), Buffer.from(canary)]),
+    'large/SKILL.md': Buffer.alloc(1024 * 1024 + 1),
+    'missing/SKILL.md': skillText('Tracked before removal.'),
+    'ignored-skill/SKILL.md': Buffer.from([0xc3, 0x28])
+  });
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  execFileSync('git', ['add', 'missing/SKILL.md'], { cwd: dir });
+  fs.unlinkSync(path.join(dir, 'missing/SKILL.md'));
+  fs.mkdirSync(path.join(dir, 'linked'));
+  fs.symlinkSync(canary + '.md', path.join(dir, 'linked/SKILL.md'), 'file');
+
+  const before = execFileSync('git', ['status', '--porcelain=v1', '-z'], { cwd: dir, encoding: 'utf8' });
+  for (const command of ['agents', 'share']) {
+    for (const strict of [false, true]) {
+      const args = [command, 'check', '--json', ...(strict ? ['--strict'] : [])];
+      const result = run(args, dir);
+      assert.equal(result.status, strict ? 1 : 0, result.stdout + result.stderr);
+      const findings = json(result).findings.filter(f => f.id.startsWith('SKILL_'));
+      assert.deepEqual(findings.map(f => [f.id, f.layer, f.severity]), Array(4).fill(['SKILL_UNAVAILABLE', 'governance', 'warning']));
+      assert.deepEqual(findings.map(f => f.evidencePath).sort(),
+        ['invalid/SKILL.md', 'large/SKILL.md', 'linked/SKILL.md', 'missing/SKILL.md']);
+      assert.equal((result.stdout + result.stderr).includes(canary), false);
+    }
+  }
+  fs.mkdirSync(path.join(dir, 'blank'));
+  fs.writeFileSync(path.join(dir, 'blank/SKILL.md'), '');
+  for (const command of ['agents', 'share']) {
+    const result = run([command, 'check', '--json'], dir);
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    const blank = json(result).findings.filter(f => f.evidencePath === 'blank/SKILL.md');
+    assert.deepEqual(blank.map(f => f.id), ['SKILL_NO_FRONTMATTER']);
+  }
+  fs.rmSync(path.join(dir, 'blank'), { recursive: true });
+  assert.equal(execFileSync('git', ['status', '--porcelain=v1', '-z'], { cwd: dir, encoding: 'utf8' }), before);
+});
+
 test('agent resource checks outside Git handle encoded paths and exclude non-resource links', t => {
   const dir = repo({
     ...CLEAN,
@@ -199,6 +264,38 @@ test('agent resource checks outside Git handle encoded paths and exclude non-res
   const share = run(['share', 'check', '--path', dir, '--json'], dir);
   assert.deepStrictEqual(resourceLines(share), [25, 26]);
   assert.ok(json(share).findings.some(f => f.id === 'SHARE_NO_GIT'));
+  assert.ok(!json(share).findings.some(f => f.id === 'AGENTS_INVENTORY_INCOMPLETE'));
+});
+
+test('share and agents checks report the same warning at the filesystem depth limit', t => {
+  const atLimit = 'a/b/c/d/e/f/SKILL.md';
+  const dir = repo({
+    ...CLEAN,
+    [atLimit]: '---\nname: f\ndescription: Use this skill for a fixture.\n---\n\n[Guide](references/missing.md)\n',
+    'a/b/c/d/e/f/g/SKILL.md': ''
+  }, false);
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const warnings = [];
+  for (const command of ['agents', 'share']) {
+    const args = [command, 'check', '--json'];
+    const advisory = run(args, dir);
+    assert.equal(advisory.status, command === 'share' ? 1 : 0, advisory.stdout + advisory.stderr);
+    const strict = run([...args, '--strict'], dir);
+    assert.equal(strict.status, 1, strict.stdout + strict.stderr);
+    for (const result of [advisory, strict]) {
+      const findings = json(result).findings;
+      assert.deepEqual(findings.filter(f => f.id.startsWith('SKILL_')).map(f => [f.id, f.evidencePath]), [
+        ['SKILL_RESOURCE_UNAVAILABLE', atLimit]
+      ]);
+      const warning = findings.filter(f => f.id === 'AGENTS_INVENTORY_INCOMPLETE');
+      assert.equal(warning.length, 1, result.stdout);
+      assert.equal(warning[0].layer, 'governance');
+      assert.equal(warning[0].severity, 'warning');
+      warnings.push(warning[0]);
+    }
+  }
+  assert.deepEqual(warnings, Array(4).fill(warnings[0]));
 });
 
 test('share check: private terms from .git/info or --private-terms block the push; the list itself must stay unpushed', () => {

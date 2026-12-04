@@ -6,200 +6,145 @@
  * License: MIT
  */
 
+import path from 'node:path';
 import { pickHighSignalFiles } from './signal-scorer.js';
 import { detectTechStack } from './stack-detector.js';
+
+const WORKSPACE_CONFIGS = ['pnpm-workspace.yaml', 'lerna.json', 'nx.json', 'turbo.json'];
+const SOURCE_DIRS = ['src', 'lib', 'app', 'bin'];
+const SECONDARY_DIRS = ['node_modules', 'dist', 'build', '.turbo', '.next', 'coverage'];
+const LOCKFILES = ['bun.lock', 'bun.lockb', 'Cargo.lock', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock'];
+const TEST_PATH = /^(?:test|tests|__tests__|spec|specs)\/|\.(?:test|spec)\./;
+
+function relativeEvidencePath(file, root) {
+  if (typeof file !== 'string' || !file.trim()) return undefined;
+  if (path.isAbsolute(file)) {
+    if (!root) return undefined;
+    file = path.relative(root, file);
+  }
+  const relative = file.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/$/, '');
+  if (/^(?:\/|[a-z]:)/i.test(relative) || relative.split('/').some(part => part === '..' || part === '.')) {
+    return undefined;
+  }
+  return relative || undefined;
+}
+
+function inDirectory(file, directory) {
+  return file.startsWith(directory + '/') ? file : directory + '/' + file;
+}
+
+function fileRole(file) {
+  const basename = path.posix.basename(file.toLowerCase());
+  if (basename === 'package.json') return 'Node.js package manifest.';
+  if (basename === 'pnpm-workspace.yaml') return 'pnpm workspace configuration.';
+  if (basename === 'pyproject.toml') return 'Python project configuration.';
+  if (basename === 'cargo.toml') return 'Rust crate or workspace manifest.';
+  if (basename === 'go.mod') return 'Go module manifest.';
+  if (/^readme(?:\.md|\.markdown)?$/.test(basename)) return 'Repository documentation.';
+  if (basename === 'agents.md') return 'Instructions for coding agents.';
+  if (basename === 'claude.md' || basename === 'gemini.md') return 'Agent context file.';
+  if (basename === 'security.md') return 'Security policy file.';
+  if (file.startsWith('.github/workflows/')) return 'GitHub Actions workflow definition.';
+  if (TEST_PATH.test(file)) return 'Test file by path convention.';
+  return 'Repository file.';
+}
 
 /**
  * Generates a clean, factual, deterministic REPO_MAP.md from repository evidence.
  *
- * @param {import('./types.js').ProjectEvidence} evidence 
+ * @param {import('./types.js').ProjectEvidence} evidence
  * @param {Object} [options]
  * @param {string[]} [options.allPaths] Optional list of all files in repository
  * @returns {string} Markdown text of REPO_MAP.md
  */
 export function generateRepoMap(evidence, options = {}) {
-  const name = evidence.name || 'Repository';
-  const desc = evidence.description || 'Verified repository managed with RepoKeel';
-  const allPaths = options.allPaths || (evidence.structure && evidence.structure.rootFiles) || [];
+  const normalize = file => relativeEvidencePath(file, evidence.rootDir);
+  const rootFiles = (evidence.structure?.rootFiles ?? []).map(normalize).filter(Boolean);
+  const topDirs = (evidence.topDirs ?? []).map(normalize).filter(Boolean);
+  const paths = (options.allPaths ?? []).map(normalize).filter(Boolean);
+  const manifest = normalize(evidence.manifestPath);
+  const readme = normalize(evidence.readmePath);
+  const workflows = (evidence.workflowFiles ?? []).map(normalize).filter(Boolean)
+    .map(file => inDirectory(file, '.github/workflows'));
+  const docs = (evidence.docFiles ?? []).map(normalize).filter(Boolean)
+    .map(file => inDirectory(file, 'docs'));
+  const tests = (evidence.testPaths ?? []).map(normalize).filter(Boolean);
+  const packageDirs = (evidence.workspacePackages ?? []).map(normalize).filter(Boolean)
+    .map(dir => dir.includes('/') ? dir : inDirectory(dir, 'packages'));
+  const governance = ['AGENTS.md', 'SECURITY.md', 'CLAUDE.md', 'GEMINI.md']
+    .filter(file => evidence.governanceFiles?.[file]);
+  const inventory = new Set([...rootFiles, ...paths, ...workflows, ...docs, ...tests, ...governance]);
+  if (manifest) inventory.add(manifest);
+  if (readme) inventory.add(readme);
 
-  // Compute tech stack and high-signal files
-  const stack = detectTechStack(evidence, allPaths);
-  const candidates = [];
+  const pathList = [...inventory];
+  const directories = new Set([...topDirs, ...packageDirs]);
+  const topFiles = pickHighSignalFiles(pathList.filter(file => !directories.has(file)), 7);
+  const workspaceConfigs = WORKSPACE_CONFIGS.filter(file => inventory.has(file));
+  const hasDirectory = dir => directories.has(dir) || pathList.some(file => file.startsWith(dir + '/'));
+  const sourceDirs = SOURCE_DIRS.filter(hasDirectory);
+  const readmeFile = readme ?? pathList.find(file => /^readme(?:\.md|\.markdown)?$/i.test(file));
+  const governancePaths = ['AGENTS.md', readmeFile, 'SECURITY.md', 'CLAUDE.md', 'GEMINI.md']
+    .filter(file => inventory.has(file));
+  const hasWorkflows = evidence.hasWorkflows || pathList.some(file => /^\.github\/workflows\/.+\.ya?ml$/i.test(file));
+  const hasTests = evidence.hasTests || tests.length > 0 || pathList.some(file => TEST_PATH.test(file));
+  const stack = detectTechStack(evidence, pathList);
+  const lines = [`# Repo Map: ${evidence.name || 'Repository'}`, ''];
 
-  // Collect candidate paths from evidence
-  if (evidence.structure && Array.isArray(evidence.structure.rootFiles)) {
-    candidates.push(...evidence.structure.rootFiles);
-  }
-  if (Array.isArray(evidence.workflowFiles)) {
-    candidates.push(...evidence.workflowFiles);
-  }
-  if (Array.isArray(evidence.docFiles)) {
-    candidates.push(...evidence.docFiles);
-  }
-  if (Array.isArray(evidence.testPaths)) {
-    candidates.push(...evidence.testPaths);
-  }
-  if (Array.isArray(evidence.workspacePackages)) {
-    for (const pkg of evidence.workspacePackages) {
-      candidates.push(`${pkg}/package.json`);
-      candidates.push(`${pkg}/src/index.js`);
-    }
-  }
-
-  // Ensure common key files are evaluated if they exist
-  const coreFiles = ['AGENTS.md', 'README.md', 'package.json', 'pnpm-workspace.yaml', 'pyproject.toml', 'Cargo.toml', 'go.mod'];
-  for (const cf of coreFiles) {
-    if (evidence.governanceFiles && evidence.governanceFiles[cf]) candidates.push(cf);
-  }
-
-  const topFiles = pickHighSignalFiles(candidates.length > 0 ? candidates : allPaths, 7);
-
-  // Fallback to minimal sensible defaults if candidate list is sparse
-  if (topFiles.length === 0) {
-    if (evidence.manifestPath) topFiles.push({ path: evidence.manifestPath, score: 100 });
-    if (evidence.readmePath) topFiles.push({ path: evidence.readmePath, score: 90 });
-    topFiles.push({ path: 'AGENTS.md', score: 90 });
-  }
-
-  const lines = [];
-
-  // Header
-  lines.push(`# Repo Map: ${name}`);
-  lines.push('');
-  lines.push(`> ${desc}`);
-  lines.push('');
-
-  // Tech Stack Summary pill
+  if (evidence.description) lines.push(`> ${evidence.description}`, '');
   const stackParts = [];
   if (stack.languages.length > 0) stackParts.push(`**Languages:** ${stack.languages.join(', ')}`);
   if (stack.packageManagers.length > 0) stackParts.push(`**Package Manager:** ${stack.packageManagers.join(', ')}`);
   if (stack.frameworks.length > 0) stackParts.push(`**Frameworks:** ${stack.frameworks.join(', ')}`);
   if (stack.infrastructure.length > 0) stackParts.push(`**Infrastructure:** ${stack.infrastructure.join(', ')}`);
+  if (stackParts.length > 0) lines.push(stackParts.join(' | '), '');
 
-  if (stackParts.length > 0) {
-    lines.push(stackParts.join(' | '));
-    lines.push('');
+  lines.push('## Start Here', '');
+  for (const { path: file } of topFiles) {
+    lines.push(`- **\`${file}\`**: ${fileRole(file)}`);
   }
+  if (!topFiles.length) lines.push('- Unknown. No files ranked from the available evidence.');
 
-  // Section 1: Start Here
-  lines.push('## Start Here');
-  lines.push('');
-  for (const item of topFiles) {
-    const reason = describeFileRole(item.path, evidence);
-    lines.push(`- **\`${item.path}\`**: ${reason}`);
-  }
-  lines.push('');
+  lines.push('', '## Main Flow', '');
+  if (manifest) lines.push(`- Project manifest detected at \`${manifest}\`.`);
+  if (packageDirs.length) lines.push('- Package directories with manifests were detected.');
+  if (hasWorkflows) lines.push('- GitHub Actions workflow definitions detected. Workflow triggers and branch requirements are unknown.');
+  if (hasTests) lines.push('- Test paths or configuration signals detected. Test execution and coverage are unknown.');
+  lines.push('- Application runtime flow is unknown from the available evidence.');
 
-  // Section 2: Main Flow
-  lines.push('## Main Flow');
-  lines.push('');
-  if (evidence.isMonorepo) {
-    lines.push('1. **Workspace Coordination**: Packages are linked via workspace configuration and compiled/tested as an integrated unit.');
+  lines.push('', '## Important Files', '', '### Manifests & Workspaces');
+  for (const file of new Set([manifest, ...workspaceConfigs].filter(Boolean))) {
+    lines.push(`- \`${file}\`: ${fileRole(file)}`);
   }
-  if (evidence.hasWorkflows) {
-    lines.push('2. **Automated Verification**: GitHub Actions workflows validate builds, test suites, and audit governance on every pull request.');
-  }
-  if (evidence.hasTests) {
-    lines.push('3. **Test Invariant Gate**: Unit and integration test suites enforce red-green verification before changes land on the default branch.');
-  } else {
-    lines.push('1. **Primary Execution**: Inspect entrypoints and manifest scripts to execute standard tasks.');
-  }
-  lines.push('');
+  if (!manifest && !workspaceConfigs.length) lines.push('- Unknown. No project manifest or workspace configuration detected.');
 
-  // Section 3: Important Files
-  lines.push('## Important Files');
-  lines.push('');
-  lines.push('### Manifests & Workspaces');
-  if (evidence.manifestPath) lines.push(`- \`${evidence.manifestPath}\`: Project dependencies, metadata, and runnable scripts.`);
-  if (evidence.isMonorepo) lines.push(`- \`pnpm-workspace.yaml\` (or workspace config): Declares workspace package boundaries.`);
-  lines.push('');
+  lines.push('', '### Core Runtime & Interfaces');
+  for (const dir of packageDirs.slice(0, 5)) lines.push(`- \`${dir}/\`: Detected package directory.`);
+  for (const dir of sourceDirs) lines.push(`- \`${dir}/\`: Detected directory with a conventional source name.`);
+  if (!packageDirs.length && !sourceDirs.length) lines.push('- Unknown. No conventional source directory or package directory detected.');
 
-  lines.push('### Core Runtime & Interfaces');
-  if (evidence.workspacePackages && evidence.workspacePackages.length > 0) {
-    for (const pkg of evidence.workspacePackages.slice(0, 5)) {
-      lines.push(`- \`${pkg}\`: Workspace package module.`);
-    }
-  } else {
-    lines.push(`- \`src/\` (or \`lib/\`): Core application or library implementation.`);
-  }
-  lines.push('');
+  lines.push('', '### Governance & Invariants');
+  for (const file of governancePaths) lines.push(`- \`${file}\`: ${fileRole(file)}`);
+  if (!governancePaths.length) lines.push('- Unknown. No README or governance files detected for this section.');
 
-  lines.push('### Governance & Invariants');
-  lines.push(`- \`AGENTS.md\`: Operational brief and subagent freshness invariants for AI coding assistants.`);
-  lines.push(`- \`README.md\`: Canonical project homepage and 12-section architecture hub.`);
-  if (evidence.governanceFiles && evidence.governanceFiles['SECURITY.md']) {
-    lines.push(`- \`SECURITY.md\`: Vulnerability disclosure process and security invariants.`);
+  lines.push('', '## Architecture', '');
+  if (evidence.isMonorepo || packageDirs.length) {
+    lines.push(`- Detected monorepo signals. Package directories detected: ${packageDirs.length}.`);
   }
-  lines.push('');
+  lines.push('- Component boundaries and dependencies are unknown from the available evidence.');
 
-  // Section 4: Architecture & Boundaries
-  lines.push('## Architecture');
-  lines.push('');
-  if (evidence.isMonorepo) {
-    lines.push(`- **Monorepo Architecture**: Partitioned into ${evidence.workspacePackages.length} independent workspace packages under \`packages/\`.`);
-  } else {
-    lines.push('- **Single Package Architecture**: Clean separation between manifests, source code, and test suites.');
-  }
-  lines.push('- **Governance Layering**: Distinct separation between Identity, Content, Signal, Governance, Architecture, and Lifecycle.');
-  lines.push('');
+  lines.push('', '## Ignore First', '');
+  const secondaryDirs = SECONDARY_DIRS.filter(hasDirectory);
+  const lockfiles = LOCKFILES.filter(file => inventory.has(file));
+  for (const dir of secondaryDirs) lines.push(`- \`${dir}/\`: Conventional dependency, build, or cache directory.`);
+  for (const file of lockfiles) lines.push(`- \`${file}\`: Dependency lockfile.`);
+  if (!secondaryDirs.length && !lockfiles.length) lines.push('- No conventional dependency, build, cache, or lockfile paths detected.');
 
-  // Section 5: Ignore First
-  lines.push('## Ignore First');
-  lines.push('');
-  lines.push('- `node_modules/` or package caches: Third-party dependencies installed by package managers.');
-  lines.push('- `dist/`, `build/`, `.turbo/`, `.next/`: Ephemeral compilation artifacts and cache directories.');
-  lines.push('- `*-lock.yaml`, `package-lock.json`: Machine-generated dependency lockfiles.');
-  lines.push('- Test fixture directories: Synthetic mock repositories used exclusively for automated test verification.');
-  lines.push('');
-
-  // Section 6: Open Questions
-  lines.push('## Open Questions');
-  lines.push('');
-  const openQuestions = [];
-  if (!evidence.hasTests) {
-    openQuestions.push('No automated test suite detected. How should behavioral regressions be verified?');
-  }
-  if (!evidence.hasWorkflows) {
-    openQuestions.push('No CI workflows found in `.github/workflows`. What automation gates pull requests?');
-  }
-  if (evidence.structure && evidence.structure.isRootPolluted) {
-    openQuestions.push('Multiple loose files in root. Can they be consolidated into `src/` or `packages/`?');
-  }
-
-  if (openQuestions.length > 0) {
-    for (const q of openQuestions) {
-      lines.push(`- ${q}`);
-    }
-  } else {
-    lines.push('- None. All primary architectural signals (manifests, tests, workflows, governance) are grounded and verified.');
-  }
-  lines.push('');
+  lines.push('', '## Open Questions', '');
+  if (!hasTests) lines.push('- No automated test suite detected. How should behavioral regressions be verified?');
+  if (!hasWorkflows) lines.push('- No GitHub Actions workflows detected. Which automation verifies changes?');
+  if (evidence.structure?.isRootPolluted) lines.push('- Multiple loose files in root. Which files are project entrypoints?');
+  lines.push('- Which checks, if any, are required before changes can merge?', '');
 
   return lines.join('\n');
-}
-
-/**
- * Returns a 1-sentence description of a file's role in the repository.
- * @param {string} filePath 
- * @param {import('./types.js').ProjectEvidence} evidence 
- * @returns {string}
- */
-function describeFileRole(filePath, evidence) {
-  const p = filePath.toLowerCase().replace(/\\/g, '/');
-  const basename = p.split('/').pop() || '';
-
-  if (basename === 'package.json') return 'Defines workspace metadata, dependencies, and test/build scripts.';
-  if (basename === 'pnpm-workspace.yaml') return 'Declares monorepo package boundaries and shared workspaces.';
-  if (basename === 'pyproject.toml') return 'Configures Python packaging, build system, and project tools.';
-  if (basename === 'cargo.toml') return 'Declares Rust crate dependencies, targets, and edition.';
-  if (basename === 'go.mod') return 'Defines Go module path and dependency requirements.';
-  if (basename === 'readme.md') return 'The front door of the repository, providing quick start and hub documentation.';
-  if (basename === 'agents.md') return 'Instructions and subagent freshness invariants for AI coding assistants.';
-  if (basename === 'claude.md' || basename === 'gemini.md') return 'Platform-specific agent activation context stub.';
-  if (basename === 'repokeel.js' || basename === 'cli.js' || basename === 'cli.ts') return 'Command-line interface entrypoint and argument parser.';
-  if (basename === 'index.js' || basename === 'index.ts') return 'Public API exports and core module entrypoint.';
-  if (p.startsWith('.github/workflows/')) return 'Automated continuous integration and release pipeline.';
-  if (p.includes('test')) return 'Automated regression test suite verifying behavioral invariants.';
-
-  return 'Primary architectural component providing essential project capabilities.';
 }

@@ -85,6 +85,18 @@ node tools/repokeel/packages/cli/bin/repokeel.js audit --path .
 
 The checkout's CLI also accepts `skill install --scope project --path .` with the same options as the standalone installer. See [common RepoKeel tasks](using-repokeel.md) for more examples.
 
+## Check instructions in CI
+
+If you already run the full CLI from a pinned checkout, add this command to your existing CI after installing its dependencies.
+
+```sh
+node tools/repokeel/packages/cli/bin/repokeel.js agents check --path . --strict
+```
+
+The check fails when it selects a `SKILL.md` it cannot read. It also checks supported instruction and skill formats and linked skill resources. Inspect the change before making the check required. Use [the inventory](using-repokeel.md#audit-agent-instructions) to review the paths and bytes without editing the project.
+
+New scaffolds use short instructions built from the project's own commands. Keep existing instructions during integration. Put repeatable checks in the project's test or lint suite so they run without an assistant.
+
 ## Review changes from Pages CMS
 
 If your team already uses Pages CMS, select an editorial branch in the editor. Each save commits to the selected branch. Protect the publishing branch in GitHub. Require a pull request, approval, and the relevant status checks before merging. Apply those requirements to the Pages CMS GitHub App too. Deploy only from the protected publishing branch. [GitHub protected branches](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)

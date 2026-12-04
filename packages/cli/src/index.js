@@ -201,6 +201,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}commit check${c.reset} [--range A..B] | hook      Commit messages: Git shape, Conventional Commits, DCO, trailers
   ${c.cyan}readme check${c.reset} [--file F]              Plain language, alt text, first screen, code languages, alerts, anchors
   ${c.cyan}agents check${c.reset}                       AGENTS.md short with real commands; Copilot file not repeating it; SKILL.md per the Agent Skills spec
+  ${c.cyan}agents inventory [--json]${c.reset}          List instruction and documentation paths, roles and sizes (read-only)
   ${c.cyan}supply check${c.reset}                       Actions pinned to SHAs, no curl | sh, no movable raw URLs, no unpinned npx, no invisible characters
   ${c.cyan}geo check${c.reset}                          llms.txt follows llmstxt.org (H1, summary, link-only H2 sections)
   ${c.cyan}security review${c.reset} --base SHA --head SHA [--strict]  Compare committed GitHub Actions bindings offline

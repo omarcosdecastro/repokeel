@@ -97,6 +97,16 @@ function list(root, args) {
   return new TextDecoder('utf-8', { fatal: true }).decode(stdout).split('\0').filter(Boolean);
 }
 
+// Keep Git failures distinct from a directory outside a work tree.
+export function workingPaths(root) {
+  const { status, stdout, stderr } = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], {
+    cwd: root, env: { ...gitEnv(), LC_ALL: 'C' }, encoding: 'utf8', timeout: 15000
+  });
+  if (status === 128 && /^fatal: not a git repository \(or any of the parent directories\): \.git(?:\r?\n|$)/.test(stderr)) return null;
+  if (status !== 0 || stderr || stdout.trim() !== 'true') throw new Error('Git work tree could not be identified');
+  return new Set(list(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--']));
+}
+
 export function inventory(root) {
   const files = new Map();
   function entry(rel) {
