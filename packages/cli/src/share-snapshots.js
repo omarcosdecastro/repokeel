@@ -43,6 +43,13 @@ function verifiedPath(root, rel) {
   return path.join(root, rel);
 }
 
+export function workingStat(root, rel) {
+  try {
+    const file = verifiedPath(root, rel);
+    return file && fs.lstatSync(file);
+  } catch { return null; }
+}
+
 export function localEntryExists(root, rel) {
   try {
     const normalized = path.relative(root, path.resolve(root, rel)).split(path.sep).join('/');

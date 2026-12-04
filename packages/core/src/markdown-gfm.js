@@ -33,7 +33,7 @@ function inlineCodeEnds(line) {
   return ends;
 }
 
-/** Blanks single-line code spans without changing column positions. */
+/** Blanks code spans while preserving offsets and line breaks. */
 export function maskInlineCode(line) {
   if (!line.includes('`')) return line;
   const ends = inlineCodeEnds(line);
@@ -41,7 +41,7 @@ export function maskInlineCode(line) {
   const pieces = [];
   for (const [start, end] of [...ends].reverse()) {
     if (start < cursor) continue;
-    pieces.push(line.slice(cursor, start), ' '.repeat(end - start));
+    pieces.push(line.slice(cursor, start), line.slice(start, end).replace(/[^\r\n]+/g, chars => ' '.repeat(chars.length)));
     cursor = end;
   }
   return cursor ? pieces.join('') + line.slice(cursor) : line;

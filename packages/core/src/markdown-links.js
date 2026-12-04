@@ -4,6 +4,9 @@
  * Offsets for inline Markdown links, images and reference images. Pair delimiters once
  * so an unfinished label or destination never causes repeated scans of the remaining text.
  */
+import { markdownContainerLine } from '@repokeel/governance';
+import { maskInlineCode, rawHtmlLines, scanFences } from './markdown-gfm.js';
+
 export function markdownLinks(text) {
   const labels = [];
   const brackets = [];
@@ -66,4 +69,36 @@ export function markdownLinks(text) {
 export function destination(text, target) {
   const raw = text.slice(target.start + 1, target.title ?? target.end).trim();
   return raw.startsWith('<') && raw.endsWith('>') ? raw.slice(1, -1) : raw;
+}
+
+/** Yields explicit inline link destinations and their source lines outside code examples. */
+export function* inlineMarkdownLinks(markdown) {
+  const { visibleLines } = scanFences(markdown, undefined, markdownContainerLine);
+  const html = rawHtmlLines(visibleLines);
+  const containers = {};
+  const lines = visibleLines.map((visible, i) => {
+    const { line } = markdownContainerLine(visible, containers);
+    return html[i] || /^(?: {4}|\t)/.test(line) ? '' : line;
+  });
+  for (let start = 0; start < lines.length;) {
+    if (!lines[start].trim()) { start++; continue; }
+    let end = start + 1;
+    while (end < lines.length && lines[end].trim()) end++;
+    const prose = maskInlineCode(lines.slice(start, end).join('\n'));
+    let line = start + 1;
+    let eol = prose.indexOf('\n');
+    for (const link of markdownLinks(prose)) {
+      if (!link.target || link.image) continue;
+      const raw = prose.slice(link.target.start + 1, link.target.title ?? link.target.end).trim();
+      const target = destination(prose, link.target);
+      const angled = raw.startsWith('<') && raw.endsWith('>');
+      if (!target || /[<>\r\n]/.test(target) || (!angled && /\s/.test(target))) continue;
+      while (eol >= 0 && eol < link.start) {
+        line++;
+        eol = prose.indexOf('\n', eol + 1);
+      }
+      yield { target, line };
+    }
+    start = end;
+  }
 }

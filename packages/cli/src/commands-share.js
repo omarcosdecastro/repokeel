@@ -17,6 +17,7 @@ import { report } from './report.js';
 import { c } from './colors.js';
 import { inventoryError, listError, loadPrivateTerms, privacyFindings, publicFindings } from './share-privacy.js';
 import { inventory, localEntryExists, workingText as read } from './share-snapshots.js';
+import { skillResourceFindings } from './skill-resources.js';
 export { loadPrivateTerms } from './share-privacy.js';
 
 function llmsFindings(root, readFile = rel => read(root, rel)) {
@@ -25,7 +26,7 @@ function llmsFindings(root, readFile = rel => read(root, rel)) {
   return lintLlmsTxt(text, { exists: (rel) => localEntryExists(root, rel) });
 }
 
-function agentFindings(root, files = null, readFile = rel => read(root, rel)) {
+function agentFindings(root, selected, readFile = rel => read(root, rel)) {
   const agents = readFile('AGENTS.md');
   const copilot = readFile('.github/copilot-instructions.md');
   const out = [];
@@ -36,18 +37,19 @@ function agentFindings(root, files = null, readFile = rel => read(root, rel)) {
     out.push(...lintAgentsMd(agents));
   }
   if (copilot != null) out.push(...lintCopilotInstructions(copilot, agents || ''));
-  for (const rel of skillFiles(root, files)) {
+  for (const rel of selected ?? skillFiles(root)) {
+    if (!/(^|\/)SKILL\.md$/.test(rel)) continue;
     const dirName = path.basename(path.dirname(path.join(root, rel)));
     const text = readFile(rel);
-    if (text != null) out.push(...lintSkillMd(text, { file: rel, dirName: dirName === path.basename(root) && rel === 'SKILL.md' ? undefined : dirName }));
+    if (text == null) continue;
+    out.push(...lintSkillMd(text, { file: rel, dirName: dirName === path.basename(root) && rel === 'SKILL.md' ? undefined : dirName }));
+    out.push(...skillResourceFindings(root, rel, text, selected));
   }
   return out;
 }
 
-/** SKILL.md files git would push, or found by a bounded walk outside git. */
-function skillFiles(root, selected) {
-  const files = selected ?? pushableFiles(root);
-  if (files) return files.filter((f) => /(^|\/)SKILL\.md$/.test(f));
+/** Find SKILL.md files by a bounded walk outside Git. */
+function skillFiles(root) {
   const found = [];
   const walk = (dir, depth) => {
     if (depth > 6 || found.length >= 200) return;
@@ -84,7 +86,8 @@ export function cmdAgents(parsed, targetDir) {
     console.log('Usage: repokeel agents check [--strict] [--json]');
     return parsed.subcommand ? 2 : 0;
   }
-  return report(parsed, 'Agent Files Check', agentFindings(targetDir));
+  const files = pushableFiles(targetDir);
+  return report(parsed, 'Agent Files Check', agentFindings(targetDir, files && new Set(files)));
 }
 
 export function cmdSupply(parsed, targetDir) {
@@ -138,6 +141,6 @@ export async function cmdShare(parsed, targetDir) {
     findings.push({ id: 'SHARE_SUPPLY_INCOMPLETE', layer: 'lifecycle', severity: 'warning', title: 'Supply-chain scan reached its limit',
       message: 'The working tree exceeds the supply-chain file limit.', fixHint: 'Review remaining files separately before sharing.', evidencePath: '.' });
   }
-  findings.push(...agentFindings(root, files, readFile), ...llmsFindings(root, readFile), ...supply.findings, ...lintTranslations(readmes));
+  findings.push(...agentFindings(root, selected, readFile), ...llmsFindings(root, readFile), ...supply.findings, ...lintTranslations(readmes));
   return report(parsed, 'Share Check', publicFindings(findings, [...redactions]));
 }
