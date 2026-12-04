@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.1
+
+- `agents check` and `share check` warn when explicit relative links in `SKILL.md` point to unavailable bundled files under `references/`, `scripts/`, or `assets/`. (#15)
+
 ## 0.2.0
 
 - `deps check` reports coverage for each audited manifest, including supported Python requirements files and `pyproject.toml`. It records lockfile presence separately and marks agreement as unchecked. (#6)
