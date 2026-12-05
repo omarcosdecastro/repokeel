@@ -198,7 +198,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}github status${c.reset}                       Check GitHub CLI and token authentication
   ${c.cyan}github check${c.reset} [--repo o/r] [--stage s] About box, social preview, security, rules, releases (read-only)
   ${c.cyan}contrib check${c.reset} --repo o/r [--issue N]  Before contributing elsewhere: rules, AI policy, duplicates, fork sync, PR body
-  ${c.cyan}commit check${c.reset} [--range A..B] | hook      Commit messages: Git shape, Conventional Commits, DCO, trailers
+  ${c.cyan}commit check${c.reset} [--range A..B] | hook      Commit format, Conventional Commits, DCO, private session links
   ${c.cyan}readme check${c.reset} [--file F]              Plain language, alt text, first screen, code languages, alerts, anchors
   ${c.cyan}agents check${c.reset}                       AGENTS.md short with real commands; Copilot file not repeating it; SKILL.md per the Agent Skills spec
   ${c.cyan}agents inventory [--json]${c.reset}          List instruction and documentation paths, roles and sizes (read-only)
@@ -212,7 +212,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}skill install${c.reset} [--scope project]     Preview personal links or project entries (see skill install --help)
   ${c.cyan}gate status | enable | disable | pass | check${c.reset}  Verification stop gate & comprehension gate
   ${c.cyan}codemap status | build | validate | stale | infer${c.reset} Evidence-checked codemap & vocabulary drift
-  ${c.cyan}pr risk | format | approve | calibrate | next${c.reset}  Merge risk, PR anatomy, approval policy, follow-up loop
+  ${c.cyan}pr risk | check | format | approve | calibrate | next${c.reset}  Merge risk, private session links, PR drafting and review
   ${c.cyan}release check${c.reset} [--stage <s>] [--strict] Version vs CHANGELOG, migration notes, tags, changesets
   ${c.cyan}deps check | config | status${c.reset}       Dependency pin safety, monorepo drift & bot configs
   ${c.cyan}score${c.reset}                               Output quick score breakdown (0-100)

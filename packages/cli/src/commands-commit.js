@@ -15,13 +15,14 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { lintCommitMessage, detectCommitPolicy, runGit } from '@repokeel/lifecycle';
-import { lintReadme, readReadmeText } from '@repokeel/core';
+import { lintCommitMessage, detectCommitPolicy, runGit, PRIVATE_SESSION_LINK } from '@repokeel/lifecycle';
+import { lintReadme, readReadmeText, readCheckedBytes } from '@repokeel/core';
 import { runReadmeCheck } from './commands-readme.js';
 import { c } from './colors.js';
 
 const MAX_MSG = 64 * 1024;
 const MAX_COMMITS = 200;
+const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const HOOK_NAME = 'commit-msg';
 const CLI_ENTRY = fileURLToPath(new URL('../bin/repokeel.js', import.meta.url));
 const CHECK_COMMAND = `${shellArg(process.execPath)} ${shellArg(CLI_ENTRY)} commit check`;
@@ -30,12 +31,27 @@ const sev = (s) => (s === 'error' ? c.red : s === 'warning' ? c.yellow : c.gray)
 const wantJson = (p) => Boolean(p.flags?.json || p.options?.json);
 
 function commitsInRange(targetDir, range) {
-  const out = runGit(['log', `-n${MAX_COMMITS}`, '--format=%H%x00%B%x1e', '--end-of-options', range, '--'], targetDir);
-  if (out === null) return null;
-  return out.split('\x1e').map((s) => s.replace(/^\n/, '')).filter((s) => s.trim()).map((s) => {
-    const [sha, body] = s.split('\x00');
-    return { sha: sha.slice(0, 7), message: body || '' };
-  });
+  try {
+    const args = [
+      'log', `-n${MAX_COMMITS + 1}`, '-z', '--no-show-signature', '--no-notes', '--encoding=UTF-8',
+      '--format=%H%x00%B', '--end-of-options', range, '--',
+    ];
+    const out = UTF8.decode(execFileSync('git', args, {
+      cwd: targetDir, timeout: 15000, stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: (MAX_COMMITS + 1) * (MAX_MSG + 66),
+    }));
+    const fields = out.split('\0');
+    if (fields.pop() !== '' || fields.length % 2 || fields.length > 2 * MAX_COMMITS) return null;
+    const commits = [];
+    for (let i = 0; i < fields.length; i += 2) {
+      const [sha, message] = [fields[i], fields[i + 1]];
+      if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(sha) || Buffer.byteLength(message) > MAX_MSG) return null;
+      commits.push({ sha: sha.slice(0, 7), message });
+    }
+    return commits;
+  } catch {
+    return null;
+  }
 }
 
 export function cmdCommit(parsed, targetDir) {
@@ -55,41 +71,47 @@ export function cmdCommit(parsed, targetDir) {
   const opts = { conventional: Boolean(parsed.flags.conventional || policy.conventional), signoff: Boolean(parsed.flags.signoff || policy.signoff) };
   let commits;
   if (messageFile) {
-    const file = path.resolve(targetDir, messageFile);
     let text;
     try {
-      const stat = fs.statSync(file);
-      if (!stat.isFile() || stat.size > MAX_MSG) {
-        console.error('repokeel commit check: the message must be a text file of at most 64 KiB.');
-        return 2;
-      }
-      text = fs.readFileSync(file, 'utf8');
-    } catch (err) {
-      console.error(`${c.red}repokeel commit check: cannot read ${file}: ${err.code || err.message}${c.reset}`);
+      text = UTF8.decode(readCheckedBytes(targetDir, messageFile, MAX_MSG, false));
+      if (text.includes('\0')) throw new Error('expected text');
+    } catch {
+      console.error('repokeel commit check: the message must be a readable UTF-8 text file of at most 64 KiB.');
       return 2;
     }
     commits = [{ sha: 'message', message: text }];
   } else {
-    const range = requestedRange || (runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], targetDir) ? '@{upstream}..HEAD' : 'HEAD~1..HEAD');
+    const range = requestedRange || (
+      runGit(['rev-parse', '--abbrev-ref', '@{upstream}'], targetDir) ? '@{upstream}..HEAD'
+        : runGit(['rev-parse', '--verify', 'HEAD~1'], targetDir) ? 'HEAD~1..HEAD' : 'HEAD'
+    );
     commits = commitsInRange(targetDir, range);
-    if (commits === null && !requestedRange) commits = commitsInRange(targetDir, 'HEAD')?.slice(0, 1) ?? null;
     if (commits === null) {
-      console.error(`${c.red}repokeel commit check: git could not read ${range}${c.reset}`);
+      console.error('repokeel commit check: Git could not read the messages within the limits of 200 commits and 64 KiB per message.');
       return 2;
     }
   }
-  const results = commits.map((x) => ({ ...x, findings: lintCommitMessage(x.message, opts) }));
+  const results = commits.map(({ sha, message }) => ({
+    sha, subject: message.split('\n', 1)[0], findings: lintCommitMessage(message, opts),
+  }));
+  if (results.some(({ findings }) => findings.some((f) => f.id === PRIVATE_SESSION_LINK))) {
+    // Text elsewhere in the batch may repeat a session identifier without the URL.
+    for (const result of results) {
+      result.subject = null;
+      result.findings = result.findings.filter((f) => f.id === PRIVATE_SESSION_LINK);
+    }
+  }
   const all = results.flatMap((r) => r.findings);
   const errors = all.filter((f) => f.severity === 'error').length;
   const warnings = all.filter((f) => f.severity === 'warning').length;
   if (wantJson(parsed)) {
-    console.log(JSON.stringify({ policy: { ...opts, sources: policy.sources }, commits: results.map(({ message, ...r }) => ({ ...r, subject: message.split('\n')[0] })) }, null, 2));
+    console.log(JSON.stringify({ policy: { ...opts, sources: policy.sources }, commits: results }, null, 2));
   } else {
     const rules = [opts.conventional ? 'Conventional Commits' : null, opts.signoff ? 'DCO sign-off' : null].filter(Boolean);
     console.log(`\n${c.cyan}${c.bold}RepoKeel Commit Check${c.reset} ${c.gray}(${commits.length} message(s); rules: Git message format${rules.length ? ', ' + rules.join(', ') : ''})${c.reset}`);
     for (const r of results) {
       if (!r.findings.length) continue;
-      console.log(`  ${c.bold}${r.sha}${c.reset} ${r.message.split('\n')[0].slice(0, 72)}`);
+      console.log(`  ${c.bold}${r.sha}${c.reset}${r.subject === null ? '' : ` ${r.subject.slice(0, 72)}`}`);
       for (const f of r.findings) console.log(`    ${sev(f.severity)}${f.severity.toUpperCase()}${c.reset} ${f.id}: ${f.message}\n      ${c.gray}fix: ${f.fixHint}${c.reset}`);
     }
     if (!commits.length) console.log('  No commit messages in this range.');

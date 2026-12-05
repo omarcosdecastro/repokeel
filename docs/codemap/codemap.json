@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-05T16:31:58.309Z",
-  "generated_from_commit": "5cf5f4bfa00c798f383897f16365d221786da12e",
+  "generated_at": "2026-12-05T18:02:11.517Z",
+  "generated_from_commit": "a3042202d1227f1e1cf3133b78aefa9416cd9512",
   "scope": [],
   "boundaries": [
     {
@@ -366,11 +366,15 @@
         "cli",
         "lifecycle"
       ],
-      "outcome": "A Markdown draft records supplied evidence and missing checks.",
+      "outcome": "The CLI reports private session link findings or returns a Markdown draft with supplied evidence and missing checks.",
       "evidence": [
         {
           "path": "packages/cli/src/commands-pr.js",
           "symbol": "formatPrBody({"
+        },
+        {
+          "path": "packages/cli/src/commands-pr.js",
+          "symbol": "findPrivateSessionLinks(markdown)"
         }
       ]
     }
