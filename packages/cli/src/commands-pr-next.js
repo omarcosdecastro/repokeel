@@ -83,7 +83,7 @@ export function handlePrNext(parsed, targetDir, isJson) {
     console.log(JSON.stringify(result));
   } else {
     const color = PR_NEXT_ACTIONS_OK.has(result.action) ? c.green : c.yellow;
-    console.log(`${color}${c.bold}${result.action}${c.reset}  ${result.reasons.join('; ')}`);
+    console.log(`${color}${c.bold}${result.action}${c.reset}  ${result.reasons.join('\n  ')}`);
   }
   return PR_NEXT_ACTIONS_OK.has(result.action) ? 0 : 1;
 }

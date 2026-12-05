@@ -197,5 +197,7 @@ export function decidePrNextStep(pr, opts = {}) {
       default: throw new Error(`PR next policy is missing a reason for ${rule.id}`);
     }
   }
-  return { action: rule.action, reasons: [reason], ruleId: rule.id };
+  const reasons = [reason];
+  if (rule.guidance) reasons.push(rule.guidance);
+  return { action: rule.action, reasons, ruleId: rule.id };
 }

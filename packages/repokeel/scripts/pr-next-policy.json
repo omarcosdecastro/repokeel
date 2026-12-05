@@ -20,7 +20,12 @@
     { "id": "push-cap-feedback", "when": { "atCap": true, "feedback": true }, "action": "ask-human" },
     { "id": "merge-conflict", "when": { "conflict": true }, "action": "resolve-conflicts", "reason": "the base branch conflicts with this branch" },
     { "id": "checks-failed", "when": { "failedChecks": true }, "action": "fix-ci" },
-    { "id": "feedback-open", "when": { "feedback": true }, "action": "address-comments" },
+    {
+      "id": "feedback-open",
+      "when": { "feedback": true },
+      "action": "address-comments",
+      "guidance": "Use the agreed scope and base to verify each finding. Make the smallest fix for a defect introduced or worsened by the change. Record unrelated findings separately and ask the owner before expanding scope."
+    },
     { "id": "checks-pending", "when": { "checks": "pending" }, "action": "wait" },
     { "id": "review-changes-requested", "when": { "review": "changes-requested" }, "action": "wait", "reason": "GitHub still reports requested changes. Ask for a re-review." },
     { "id": "snapshot-incomplete", "when": { "snapshotComplete": false }, "action": "wait", "reason": "the PR snapshot is incomplete or malformed" },

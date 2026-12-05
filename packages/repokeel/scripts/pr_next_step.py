@@ -244,7 +244,10 @@ def decide(pr: dict, me: str, cap: int, pushes=None, bots=frozenset()) -> dict:
             reason = f"{pending} check(s) still running"
         else:
             raise ValueError(f"PR next policy is missing a reason for {rule['id']}")
-    return {"action": action, "reasons": [reason], "ruleId": rule["id"]}
+    reasons = [reason]
+    if rule.get("guidance"):
+        reasons.append(rule["guidance"])
+    return {"action": action, "reasons": reasons, "ruleId": rule["id"]}
 
 
 def read_file(name):

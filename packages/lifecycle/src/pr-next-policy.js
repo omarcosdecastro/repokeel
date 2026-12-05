@@ -18,6 +18,6 @@ export function matchPrNextRule(facts) {
   }
   const rule = rules.find(({ when }) => Object.entries(when).every(([name, value]) => facts[name] === value));
   if (!rule) throw new Error('PR next policy has no rule for the normalized facts');
-  const { id, action, reason } = rule;
-  return { id, action, reason };
+  const { id, action, reason, guidance } = rule;
+  return { id, action, reason, guidance };
 }

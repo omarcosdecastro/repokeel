@@ -149,6 +149,46 @@ process.stdout.write('{"state":"OPEN"}');
   assert.ok(fs.existsSync(path.join(target, 'gh-called')));
 });
 
+test('pr next gives both runners the same scope guidance for mixed review feedback', (t) => {
+  const havePython = spawnSync('python3', ['--version'], { encoding: 'utf8' });
+  if (havePython.error?.code === 'ENOENT') return t.skip('Python 3 is unavailable');
+  assert.equal(havePython.status, 0, havePython.stderr);
+  const { cli, python, write } = workbench(t);
+  const snapshot = {
+    ...base,
+    reviews: [
+      { author: { login: 'alice' }, submittedAt: '2026-11-28T11:00:00Z', state: 'CHANGES_REQUESTED',
+        body: 'This change breaks an existing caller.' },
+      { author: { login: 'build-service', is_bot: true }, submittedAt: '2026-11-28T12:00:00Z', state: 'COMMENTED',
+        body: 'Optional: rename a pre-existing helper in another package.' }
+    ]
+  };
+  write('pr.json', JSON.stringify(snapshot));
+  const decideBoth = (options = []) => {
+    const result = readDecision(cli(['--input', 'pr.json', ...options]), 1);
+    assert.deepEqual(readDecision(python('pr.json', options), 1), result);
+    return result;
+  };
+
+  const { action, ruleId, reasons } = decideBoth();
+  assert.equal(action, 'address-comments');
+  assert.equal(ruleId, 'feedback-open');
+  assert.equal(reasons.length, 2);
+  assert.equal(reasons[0], '1 human and 1 bot review event(s) after the last push');
+  assert.match(reasons[1], /agreed scope and base.*smallest fix.*unrelated findings separately.*ask the owner/);
+
+  assert.deepEqual(decideBoth(['--pushes', '3']), {
+    action: 'ask-human', ruleId: 'push-cap-feedback',
+    reasons: ['3 pushes since the last human event and address-comments is still open (cap 3)']
+  });
+  snapshot.reviews[0].body = 'This change needs a design decision.';
+  write('pr.json', JSON.stringify(snapshot));
+  assert.deepEqual(decideBoth(), {
+    action: 'escalate', ruleId: 'sensitive-feedback',
+    reasons: ['a reviewer raised design. Ask the author before patching.']
+  });
+});
+
 test('copied Python fallback agrees with the native CLI and bounds file and stdin input', (t) => {
   const havePython = spawnSync('python3', ['--version'], { encoding: 'utf8' });
   if (havePython.error?.code === 'ENOENT') return t.skip('Python 3 is unavailable');
