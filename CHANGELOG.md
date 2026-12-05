@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- `commit check` and `pr check` report private agent session links by provider and line. `pr format` checks descriptions before printing or writing them. The checks preserve credits and required disclosures. (#21)
+## 0.5.0
+
+- The CLI's `commit check` and `pr check` report private session links in commit messages and pull request descriptions by provider and line. `pr format` checks draft descriptions before printing or writing them. (#21)
+- The CLI recognizes supported link formats for Claude Code, Claude Desktop and Claude web chats, Codex threads and cloud tasks, Antigravity Remote Control, OpenCode desktop and self-hosted sessions, Grok Build Cloud Agents, and GitHub Copilot app-local sessions. It reports findings without opening or quoting links and preserves credits, sign-offs, license notices, and required disclosures. (#21)
 
 ## 0.4.0
 
