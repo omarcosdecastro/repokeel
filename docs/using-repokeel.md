@@ -131,7 +131,7 @@ MESSAGE="/path/to/commit-message.txt"
 pnpm repokeel commit check --path "${REPO:?}" --message-file "$MESSAGE" --strict
 ```
 
-RepoKeel checks messages. Once you've reviewed the staged diff and the message, Git records the commit with `git -C "${REPO:?}" commit -F "$MESSAGE"`.
+RepoKeel checks private Claude Code and Codex session links along with the commit rules. A privacy finding gives the provider and line number. Keep co-author credits, DCO sign-offs and required AI disclosures when removing a link. Once you've reviewed the staged diff and the message, Git records the commit with `git -C "${REPO:?}" commit -F "$MESSAGE"`.
 
 To check messages as Git records them, preview `pnpm repokeel commit hook --preview --path "${REPO:?}"`. With `--write`, RepoKeel installs into that clone's private hooks directory if the destination is free. The hook uses the Node and CLI paths that installed it. If your workflow manages hooks elsewhere, the preview explains how to run the check manually.
 
@@ -159,20 +159,23 @@ pnpm repokeel pr format --path "${REPO:?}" --base "$BASE" \
   --check-command 'pnpm repokeel readme check --path "${REPO:?}" --strict' \
   --check-result "$RESULT" \
   --limitations "Fresh-checkout setup and startup were skipped." \
-  --output "${BODY:?}"
-cat "$BODY"
+  --output "${BODY:?}" &&
+  cat "$BODY"
 ```
 
-Adjust the summary, reason and diagram to match your diff. Use `--evidence` for actual output and `--limitations` for gaps. If a check did not run, report `not-run` or `skipped`.
+Adjust the summary, reason and diagram to match your diff. Use `--evidence` for actual output and `--limitations` for gaps. If a check did not run, report `not-run` or `skipped`. The formatter checks the draft for private session links before displaying or saving it.
 
 After review, confirm the feature branch and `origin` are the ones you want to publish. Push the branch with Git and open the draft with an authenticated GitHub CLI. These steps need permission to write to the target repository.
 
 ```bash
-git -C "${REPO:?}" push -u origin HEAD &&
+test -s "${BODY:?}" &&
+  pnpm repokeel commit check --path "${REPO:?}" --range "$BASE..HEAD" &&
+  pnpm repokeel pr check --path "${REPO:?}" --body-file "${BODY:?}" &&
+  git -C "${REPO:?}" push -u origin HEAD &&
   (cd "${REPO:?}" && gh pr create --draft --base "$BASE" --body-file "${BODY:?}")
 ```
 
-For an open PR, `pnpm repokeel pr next --path "${REPO:?}" --pr 123` reads GitHub and prints one next action. Use the [PR decision guide](pr-decisions.md) to inspect a rule, replay a snapshot, or compare recommendations with human reviews. A human with write access must approve an agent-authored PR before merge.
+For an existing PR, use `pnpm repokeel pr check --pr 123 --repo owner/name` to check its description. Use `pnpm repokeel pr next --path "${REPO:?}" --pr 123` to print one next action. Use the [PR decision guide](pr-decisions.md) to inspect a rule, replay a snapshot, or compare recommendations with human reviews. A human with write access must approve an agent-authored PR before merge.
 
 ## Run a Recurring GitHub Audit
 

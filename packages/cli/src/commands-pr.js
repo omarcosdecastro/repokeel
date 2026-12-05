@@ -11,12 +11,14 @@ import path from 'node:path';
 import {
   evaluateMergeRiskFromDiff,
   formatPrBody,
+  findPrivateSessionLinks,
   runGit,
   TOTAL_WEIGHT
 } from '@repokeel/lifecycle';
 import { c } from './colors.js';
 import { handlePrApprove, handlePrCalibrate, printApproveHelp } from './commands-pr-approve.js';
 import { handlePrNext, printNextHelp } from './commands-pr-next.js';
+import { handlePrCheck, reportPrSessionLinks } from './commands-pr-check.js';
 
 const MAX_FORMAT_TEXT = 64 * 1024;
 
@@ -80,9 +82,10 @@ export async function cmdPr(parsed, targetDir) {
     return 0;
   }
   const subcommand = parsed.subcommand || parsed.args?.[0] || parsed.positionals?.[0] || 'risk';
+  if (subcommand === 'check') return handlePrCheck(parsed.rawArgs.slice(1), targetDir);
   const isJson = Boolean(parsed.flags?.json || parsed.options?.json);
   if (parsed.flags?.base || (parsed.options?.base !== undefined && !isSafeRef(parsed.options.base))) {
-    console.error(`${c.red}repokeel pr: unsafe --base ref ${JSON.stringify(String(parsed.options.base).slice(0, 60))}; use a branch or tag name${c.reset}`);
+    console.error(`${c.red}repokeel pr: unsafe --base ref; use a branch or tag name${c.reset}`);
     return 2;
   }
 
@@ -230,6 +233,8 @@ function handlePrFormat(parsed, targetDir, isJson) {
     visual: options.visual,
     limitations: options.limitations
   });
+  const privacy = findPrivateSessionLinks(markdown);
+  if (privacy.length) return reportPrSessionLinks(privacy, isJson);
 
   if (isJson) {
     console.log(JSON.stringify({ markdown }, null, 2));
@@ -254,7 +259,13 @@ Usage: repokeel pr <command> [options]
 
 Commands:
   risk             Evaluate 5-dimension weighted merge risk from git diff or files
+  check            Check private session links in a PR description
   format           Draft a pull request description from supplied evidence${printApproveHelp()}${printNextHelp()}
+
+Check Options:
+  --body-file <file> Check a local Markdown draft, or
+  --pr <number>      read the PR description via gh [--repo owner/name]
+  --path <dir>       Resolve the draft file or GitHub repository from this directory
 
 Options:
   --files <list>   Comma-separated list of changed file paths

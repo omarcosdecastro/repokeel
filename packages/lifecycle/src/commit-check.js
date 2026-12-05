@@ -14,6 +14,35 @@ const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()\r\n]+)\))?(?<bang>!)?: (?<des
 // The spec's one multi-word token, matched in any case so a wrong-case footer can be flagged.
 const TRAILER = /^(?<key>[Bb][Rr][Ee][Aa][Kk][Ii][Nn][Gg] [Cc][Hh][Aa][Nn][Gg][Ee]|[A-Za-z][A-Za-z0-9-]*)\s*:\s*(?<value>.*)$/;
 
+export const PRIVATE_SESSION_LINK = 'PRIVATE_SESSION_LINK';
+const SESSION_HOST = /(?<![\w+./-])(?:https?:\/\/(claude\.ai|chatgpt\.com)|codex:\/\/threads)\//gi;
+const URL_END = /(?=$|[/#?\s"'()<>\x60\[\]{},.!;:])/.source;
+const SESSION_PATHS = {
+  'claude.ai': ['Claude Code', new RegExp(`code/session_[A-Za-z0-9_-]+${URL_END}`, 'y')],
+  'chatgpt.com': ['Codex Cloud', new RegExp(`(?:codex/(?:cloud/)?tasks|remote)/task_[A-Za-z0-9_-]+${URL_END}`, 'y')],
+  codex: ['Codex', new RegExp(`[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}${URL_END}`, 'y')],
+};
+
+/** Scan publication text as stored. Keep only provider labels and raw line numbers. */
+export function findPrivateSessionLinks(raw) {
+  const findings = [];
+  for (const [index, line] of String(raw ?? '').split(/\r\n|\n|\r/).entries()) {
+    const found = new Set();
+    for (const match of line.matchAll(SESSION_HOST)) {
+      const [provider, sessionPath] = SESSION_PATHS[match[1]?.toLowerCase() ?? 'codex'];
+      sessionPath.lastIndex = match.index + match[0].length;
+      if (!sessionPath.test(line) || found.has(provider)) continue;
+      found.add(provider);
+      findings.push({
+        id: PRIVATE_SESSION_LINK, severity: 'error', provider, line: index + 1,
+        message: `${provider} private session link on line ${index + 1}.`,
+        fixHint: 'Remove the private session link and keep any required credits and disclosures.',
+      });
+    }
+  }
+  return findings;
+}
+
 /** Drops comment lines (#) and everything after Git's scissors line, as `git commit` does. */
 export function cleanMessage(raw) {
   const out = [];
@@ -37,6 +66,8 @@ function f(id, severity, message, fixHint) {
  * @returns {object[]} findings
  */
 export function lintCommitMessage(raw, opts = {}) {
+  const privacy = findPrivateSessionLinks(raw);
+  if (privacy.length) return privacy;
   const msg = cleanMessage(raw);
   if (!msg) return [f('COMMIT_EMPTY', 'error', 'The commit message is empty.', 'Write a subject line that says what the change does.')];
   const lines = msg.split('\n');

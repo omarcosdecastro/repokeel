@@ -23,14 +23,16 @@ export function parseRepoSlug(input) {
  * Runs gh with argv. Result: {ok, data, text, status}; status is 'ok' | 'not-found' |
  * 'forbidden' | 'auth' | 'missing' | 'error'.
  * @param {string[]} args
- * @param {{json?: boolean, timeout?: number, cwd?: string}} [opts]
+ * @param {{json?: boolean, timeout?: number, cwd?: string, maxBuffer?: number}} [opts]
  */
 export function runGh(args, opts = {}) {
   try {
-    const text = execFileSync('gh', args, {
-      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: opts.timeout ?? 20000, cwd: opts.cwd,
+    const bytes = execFileSync('gh', args, {
+      stdio: ['ignore', 'pipe', 'pipe'], timeout: opts.timeout ?? 20000, cwd: opts.cwd,
+      ...(opts.maxBuffer !== undefined && { maxBuffer: opts.maxBuffer }),
       env: { ...process.env, GH_PROMPT_DISABLED: '1', NO_COLOR: '1' }
     });
+    const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     if (opts.json === false) return { ok: true, text, status: 'ok' };
     try { return { ok: true, data: text.trim() ? JSON.parse(text) : null, text, status: 'ok' }; }
     catch { return { ok: false, text, status: 'error', error: 'gh returned non-JSON output' }; }
