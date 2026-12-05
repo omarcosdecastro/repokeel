@@ -22,10 +22,17 @@ The CLI can fetch a snapshot from GitHub. The Python script takes an existing sn
 | `ask-human` | The push cap is reached and the problem is still open. Stop and report what you tried. |
 | `resolve-conflicts` | Merge or rebase the base branch locally, run the checks, push. |
 | `fix-ci` | Read the failing job logs, make the smallest fix, verify locally, push. |
-| `address-comments` | Answer each human or bot review comment with a fix or a reason. |
+| `address-comments` | Triage human and bot comments against the agreed scope. Follow the review feedback steps below. |
 | `wait` | Read the rule and explanation. Refresh an incomplete snapshot, wait for checks or review, or inspect a branch block in GitHub. |
 | `update-branch` | The branch is behind its base. Update it if the repository requires that. |
-| `ready` | The follow-up loop found no open task in the snapshot. Apply the repository’s approval and merge rules. |
+| `ready` | The follow-up loop found no open task in the snapshot. Recheck open findings and apply the repository’s approval and merge rules. |
+
+## Review Feedback
+
+1. Read the agreed task and acceptance criteria. For each finding, record the expected behavior, trigger, and observed effect. Check competing explanations. Compare the PR's merge base with the reviewed head to identify what the change introduced or worsened. This includes regressions in callers outside the original diff. Keep unresolved claims separate.
+2. Make the smallest fix for each in-scope defect. Record pre-existing problems and suggestions as follow-ups. Escalate serious out-of-scope risks, such as security, privacy, or data loss, and any needed design change to the owner. Get explicit approval before expanding scope.
+3. Record the head commit before editing. Review the fix with `git diff <pre-fix-head> --` and list untracked files with `git ls-files --others --exclude-standard`. Tie each hunk and new file to an agreed requirement or an open in-scope finding. Review the staged diff before committing and rerun the affected checks.
+4. Keep a stable ID for each open finding across rounds. Close it when a targeted check proves the fix, new evidence refutes the finding, or the owner accepts the risk.
 
 ## Rules
 
