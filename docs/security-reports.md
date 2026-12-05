@@ -157,6 +157,39 @@ The summary shows `status: reported` and zero result records. Change `true` to `
 
 Claude Security documents a separate triage step for existing SARIF reports and recommends reviewing rejected findings. An empirical study of project-scale detection found both missed issues and false positives in the tools and projects evaluated. These observations motivate human review of ambiguous cases. [Anthropic documentation](https://code.claude.com/docs/en/claude-security) · [Project-scale study](https://arxiv.org/abs/2601.19239)
 
+## Record scanner coverage
+
+Use a coverage plan when a pipeline expects one or more scanners. The trusted caller defines the expected scanners and records their outcomes. Run the reader against an existing private directory.
+
+```sh
+pnpm --silent repokeel security coverage --path "$private_dir" --file scan-plan.json --json
+```
+
+The version 1 plan is a UTF-8 JSON object with `version` and `scanners`. List each expected scanner once. Use a public ID up to 32 characters. Start with a lowercase ASCII letter and continue with lowercase ASCII letters, digits or hyphens.
+
+```json
+{
+  "version": 1,
+  "scanners": [
+    { "id": "source-scan", "report": "reports/source.sarif", "driver": "Example Scanner" },
+    { "id": "dependency-scan", "status": "no-input" },
+    { "id": "configuration-scan", "status": "failed" },
+    { "id": "image-scan" }
+  ]
+}
+```
+
+Use a report path relative to the plan. The plan and reports must stay inside the selected directory. Use regular files and slash-separated paths without traversal segments. The reader accepts up to 32 scanners, a 64 KiB plan, 8 MiB per report and 16 MiB of report reads in total. It reads reports in plan order.
+
+| State | Evidence |
+| --- | --- |
+| `ran` | Inline SARIF 2.1.0 confirms successful invocations and includes result lists. Every run uses the expected driver name. Empty result lists qualify. |
+| `no-input` | The caller records this after it confirms the scanner has no eligible input. |
+| `failed` | The caller records a failure, including when the scanner produced no report. A matching report can also show a failed scanner invocation or an explicit scanner configuration or execution error. |
+| `incomplete` | The row has only an ID, or the report is unusable, has mismatched drivers or lacks complete invocation and result evidence. |
+
+The CLI exits 0 for `complete` when at least one scanner ran and every other scanner ran or has a no-input receipt. It exits 1 for `incomplete`, including plans where every scanner has no input. It exits 2 for invalid arguments or an invalid or inaccessible plan. Output contains the overall status, public scanner IDs and fixed state and reason codes. Coverage describes the supplied execution evidence. Keep scan scope, tool configuration and source revision in the trusted workflow. [GitHub Action option](github-audit.md#record-scanner-coverage-on-the-runner)
+
 ## Report a concern about RepoKeel
 
 Use the reporting route in the [security policy](../SECURITY.md). Keep the affected version, observed behavior and evidence together. Remove credentials and unrelated personal information before sending a report. [GitHub private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) · [OpenSSF maintainer guide](https://oss-vulnerability-guide.openssf.org/maintainer-guide.html)

@@ -46,6 +46,26 @@ function render(findings, score, mode, stage) {
   return { metrics, summary: summary.join('\n') };
 }
 
+async function scannerCoverage(input, workspace) {
+  const runnerTemp = process.env.RUNNER_TEMP;
+  if (!runnerTemp || !path.isAbsolute(runnerTemp)) throw new Error();
+  const root = fs.realpathSync.native(runnerTemp);
+  if (contains(workspace, root) || contains(root, workspace) || !fs.statSync(root).isDirectory()) throw new Error();
+  setAuditRoot(root);
+  const { readCheckedBytes } = await import('../packages/core/src/readme-file.js');
+  const { readScannerCoverage } = await import('../packages/cli/src/security-coverage.js');
+  return readScannerCoverage(root, input, readCheckedBytes);
+}
+
+function coverageMarkdown({ status, scanners }) {
+  return [
+    '', '## RepoKeel scanner coverage', '',
+    `Status: **${status}**`, '',
+    '| Scanner | State | Reason |', '| --- | --- | --- |',
+    ...scanners.map(({ id, state, reason }) => `| \`${id}\` | ${state} | ${reason} |`), ''
+  ].join('\n');
+}
+
 let failure = 'Invalid audit input. Check mode, stage and workspace-relative path.';
 let output, summary;
 try {
@@ -87,11 +107,20 @@ try {
   const findings = auditRepository(await detectProject(target, { onUncheckedLink: refuse }), stage);
   assertAuditComplete();
   const { metrics, summary: markdown } = render(findings, scoreRepository(findings, stage).totalScore, mode, stage);
+  let coverage;
+  const plan = process.env['INPUT_SCANNER-COVERAGE'];
+  if (plan) {
+    failure = 'Invalid scanner coverage input. Expected a readable, supported coverage plan within RUNNER_TEMP.';
+    coverage = await scannerCoverage(plan, workspace);
+  }
+
   failure = 'Could not record the audit result in the runner.';
-  fs.writeFileSync(summary, markdown);
-  fs.writeFileSync(output, Object.entries(metrics).map(([key, value]) => key + '=' + value + '\n').join(''));
+  fs.writeFileSync(summary, markdown + (coverage ? coverageMarkdown(coverage) : ''));
+  const entries = { ...metrics };
+  if (coverage) entries['scanner-coverage-status'] = coverage.status;
+  fs.writeFileSync(output, Object.entries(entries).map(([key, value]) => key + '=' + value + '\n').join(''));
   console.log(`RepoKeel score ${metrics.score}/100, ${metrics.errors} errors, ${metrics.warnings} warnings, ${metrics.infos} informational.`);
-  if (mode === 'enforce' && (metrics.errors || metrics.warnings)) process.exitCode = 1;
+  if (mode === 'enforce' && (metrics.errors || metrics.warnings || coverage?.status === 'incomplete')) process.exitCode = 1;
 } catch {
   console.error('RepoKeel: ' + failure);
   process.exitCode = 2;

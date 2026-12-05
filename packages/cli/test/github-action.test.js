@@ -24,7 +24,11 @@ before(() => {
   for (const name of ['action', 'packages/core/src', 'packages/governance/src']) {
     fs.cpSync(path.join(root, name), path.join(action, name), { recursive: true });
   }
-  for (const name of ['action.yml', 'package.json', 'packages/core/package.json', 'packages/governance/package.json']) {
+  fs.mkdirSync(path.join(action, 'packages/cli/src'), { recursive: true });
+  for (const name of [
+    'action.yml', 'package.json', 'packages/core/package.json', 'packages/governance/package.json',
+    'packages/cli/package.json', 'packages/cli/src/security-coverage.js', 'packages/cli/src/security-sarif.js'
+  ]) {
     fs.copyFileSync(path.join(root, name), path.join(action, name));
   }
   fs.mkdirSync(checkout);
@@ -250,4 +254,66 @@ test('a tracked codemap matches CLI results without inheriting Git config or exe
   assert.equal(result.status, wanted.status, result.stderr + result.summary);
   assert.equal(result.outputs, wanted.outputs);
   assert.equal(digest(dir), before);
+});
+
+test('standalone scanner coverage reports fixed rows and enforces incomplete plans only when enabled', suite, () => {
+  const fixture = 'scanner-project';
+  const project = path.join(checkout, fixture);
+  fs.cpSync(path.join(root, 'packages/core/fixtures/good-repo'), project, { recursive: true });
+  const runnerTemp = path.join(temp, 'runner-temp');
+  const evidence = path.join(runnerTemp, 'evidence');
+  fs.mkdirSync(evidence, { recursive: true });
+  const filename = 'PRIVATE_FIXTURE_PLAN.json';
+  const report = 'PRIVATE_FIXTURE_REPORT.sarif';
+  const driver = 'PRIVATE_FIXTURE_DRIVER';
+  const scanner = { id: 'scanner-a', report, driver };
+  const noInput = { id: 'scanner-b', status: 'no-input' };
+  const plan = scanners => fs.writeFileSync(path.join(evidence, filename), JSON.stringify({ version: 1, scanners }));
+  fs.writeFileSync(path.join(evidence, report), JSON.stringify({ version: '2.1.0', runs: [{
+    tool: { driver: { name: driver, version: 'PRIVATE_FIXTURE_VERSION' } },
+    results: [], invocations: [{ executionSuccessful: true }]
+  }] }));
+  const auditInputs = { INPUT_PATH: fixture, RUNNER_TEMP: runnerTemp };
+  const inputs = { ...auditInputs, 'INPUT_SCANNER-COVERAGE': 'evidence/' + filename };
+  const normal = run({ ...auditInputs, INPUT_MODE: 'enforce' });
+  assert.equal(normal.status, 0, normal.stderr + normal.summary);
+  assert.doesNotMatch(normal.outputs + normal.summary, /scanner.coverage/i);
+
+  plan([scanner, noInput]);
+  const complete = run({ ...inputs, INPUT_MODE: 'enforce' });
+  assert.equal(complete.status, 0, complete.stderr + complete.summary);
+  assert.equal(complete.outputs, normal.outputs + 'scanner-coverage-status=complete\n');
+  assert.match(complete.summary, /\| `scanner-a` \| ran \| confirmed-invocations \|/);
+
+  plan([scanner, noInput, { id: 'scanner-c', status: 'failed' }, { id: 'scanner-d', report: 'missing.sarif', driver }]);
+  for (const [mode, status] of [['report', 0], ['enforce', 1]]) {
+    const result = run({ ...inputs, INPUT_MODE: mode });
+    assert.equal(result.status, status, result.stderr + result.summary);
+    assert.equal(result.outputs, normal.outputs + 'scanner-coverage-status=incomplete\n');
+    assert.match(result.summary, /^## RepoKeel scanner coverage$/m);
+    assert.match(result.summary, /\| `scanner-b` \| no-input \| caller-receipt \|/);
+    assert.match(result.summary, /\| `scanner-c` \| failed \| caller-receipt \|/);
+    assert.match(result.summary, /\| `scanner-d` \| incomplete \| unusable-report \|/);
+    assert.doesNotMatch(result.stdout + result.stderr + result.outputs + result.summary, /PRIVATE_FIXTURE|\.sarif|::|[0-9a-f]{64}/);
+  }
+
+  fs.symlinkSync(project, path.join(evidence, 'outside'), 'dir');
+  fs.copyFileSync(path.join(evidence, report), path.join(project, report));
+  plan([{ ...scanner, report: 'outside/' + report }]);
+  const escaped = run({ ...inputs, INPUT_MODE: 'enforce' });
+  assert.equal(escaped.status, 1, escaped.stderr + escaped.summary);
+  assert.match(escaped.summary, /\| `scanner-a` \| incomplete \| unusable-report \|/);
+  assert.doesNotMatch(escaped.stdout + escaped.stderr + escaped.outputs + escaped.summary, /PRIVATE_FIXTURE|\.sarif|::/);
+
+  for (const mode of ['report', 'enforce']) {
+    const modeInputs = { ...inputs, INPUT_MODE: mode };
+    invalid({ ...modeInputs, 'INPUT_SCANNER-COVERAGE': '../' + filename });
+    invalid({ ...modeInputs, 'INPUT_SCANNER-COVERAGE': path.join(evidence, filename) });
+    invalid({ ...modeInputs, 'INPUT_SCANNER-COVERAGE': ' ' });
+    invalid({ ...modeInputs, RUNNER_TEMP: '' });
+    invalid({ ...modeInputs, RUNNER_TEMP: project });
+    invalid({ ...modeInputs, RUNNER_TEMP: temp });
+    plan([{ id: 'PRIVATE_FIXTURE\n::error::' }]);
+    invalid(modeInputs);
+  }
 });

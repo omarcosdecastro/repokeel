@@ -19,7 +19,12 @@ inputs:
     description: Directory to audit, relative to the checked-out workspace.
     required: false
     default: '.'
+  scanner-coverage:
+    description: Optional scanner coverage plan, relative to RUNNER_TEMP.
+    required: false
 outputs:
+  scanner-coverage-status:
+    description: Coverage result (complete or incomplete) when a valid plan is provided.
   score:
     description: Composite audit score from 0 to 100.
   errors:
