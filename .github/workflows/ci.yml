@@ -91,6 +91,50 @@ jobs:
         uses: ./
         with:
           path: examples/demo-lib
+      - name: Prepare synthetic scanner evidence in runner temp
+        id: scanner_fixture
+        shell: bash
+        run: |
+          fixture=$(mktemp -d "$RUNNER_TEMP/repokeel-coverage.XXXXXX")
+          node - "$fixture" <<'JS'
+          const { writeFileSync } = require('node:fs');
+          const { join } = require('node:path');
+          const dir = process.argv[2];
+          const write = (file, data) => writeFileSync(join(dir, file), JSON.stringify(data));
+          const report = 'synthetic.sarif';
+          const driver = 'Synthetic scanner';
+          const runs = [{
+            tool: { driver: { name: driver } },
+            invocations: [{ executionSuccessful: true }],
+            results: []
+          }];
+          write(report, { version: '2.1.0', runs });
+          const scanners = [{ id: 'scanner-a', report, driver }, { id: 'scanner-b', status: 'no-input' }];
+          write('complete.json', { version: 1, scanners });
+          scanners.push({ id: 'scanner-c', status: 'failed' }, { id: 'scanner-d' });
+          write('mixed.json', { version: 1, scanners });
+          JS
+          printf 'directory=%s\n' "${fixture##*/}" >> "$GITHUB_OUTPUT"
+      - name: Audit the example with complete synthetic scanner coverage
+        id: complete_coverage
+        uses: ./
+        with:
+          path: examples/demo-lib
+          mode: enforce
+          scanner-coverage: ${{ steps.scanner_fixture.outputs.directory }}/complete.json
+      - name: Audit the example with incomplete synthetic scanner coverage
+        id: mixed_coverage
+        uses: ./
+        with:
+          path: examples/demo-lib
+          scanner-coverage: ${{ steps.scanner_fixture.outputs.directory }}/mixed.json
+      - name: Check the scanner coverage statuses
+        env:
+          COMPLETE_STATUS: ${{ steps.complete_coverage.outputs.scanner-coverage-status }}
+          MIXED_STATUS: ${{ steps.mixed_coverage.outputs.scanner-coverage-status }}
+        run: |
+          test "$COMPLETE_STATUS" = complete
+          test "$MIXED_STATUS" = incomplete
       - name: Verify the pinned action a consumer installs
         id: consumer
         uses: omarcosdecastro/repokeel@4b1dda31c4732ad543a1774627d14e53391091e6

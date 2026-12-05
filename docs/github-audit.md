@@ -37,6 +37,14 @@ The workflow uses a checkout depth of 5,000 to cover the codemap’s 5,000-subje
 
 The summary lists at most 30 distinct rules and includes counts for the entire audit. To investigate, run `audit --json` locally. The six-part audit and the separate `share check` command answer different questions. Use `share check` when preparing files for publication.
 
+### Record scanner coverage on the runner
+
+Use the optional `scanner-coverage` input with a reviewed Action revision that supports it. Set the input to the plan path relative to `RUNNER_TEMP`. Keep the [coverage plan and its reports](security-reports.md#record-scanner-coverage) in a private directory under that runner temp area.
+
+Have a trusted step record scanner outcomes and write the plan. A workflow can use `if: ${{ !cancelled() }}` on the recording and audit steps to run them after a scanner step fails. Record `failed` for a scanner failure. Record `no-input` after input discovery confirms there is nothing for that scanner to analyze.
+
+The Action adds a scanner coverage table to the job summary and exposes `scanner-coverage-status` as `complete` or `incomplete`. Incomplete coverage fails the step in `enforce` mode. An invalid plan fails either mode. The table shows public scanner IDs and fixed state and reason codes. Raw reports stay in runner temp.
+
 ## Operate it on GitHub
 
 - **Scheduling.** GitHub runs scheduled workflows from the default branch. High load can delay or drop a run. Public repositories can have schedules disabled after 60 days without repository activity. The manual trigger also needs the workflow on the default branch. [GitHub workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)

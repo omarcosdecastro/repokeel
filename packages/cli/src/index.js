@@ -205,6 +205,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}supply check${c.reset}                       Actions pinned to SHAs, no curl | sh, no movable raw URLs, no unpinned npx, no invisible characters
   ${c.cyan}geo check${c.reset}                          llms.txt follows llmstxt.org (H1, summary, link-only H2 sections)
   ${c.cyan}security review${c.reset} --base SHA --head SHA [--strict]  Compare committed GitHub Actions bindings offline
+  ${c.cyan}security coverage${c.reset} --file PLAN [--path DIR] [--json]  Verify local scanner coverage evidence
   ${c.cyan}security summarize${c.reset} --file REPORT [--baseline FILE | --candidate-digests] [--json]  Summarize local SARIF 2.1.0 records offline
   ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
   ${c.cyan}brief${c.reset} [--write] [--no-gh] | check      Daily brief: at most 3 priorities from git and GitHub state
