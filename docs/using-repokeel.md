@@ -131,7 +131,7 @@ MESSAGE="/path/to/commit-message.txt"
 pnpm repokeel commit check --path "${REPO:?}" --message-file "$MESSAGE" --strict
 ```
 
-RepoKeel checks private Claude Code and Codex session links along with the commit rules. A privacy finding gives the provider and line number. Keep co-author credits, DCO sign-offs and required AI disclosures when removing a link. Once you've reviewed the staged diff and the message, Git records the commit with `git -C "${REPO:?}" commit -F "$MESSAGE"`.
+RepoKeel checks private session links along with the commit rules. See the [CLI reference](../packages/repokeel/references/cli-commands.md#ship) for supported providers. A privacy finding gives the provider and line number. Keep co-author credits, DCO sign-offs and required AI disclosures when removing a link. Once you've reviewed the staged diff and the message, Git records the commit with `git -C "${REPO:?}" commit -F "$MESSAGE"`.
 
 To check messages as Git records them, preview `pnpm repokeel commit hook --preview --path "${REPO:?}"`. With `--write`, RepoKeel installs into that clone's private hooks directory if the destination is free. The hook uses the Node and CLI paths that installed it. If your workflow manages hooks elsewhere, the preview explains how to run the check manually.
 

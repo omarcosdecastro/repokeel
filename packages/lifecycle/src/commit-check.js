@@ -15,29 +15,63 @@ const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()\r\n]+)\))?(?<bang>!)?: (?<des
 const TRAILER = /^(?<key>[Bb][Rr][Ee][Aa][Kk][Ii][Nn][Gg] [Cc][Hh][Aa][Nn][Gg][Ee]|[A-Za-z][A-Za-z0-9-]*)\s*:\s*(?<value>.*)$/;
 
 export const PRIVATE_SESSION_LINK = 'PRIVATE_SESSION_LINK';
-const SESSION_HOST = /(?<![\w+./-])(?:https?:\/\/(claude\.ai|chatgpt\.com)|codex:\/\/threads)\//gi;
+const URL_START = /(?<![\w+./-])/.source;
 const URL_END = /(?=$|[/#?\s"'()<>\x60\[\]{},.!;:])/.source;
+const ROUTE_END = /(?=$|[#?]|[,.!;:]*(?:$|[\s"'()<>\x60\[\]{}]))/.source;
+const UUID = /[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}/.source;
+const OPENCODE_ID = /ses(?![A-Za-z0-9._-]{0,252}\.\.)[A-Za-z0-9._-]{1,253}(?![A-Za-z0-9._-])/.source;
+const OPENCODE_KEY = /[A-Za-z0-9_-]{2,2048}/.source;
+const ANTIGRAVITY_PARAMS = /(?:[^\s"'()<>\x60\[\]{}#&]*&)*(?:amp;)?(?:p|%70)=(?:c|%63)(?:%2[fF]|\/)[A-Za-z0-9_-]{1,256}/.source;
+const WEB_AUTHORITY = /(?:[^\s"'()<>\x60\[\]{}\\/?#@]{1,255}@)?(?:\[[0-9a-f:.]{2,45}\]|[a-z0-9][a-z0-9.-]{0,252})(?::[0-9]{1,5})?/.source;
+const VENDOR_START = /(?:https?:\/\/(claude\.ai|chatgpt\.com)|https:\/\/(antigravity\.google\.com|cursor\.com)|claude:\/\/(claude\.ai\/chat)|codex:\/\/(threads)|opencode:\/\/(session)|ghapp:\/\/(sessions))\//.source;
+const OPENCODE_WEB_START = `https?://${WEB_AUTHORITY}/(?=(?:server/)?${OPENCODE_KEY}/session/)`;
+const SESSION_START = new RegExp(`${URL_START}(?:${OPENCODE_WEB_START}|${VENDOR_START})`, 'gi');
+
 const SESSION_PATHS = {
-  'claude.ai': ['Claude Code', new RegExp(`code/session_[A-Za-z0-9_-]+${URL_END}`, 'y')],
-  'chatgpt.com': ['Codex Cloud', new RegExp(`(?:codex/(?:cloud/)?tasks|remote)/task_[A-Za-z0-9_-]+${URL_END}`, 'y')],
-  codex: ['Codex', new RegExp(`[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}${URL_END}`, 'y')],
+  'claude.ai': [
+    ['Claude Code', new RegExp(`code/session_[A-Za-z0-9_-]+${URL_END}`, 'y')],
+    ['Claude Desktop', new RegExp(`chat/${UUID}${ROUTE_END}`, 'y')],
+  ],
+  'claude.ai/chat': [['Claude Desktop', new RegExp(`${UUID}${ROUTE_END}`, 'y')]],
+  'chatgpt.com': [['Codex Cloud', new RegExp(`(?:codex/(?:cloud/)?tasks|remote)/task_[A-Za-z0-9_-]+${URL_END}`, 'y')]],
+  threads: [['Codex', new RegExp(`${UUID}${URL_END}`, 'y')]],
+  'antigravity.google.com': [['Antigravity', new RegExp(`r/[A-Za-z0-9_-]{1,256}\\?${ANTIGRAVITY_PARAMS}(?=&|${ROUTE_END})`, 'y')]],
+  'cursor.com': [['Grok Build', new RegExp(`agents/bc-${UUID}${ROUTE_END}`, 'y')]],
+  session: [['OpenCode', new RegExp(`${OPENCODE_ID}${ROUTE_END}`, 'y')]],
+  sessions: [['GitHub Copilot', new RegExp(`[A-Za-z0-9_-]{1,256}${ROUTE_END}`, 'y')]],
+  openCodeWeb: [['OpenCode', new RegExp(`(?:(?:server/(?<server>${OPENCODE_KEY}))|(?<directory>${OPENCODE_KEY}))/session/${OPENCODE_ID}${ROUTE_END}`, 'y')]],
 };
+
+function validOpenCodeWebKey(origin, { server, directory }) {
+  if (!URL.canParse(origin)) return false;
+  const key = server ?? directory;
+  const decoded = Buffer.from(key, 'base64url').toString('utf8');
+  if (Buffer.from(decoded).toString('base64url') !== key) return false;
+  // Older OpenCode routes encode an absolute workspace directory.
+  if (directory) return /^(?:\/|[A-Za-z]:[\\/])/.test(decoded);
+  if (/^https?:\/\//i.test(decoded)) return URL.canParse(decoded);
+  return decoded === 'sidecar' || /^[A-Za-z0-9_.-]+:[^/\s][^\s]*$/.test(decoded);
+}
 
 /** Scan publication text as stored. Keep only provider labels and raw line numbers. */
 export function findPrivateSessionLinks(raw) {
   const findings = [];
   for (const [index, line] of String(raw ?? '').split(/\r\n|\n|\r/).entries()) {
     const found = new Set();
-    for (const match of line.matchAll(SESSION_HOST)) {
-      const [provider, sessionPath] = SESSION_PATHS[match[1]?.toLowerCase() ?? 'codex'];
-      sessionPath.lastIndex = match.index + match[0].length;
-      if (!sessionPath.test(line) || found.has(provider)) continue;
-      found.add(provider);
-      findings.push({
-        id: PRIVATE_SESSION_LINK, severity: 'error', provider, line: index + 1,
-        message: `${provider} private session link on line ${index + 1}.`,
-        fixHint: 'Remove the private session link and keep any required credits and disclosures.',
-      });
+    for (const start of line.matchAll(SESSION_START)) {
+      const key = start.slice(1).find(Boolean)?.toLowerCase() ?? 'openCodeWeb';
+      for (const [provider, sessionPath] of SESSION_PATHS[key]) {
+        if (found.has(provider)) continue;
+        sessionPath.lastIndex = start.index + start[0].length;
+        const match = sessionPath.exec(line);
+        if (!match || (key === 'openCodeWeb' && !validOpenCodeWebKey(start[0], match.groups))) continue;
+        found.add(provider);
+        findings.push({
+          id: PRIVATE_SESSION_LINK, severity: 'error', provider, line: index + 1,
+          message: `${provider} private session link on line ${index + 1}.`,
+          fixHint: 'Remove the private session link and keep any required credits and disclosures.',
+        });
+      }
     }
   }
   return findings;

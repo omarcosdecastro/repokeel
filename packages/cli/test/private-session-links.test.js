@@ -23,6 +23,24 @@ const cloud = `https://chatgpt.com/codex/cloud/tasks/${taskId}`;
 const legacy = `https://chatgpt.com/codex/tasks/${taskId}`;
 const remote = `https://chatgpt.com/remote/${taskId}`;
 const thread = `codex://threads/${threadId}`;
+const desktopId = 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff';
+const desktop = `claude://claude.ai/chat/${desktopId}`;
+const chat = `https://claude.ai/chat/${desktopId}`;
+const instanceId = 'FabricatedInstance';
+const conversationId = 'FabricatedConversation';
+const antigravity = `https://antigravity.google.com/r/${instanceId}?p=c%2F${conversationId}`;
+const openCodeId = 'ses_fixture.One-2';
+const openCode = `opencode://session/${openCodeId}`;
+const selfHosted = 'repokeel-fixture.example.test';
+const credential = 'fabricated-password';
+const serverKey = Buffer.from(`http://${selfHosted}:4096`).toString('base64url');
+const directoryKey = Buffer.from('/fixture/synthetic-workspace').toString('base64url');
+const openCodeWeb = `http://fixture-user:${credential}@${selfHosted}:4096/server/${serverKey}/session/${openCodeId}`;
+const openCodeLegacy = `https://${selfHosted}/${directoryKey}/session/${openCodeId}`;
+const agentId = 'bc-cccccccc-dddd-4eee-8fff-aaaaaaaaaaaa';
+const grok = `https://cursor.com/agents/${agentId}`;
+const copilotId = 'fabricated-copilot-session';
+const copilot = `ghapp://sessions/${copilotId}`;
 const disclosure = 'AI disclosure: Claude Code helped draft the parser comments.';
 const coAuthor = 'Co-authored-by: Ada Example <ada@example.test>';
 const signoff = 'Signed-off-by: Ada Example <ada@example.test>';
@@ -54,7 +72,14 @@ function fixture(t) {
 }
 
 function assertPrivate(result) {
-  for (const value of [claudeId, taskId, threadId, query, 'https://claude.ai/code/', 'https://chatgpt.com/codex/', 'codex://threads/']) {
+  const privateValues = [
+    claudeId, taskId, threadId, query, desktopId, instanceId, conversationId, openCodeId,
+    credential, selfHosted, serverKey, directoryKey, agentId, copilotId,
+    'https://claude.ai/code/', 'https://chatgpt.com/codex/', 'codex://threads/',
+    'claude://claude.ai/chat/', 'https://claude.ai/chat/', 'https://antigravity.google.com/r/',
+    'opencode://session/', 'https://cursor.com/agents/', 'ghapp://sessions/',
+  ];
+  for (const value of privateValues) {
     assert.ok(!(result.stdout + result.stderr).includes(value), 'output contains private fixture data');
   }
 }
@@ -124,6 +149,26 @@ test('safe credits, disclosures, public shares and near-match domains pass uncha
     'https://claude.ai/code', `https://claude.ai.example.test/code/${claudeId}`,
     `https://chatgpt.com.example.test/codex/tasks/${taskId}`,
     'https://chatgpt.com/remote/getting-started', 'codex://threads/new',
+    'claude://claude.ai/new?q=Example', 'https://claude.ai/chat/getting-started',
+    `https://claude.ai.example.test/chat/${desktopId}`,
+    'https://antigravity.google/docs/remote-control/',
+    `https://antigravity.google.com/r/${instanceId}`,
+    `https://antigravity.google.com/r/${instanceId}?preview=c%2F${conversationId}`,
+    `https://antigravity.google.com.example.test/r/${instanceId}?p=c%2F${conversationId}`,
+    'https://opncd.ai/s/example', 'opencode://new-session?directory=%2Ffixture&prompt=Example',
+    `https://example.test/session/${openCodeId}`, `https://example.test/docs/session/${openCodeId}`,
+    `https://example.test/server/not+a+key/session/${openCodeId}`,
+    `https://example.test/server/a/session/${openCodeId}`,
+    `https://example.test/server/YXBp/session/${openCodeId}`,
+    `https://example.test/server/${serverKey}/session/documentation`,
+    'opencode://session/ses', 'opencode://session/ses_a..b', 'opencode://session/ses_a/extra',
+    'opencode://session/ses_a%2Fb', `    opencode://session/ses${'x'.repeat(254)}`,
+    'https://cursor.com/agents', 'https://cursor.com/agents/bc-guide',
+    `https://cursor.com.example.test/agents/${agentId}`, `${grok}-extra`, `${grok}:docs`,
+    'https://cursor.com/link/prompt?text=Example', 'https://cursor.com/link/rule?name=Example',
+    'ghapp://session/new?prompt=Example', 'ghapp://sessions/',
+    'ghapp://github.com/example/fixture/pull/1',
+    'https://github.com/example/fixture/pull/1#copilot-review',
     coAuthor, signoff,
   ].join('\n');
   const commit = `fix: preserve credits\n\n${publicText}\n\n${coAuthor}\n${signoff}\n`;
@@ -142,6 +187,41 @@ test('safe credits, disclosures, public shares and near-match domains pass uncha
   const formatted = run(['pr', 'format', '--summary', disclosure, '--evidence', publicText, '--json']);
   assert.equal(formatted.status, 0, formatted.stderr);
   assert.ok(JSON.parse(formatted.stdout).markdown.includes(publicText));
+});
+
+test('commit and PR checks report new providers once per raw line without private text', (t) => {
+  const { run, file } = fixture(t);
+  const body = [
+    `[Remote control](${antigravity}&q=${query}) <${grok}?q=${query}> ${antigravity}`,
+    `[Web]: ${openCodeWeb}#${query} ${openCode} ${openCodeLegacy}`,
+    `# ${desktop} ${chat} ${copilot}?q=${query}`,
+    `https://antigravity.google.com/r/${instanceId}?view=compact&amp;p=c/${conversationId}`,
+    `<opencode://session/ses${'x'.repeat(253)}> ${openCode}`,
+    `${openCodeLegacy}.`,
+    `<http://[::1]:4096/server/${serverKey}/session/${openCodeId}>`,
+    `<${openCode}?q=${query}>`,
+    `http://localhost:4096/server/${Buffer.from('sidecar').toString('base64url')}/session/${openCodeId}`,
+    `http://localhost:4096/server/${Buffer.from('ssh:fixture').toString('base64url')}/session/${openCodeId}`,
+  ].join('\r\n');
+  const draft = file('draft.md', body);
+  const expected = [
+    ['Antigravity', 1], ['Grok Build', 1], ['OpenCode', 2], ['Claude Desktop', 3],
+    ['GitHub Copilot', 3], ['Antigravity', 4], ['OpenCode', 5], ['OpenCode', 6],
+    ['OpenCode', 7], ['OpenCode', 8], ['OpenCode', 9], ['OpenCode', 10],
+  ];
+  for (const args of [
+    ['commit', 'check', '--message-file', draft],
+    ['pr', 'check', '--body-file', draft],
+  ]) {
+    const result = run([...args, '--json']);
+    assert.equal(result.status, 1, result.stderr);
+    assertPrivate(result);
+    const payload = JSON.parse(result.stdout);
+    const findings = payload.findings ?? payload.commits[0].findings;
+    assert.deepEqual(findings.map(({ id, provider, line }) => [id, provider, line]),
+      expected.map(([provider, line]) => [diagnosticId, provider, line]));
+  }
+  assert.equal(fs.readFileSync(draft, 'utf8'), body);
 });
 
 test('pr check reads Markdown, reports each known URL form and accepts an empty draft', (t) => {
@@ -176,6 +256,7 @@ test('pr format blocks the generated Markdown before printing or writing it', (t
     ['--visual', cloud, '--json'],
     ['--diagram', diagram, '--output', output],
     ['--check-command', `review ${legacy}`, '--output', existing],
+    ['--evidence', [antigravity, openCodeLegacy, chat, grok, copilot].join(' '), '--json'],
   ];
   for (const args of cases) {
     const result = run(['pr', 'format', ...args]);
@@ -183,6 +264,10 @@ test('pr format blocks the generated Markdown before printing or writing it', (t
     assertPrivate(result);
     assert.match(result.stdout, /PRIVATE_SESSION_LINK/);
     assert.doesNotMatch(result.stdout, /## Summary|PR description written|"markdown"/);
+    if (args[0] === '--evidence') {
+      assert.deepEqual(JSON.parse(result.stdout).findings.map(({ provider }) => provider),
+        ['Antigravity', 'OpenCode', 'Claude Desktop', 'Grok Build', 'GitHub Copilot']);
+    }
   }
   assert.equal(fs.existsSync(output), false);
   assert.equal(fs.readFileSync(existing, 'utf8'), 'previous draft\n');

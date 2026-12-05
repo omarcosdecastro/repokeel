@@ -127,10 +127,22 @@ with `--diagram` and explain it in words with `--diagram-description`.
   Commits, use a subject such as `fix(parser): keep quoted values`. Add a blank line before
   a body that explains why, keeping the spelling of names, paths and quoted text.
 
-`commit check`, `pr check` and `pr format` recognize private Claude Code and Codex session URLs.
-They report the provider and line number without opening or quoting the link. If a commit
+`commit check`, `pr check` and `pr format` recognize private Claude Code and Codex session URLs
+and these links to existing sessions:
+
+- Claude Desktop and Claude web chats. [Claude documentation](https://support.claude.com/en/articles/14729294-open-claude-desktop-with-a-link)
+- Antigravity Remote Control conversations. [Antigravity documentation](https://antigravity.google/docs/remote-control/#enable-remote-control-in-an-active-session-remote-control)
+- OpenCode desktop links and self-hosted web routes with a server key or an older encoded workspace directory.
+  [Desktop parser](https://github.com/anomalyco/opencode/blob/d257125e95e63a602d72506e492242d35866a747/packages/app/src/shell/deep-links/machine.ts#L155-L168),
+  [server route](https://github.com/anomalyco/opencode/blob/d257125e95e63a602d72506e492242d35866a747/packages/app/src/shell/routes/session.ts#L4-L12),
+  [server key](https://github.com/anomalyco/opencode/blob/d257125e95e63a602d72506e492242d35866a747/packages/app/src/runtime/server/registry.tsx#L159-L190),
+  [workspace route](https://github.com/anomalyco/opencode/blob/803d9eb7ad5f4dfd832d7506a7cad83ded52253e/packages/app/src/pages/layout.tsx#L474-L482)
+- Grok Build Cloud Agents at `cursor.com/agents/bc-…`. [Access rules](https://docs.grok.com/build/agents-window/cloud-agent), [agent URL format](https://forum.cursor.com/t/open-by-id-url-for-the-cloud-agent/159908/7)
+- GitHub Copilot app-local sessions at `ghapp://sessions/<session-id>`. [GitHub documentation](https://docs.github.com/en/copilot/how-tos/github-copilot-app/open-with-deep-links#available-app-links)
+
+The checks report the provider and line number without opening or quoting the link. If a commit
 range hits this check, fix the links and rerun it to see the subjects and other findings.
-Keep co-author credits, DCO sign-offs, license notices, required AI disclosures and public share links.
+Keep co-author credits, DCO sign-offs, license notices, required AI disclosures, public share links and links that start new sessions.
 Commit checks read at most 64 KiB per message. Split ranges that contain more than 200 commits.
 PR checks accept up to 64 KiB of UTF-8 text, including empty bodies. An existing PR requires GitHub CLI access.
 

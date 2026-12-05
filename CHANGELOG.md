@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `commit check` and `pr check` report private agent session links by provider and line. `pr format` checks descriptions before printing or writing them. The checks preserve credits and required disclosures. (#21)
+
 ## 0.4.0
 
 - The CLI adds `security coverage` to check whether expected scanners ran successfully or have a recorded no-input outcome. It reports coverage status and scanner states from a supplied plan. (#19)
