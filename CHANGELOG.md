@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- The CLI adds `security coverage` to check whether expected scanners ran successfully or have a recorded no-input outcome. It reports coverage status and scanner states from a supplied plan. (#19)
+- The GitHub Action accepts an optional `scanner-coverage` plan under `RUNNER_TEMP`. It adds a coverage table to the job summary, exposes `scanner-coverage-status`, and fails on incomplete coverage in enforce mode. Raw scanner reports stay on the runner. (#19)
+
 ## 0.3.0
 
 - The full CLI adds `agents inventory`. It lists paths, roles, byte sizes and coverage for supported instruction and documentation files using metadata. (#17)
