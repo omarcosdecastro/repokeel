@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.5.1
+
+- The CLI's `pr next` and its Python fallback give the same scope guidance when review comments need attention. Keep fixes to defects the pull request introduced or worsened. (#23)
+- The review follow-up guide explains how to verify findings against the merge base and reviewed head, connect edits to in-scope findings, and record existing issues for follow-up. (#23)
+
 ## 0.5.0
 
 - The CLI's `commit check` and `pr check` report private session links in commit messages and pull request descriptions by provider and line. `pr format` checks draft descriptions before printing or writing them. (#21)

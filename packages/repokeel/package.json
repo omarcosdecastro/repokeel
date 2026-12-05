@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/skill",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "RepoKeel Skill \u2014 Agent skill contracts, prompts, and recipes for AI pair programmers",
   "author": "Marcos de Castro",
   "x_twitter": "@oMarcosdeCastro",

@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/governance",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "RepoKeel Governance — File matrix by maturity stage, templates and generators",
   "type": "module",
   "main": "./src/index.js",
