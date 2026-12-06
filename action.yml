@@ -1,7 +1,7 @@
 # Author: Marcos de Castro
 # X/Twitter: @oMarcosdeCastro
 name: RepoKeel repository audit
-description: Audit a checkout for README, governance, and CI findings, with optional enforcement.
+description: Audit README, governance, and CI, with a default post-quantum cryptography inventory and optional enforcement.
 author: Marcos de Castro
 branding:
   icon: anchor
