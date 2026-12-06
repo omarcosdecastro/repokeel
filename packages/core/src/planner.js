@@ -20,6 +20,8 @@ import {
 } from '@repokeel/identity';
 import { getCIWorkflow, getRenovateConfig, getChangesetsConfig } from '@repokeel/lifecycle';
 import { getPreset } from '@repokeel/presets';
+import { planPqcProfile } from './pqc-profiles.js';
+import { planPqc } from './pqc-lifecycle.js';
 import { scanFences } from './markdown-gfm.js';
 
 function detectReadmeCredit(markdown) {
@@ -40,6 +42,7 @@ const readmeNames = new Set(README_PRECEDENCE.map(name => name.toLowerCase()));
  * @param {Object} [options]
  * @param {import('./types.js').PresetName} [options.preset='library']
  * @param {import('./types.js').Stage} [options.stage]
+ * @param {'nginx' | 'openssh'} [options.pqcTarget] Explicit deployment target for a starter fragment
  * @param {string} [options.author]
  * @param {string} [options.ownerHandle] Confirmed code owner
  * @param {string} [options.repoUrl] Confirmed public GitHub repository URL
@@ -165,8 +168,12 @@ export function planRepository(evidence, options = {}) {
   });
 
   // 3. Governance files
+  const profile = planPqcProfile(options.pqcTarget, evidence);
+  const pqcPlan = planPqc(evidence, presetDef.name, profile);
+  if (profile) files.push(profile);
   const govFiles = generateGovernanceFiles(stage, {
     ...projectInfo,
+    pqcPlanPath: pqcPlan?.relativePath,
     agentsTemplate: options.agents === 'full' ? 'full' : 'lean'
   });
 
@@ -198,6 +205,8 @@ export function planRepository(evidence, options = {}) {
   }
 
   // 4. Lifecycle files (Workflows, Renovate, Changesets)
+  if (pqcPlan) files.push(pqcPlan);
+
   if (presetDef.requiresCI && !evidence.hasWorkflows) {
     const workflow = getCIWorkflow(evidence.manifestType || 'unknown', evidence.isMonorepo, {
       packageManager: evidence.packageManager,

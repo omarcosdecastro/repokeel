@@ -67,6 +67,7 @@ function trackErrors(operation) {
 
 export const sync = {
   constants: fs.constants,
+  opendirSync: trackErrors(file => fs.opendirSync(checked(file))),
   lstatSync: trackErrors(lstat),
   realpathSync: trackErrors(checked),
   statSync: trackErrors(file => fs.statSync(checked(file))),

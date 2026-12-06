@@ -64,6 +64,7 @@
 
 /**
  * @typedef {Object} ProjectEvidence
+ * @property {ReturnType<typeof import('./pqc-inventory.js').inspectPqc>} [pqc] Static, bounded local inventory
  * @property {string} rootDir
  * @property {string} name
  * @property {string} description
@@ -111,6 +112,7 @@
  * @property {string} content
  * @property {'create' | 'update' | 'noop'} action
  * @property {string} reason
+ * @property {string} [expectedSha256] Reviewed byte digest required before an update
  */
 
 /**

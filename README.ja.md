@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=ja source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=ja source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-README のクイックスタートに、未定義のパッケージスクリプトを呼ぶコマンドがないか確認できます。公開リポジトリにプッシュする前にファイルを調べ、README、ワークフロー、ガバナンス関連ファイルの変更案を確認できます。RepoKeel はコマンドラインでも、コーディングエージェントからでも使えます。
+公開前に、クイックスタートで存在しないスクリプトを呼んでいる箇所や、ファイル内の非公開データを検出し、CLI やコーディングエージェントで修正案を確認できます。**すべてのリポジトリ監査に、耐量子暗号への移行に向けた暗号利用状況の調査が含まれます。**
 
 [クイックスタート](#クイックスタート) · [プロジェクトに追加](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### 耐量子暗号への移行を計画する
+
+今日記録された通信には、数年後も機密性を保つべき情報が含まれることがあります。まずチームが管理する TLS と SSH の設定を確認します。標準の監査は検出した暗号の利用箇所と調査範囲の不足を報告します。ファイル、行番号、アルゴリズムを確認するには次のコマンドを実行します。
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+対応する NGINX または OpenSSH の設定断片では、`pqc migrate` でハイブリッド鍵交換への変更をプレビューできます。書き込みには確認済みファイルのハッシュが必要です。展開前にステージング環境で実際に合意されたアルゴリズムを検証してください。 [移行ガイドと検証コマンド](packages/repokeel/references/post-quantum.md)
 
 ### コーディングエージェントと使う
 

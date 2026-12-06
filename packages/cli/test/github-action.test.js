@@ -317,3 +317,14 @@ test('standalone scanner coverage reports fixed rows and enforces incomplete pla
     invalid(modeInputs);
   }
 });
+
+test('PQC summary reports bounded coverage and keeps detailed locations in the checkout', suite, () => {
+  const root = path.join(checkout, 'pqc');
+  fs.mkdirSync(root);
+  fs.writeFileSync(path.join(root, 'internal-inventory.conf'), 'ssl_ecdh_curve X25519; # INTERNAL_CANARY\n');
+  const result = run({ INPUT_PATH: 'pqc' });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.summary, /PQC inventory: \*\*review-needed\*\*/);
+  assert.match(result.summary, /Files inspected: 1/);
+  assert.doesNotMatch(result.summary + result.stdout + result.outputs, /internal-inventory|INTERNAL_CANARY|ssl_ecdh_curve/);
+});

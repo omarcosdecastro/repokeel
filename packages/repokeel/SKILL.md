@@ -24,6 +24,7 @@ metadata:
 | README clarity and visuals | Recipe 9, [visual-readme-guide.md](references/visual-readme-guide.md) |
 | GitHub settings, commits | Recipe 10, [github-settings.md](references/github-settings.md) |
 | Workflow or action manifest changed | Compare two commits with [`security review`](references/cli-commands.md#security-review). |
+| New repository or change to transport, key storage or signing | Review the default PQC inventory and follow the [post-quantum migration guide](references/post-quantum.md). |
 | Application security scan or existing private report | See the [optional CodeQL workflow and SARIF summary command](references/cli-commands.md#scanner-reports). |
 | First push of a shareable repository | Recipe 11, [shareable-repo.md](references/shareable-repo.md) |
 | README in other languages | Recipe 12, [shareable-repo.md](references/shareable-repo.md) (Languages) |

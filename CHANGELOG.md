@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Audit cryptographic configuration and public-key API signals by default. Plan post-quantum migration for applicable projects and preview or apply a reviewed hybrid TLS or SSH fragment with `pqc migrate`. Use `pqc prioritize` to triage privately supplied asset observations.
+
 ## 0.5.1
 
 - The CLI's `pr next` and its Python fallback give the same scope guidance when review comments need attention. Keep fixes to defects the pull request introduced or worsened. (#23)

@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=es source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=es source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-Encuentra comandos de inicio rápido que apuntan a scripts ausentes del manifiesto del paquete. Revisa los archivos antes de un push público y consulta los cambios propuestos para el README, los flujos de trabajo y los archivos de gobernanza. Usa RepoKeel desde la línea de comandos o con un agente de programación.
+Antes de publicar, detecta comandos de inicio rápido que apuntan a scripts ausentes, busca datos privados en los archivos y permite revisar correcciones con la CLI o un agente de programación. **Cada auditoría del repositorio incluye un inventario para la migración a la criptografía poscuántica.**
 
 [Inicio rápido](#inicio-rápido) · [Añade RepoKeel a tu proyecto](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ Para una auditoría puntual, ejecuta la CLI completa con **pnpm 10.33.0** desde 
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### Planifica la migración a la criptografía poscuántica
+
+Los datos del tráfico capturado hoy pueden seguir siendo sensibles durante años. Empieza por la configuración TLS y SSH que controla tu equipo. La auditoría indica qué señales criptográficas encontró y dónde la cobertura fue incompleta. Este comando muestra los archivos, las líneas y los algoritmos.
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+En fragmentos de configuración compatibles de NGINX u OpenSSH, `pqc migrate` permite previsualizar un intercambio de claves híbrido. Para escribir se requiere el hash del archivo revisado. Verifica el algoritmo negociado en preproducción antes del despliegue. [Guía de migración y comandos de verificación](packages/repokeel/references/post-quantum.md)
 
 ### Usa RepoKeel con un agente de programación
 

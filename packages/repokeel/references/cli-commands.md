@@ -16,8 +16,11 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `init [--preset P] [--stage S]` | no | Show the proposed scaffold for the target project |
 | `audit [--json] [--stage S] [--strict]` | no | Score the 6 layers and list findings. JSON includes `generator` metadata |
 | `score` | no | Quick 0-100 breakdown |
-| `plan [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
+| `plan [--pqc-target TARGET] [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
 | `apply --preview` / `apply --write` | preview: drafts and previous preview archive | Stage in `.repokeel/preview/`. The prior draft is kept in `.repokeel/preview-history/`. Write preserves existing governance and backs up replaced files to `.repokeel/backup/` |
+| `pqc check [--strict] [--json]` | no | Inspect static cryptographic signals and scan coverage offline. |
+| `pqc prioritize --file FILE [--json]` | no | Rank owner-supplied asset observations and report up to five follow-up actions. |
+| `pqc migrate --file FILE [--write --expect-sha256 DIGEST]` | with `--write` | Preview or apply a supported hybrid TLS or SSH configuration. [Migration guide](post-quantum.md) |
 | `identity [--out DIR] [--extras]` | yes | SVG hero; proof strip and architecture only from evidence |
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |

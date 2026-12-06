@@ -14,6 +14,8 @@ import { markdownLinks, destination } from './markdown-links.js';
 import { headingSlugs } from './markdown-gfm.js';
 import { findBrokenRelativeLinks } from './relative-links.js';
 import { readProjectTools } from './project-tooling.js';
+import { PQC_PROFILES } from './pqc-profiles.js';
+import { inspectPqc } from './pqc-inventory.js';
 import { readProjectLicense } from './project-license.js';
 import { verifyGroundedClaims } from './grounded-claims.js';
 
@@ -328,6 +330,7 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
 
   // 8. Governance files detection
   const governanceChecks = [
+    ...Object.values(PQC_PROFILES).map(profile => profile.file),
     ...getRequiredFilesForStage('governed'), '.github/ISSUE_TEMPLATE', '.github/CODEOWNERS',
     '.github/CONTRIBUTING.md', 'docs/CONTRIBUTING.md'
   ];
@@ -415,6 +418,7 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
 
   return {
     rootDir: resolvedRoot,
+    pqc: inspectPqc(resolvedRoot),
     name,
     description,
     manifestType,

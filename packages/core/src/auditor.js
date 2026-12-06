@@ -14,6 +14,7 @@ import {
   auditArchitecture,
   auditLifecycle
 } from './audit-layers.js';
+import { auditPqc } from './pqc-lifecycle.js';
 import { lintReadme } from './readme-quality.js';
 
 export { STAGE_REQUIREMENTS };
@@ -33,6 +34,7 @@ export function auditRepository(evidence, stage = 'public', preset = 'library') 
     ...auditGovernance(evidence, stage),
     ...auditArchitecture(evidence, stage, preset),
     ...auditLifecycle(evidence, stage),
+    ...auditPqc(evidence, preset),
     ...(evidence.readmeContent
       ? lintReadme(evidence.readmeContent, { rootDir: evidence.rootDir, file: evidence.readmePath || 'README.md' }).findings
       : [])

@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=pt-BR source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-Encontre comandos de início rápido que apontam para scripts ausentes no manifesto do pacote. Confira os arquivos antes de um push público e veja as mudanças propostas no README, nos workflows e nos arquivos de governança. Use o RepoKeel pela linha de comando ou com um agente de programação.
+Antes de um push público, encontre comandos de início rápido que apontam para scripts ausentes, procure dados privados nos arquivos e revise as correções pela CLI ou com um agente de programação. **Toda auditoria do repositório inclui um inventário para a migração à criptografia pós-quântica.**
 
 [Início rápido](#início-rápido) · [Adicione ao seu projeto](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ Para uma auditoria pontual, rode a CLI completa no clone do RepoKeel acima com *
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### Planeje a migração para criptografia pós-quântica
+
+Dados de tráfego capturado hoje podem continuar sensíveis por anos. Comece pelas configurações de TLS e SSH que sua equipe controla. A auditoria padrão informa quais sinais criptográficos encontrou e onde a cobertura ficou incompleta. Este comando mostra os arquivos, as linhas e os algoritmos.
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+Em um fragmento de configuração compatível de NGINX ou OpenSSH, use `pqc migrate` para visualizar uma troca de chaves híbrida. Para gravar, informe o hash do arquivo revisado. Confirme o algoritmo negociado em homologação antes da implantação. [Guia de migração e comandos de verificação](packages/repokeel/references/post-quantum.md)
 
 ### Use com um agente de programação
 

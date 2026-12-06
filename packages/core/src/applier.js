@@ -6,14 +6,20 @@
  */
 
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { constants } from 'node:fs';
 import path from 'node:path';
 import { STAGE_FILE_MATRIX } from '@repokeel/governance';
 import { isProjectLicenseName } from './project-license.js';
+import { PQC_PROFILES } from './pqc-profiles.js';
+import { PQC_PLAN_PATH } from './pqc-lifecycle.js';
+import { readCheckedBytes } from './readme-file.js';
 import { safePath } from './codemap-path.js';
 
 // The matrix also identifies governance paths in plans saved by earlier versions.
-const governancePaths = new Set(Object.values(STAGE_FILE_MATRIX).flat().map(name => name.toLowerCase()));
+const governancePaths = new Set([...Object.values(STAGE_FILE_MATRIX).flat(), PQC_PLAN_PATH].map(name => name.toLowerCase()));
+
+const starterPaths = new Set(Object.values(PQC_PROFILES).map(profile => profile.file));
 
 async function statIfPresent(file) {
   try {
@@ -95,10 +101,15 @@ async function publishPreview(files, state) {
   };
 }
 
-async function readOriginal(target) {
+async function readOriginal(target, guardedRoot) {
   const stat = await statIfPresent(target);
   if (!stat) return null;
   if (!stat.isFile()) throw new Error(`Refusing to replace a link or non-regular file: ${target}`);
+  if (guardedRoot) {
+    // Keep a replaced or concurrently growing input bounded during both precondition checks.
+    const bytes = readCheckedBytes(guardedRoot, target, 128 * 1024, true);
+    return { bytes, mode: stat.mode & 0o777, ino: stat.ino, dev: stat.dev };
+  }
   const handle = await fs.open(target, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW);
   try {
     const opened = await handle.stat();
@@ -123,7 +134,8 @@ async function writeProject(files, root, state) {
     const parent = path.dirname(target);
     await ensureDirectory(root, parent);
     const license = isProjectLicenseName(file.relativePath);
-    const keepExisting = license || governancePaths.has(file.relativePath.toLowerCase());
+    const keepExisting = license || governancePaths.has(file.relativePath.toLowerCase()) ||
+      (starterPaths.has(file.relativePath.toLowerCase()) && file.expectedSha256 === undefined);
     if (license && (await fs.readdir(root, { withFileTypes: true })).some(
       entry => (entry.isFile() || entry.isSymbolicLink()) && isProjectLicenseName(entry.name)
     )) {
@@ -131,7 +143,12 @@ async function writeProject(files, root, state) {
       continue;
     }
     // For governance, publish only by exclusive link. Never read or replace an existing target.
-    const original = keepExisting ? null : await readOriginal(target);
+    const guardedRoot = file.expectedSha256 === undefined ? undefined : root;
+    const original = keepExisting ? null : await readOriginal(target, guardedRoot);
+    if (file.expectedSha256 !== undefined && (!original ||
+        createHash('sha256').update(original.bytes).digest('hex') !== file.expectedSha256)) {
+      throw new Error('Reviewed file changed. Preview the migration again.');
+    }
     const bytes = Buffer.from(file.content);
     if (!original || !original.bytes.equals(bytes)) {
       if (original) {
@@ -152,7 +169,7 @@ async function writeProject(files, root, state) {
         await fs.writeFile(ready, bytes, { mode: original?.mode });
         if (original) {
           await fs.chmod(ready, original.mode);
-          const current = await readOriginal(target);
+          const current = await readOriginal(target, guardedRoot);
           if (!current || current.ino !== original.ino || current.dev !== original.dev || !current.bytes.equals(original.bytes)) {
             throw new Error(`Original changed during apply: ${target}`);
           }

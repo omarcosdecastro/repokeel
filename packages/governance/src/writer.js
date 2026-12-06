@@ -21,8 +21,13 @@ export function renderGovernanceFile(relativePath, info) {
       return templates.getLicenseTemplate(info);
     case '.gitignore':
       return templates.getGitignoreTemplate();
-    case 'AGENTS.md':
-      return info.agentsTemplate === 'full' ? templates.getAgentsTemplate(info) : getLeanAgentsTemplate(info);
+    case 'AGENTS.md': {
+      const instructions = info.agentsTemplate === 'full' ? templates.getAgentsTemplate(info) : getLeanAgentsTemplate(info);
+      const cryptoRule = info.pqcPlanPath
+        ? 'For changes to cryptography, follow the [migration plan](docs/pqc-migration.md).'
+        : 'When introducing public-key cryptography, review the key exchange and signing roles separately. Prefer supported hybrid key exchange and test peer compatibility.';
+      return instructions.trimEnd() + '\n\n' + cryptoRule + '\n';
+    }
     case '.github/copilot-instructions.md':
       return getCopilotInstructionsTemplate(info);
     case 'CONTRIBUTING.md':

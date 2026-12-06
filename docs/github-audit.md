@@ -60,3 +60,7 @@ The [workflow security review example](../examples/workflows/repokeel-security-r
 The workflow runs a version of the auditor pinned to a full commit in the RepoKeel repository. The auditor does not execute scripts from the proposed change. It returns three numeric outputs: `introduced`, `persisting` and `removed`. Inspect the private Git diff to locate the changes. Keep report mode while evaluating a project's existing configuration. Set `strict: 'true'` to fail on newly observed findings. Missing commits, unsupported input and incomplete reads fail the step in either mode.
 
 Check the [native rule coverage](security-reports.md#compare-committed-workflow-configurations) before making this job a required check. GitHub only provides a test merge commit where it can prepare one. Follow your repository's rules for conflicted pull requests.
+
+## Post-quantum inventory
+
+The candidate Action in this checkout reports static inventory status, file count and coverage in its job summary. Use the full CLI locally for source locations. For a pinned installation, choose a revision containing this feature. [Migration guide](../packages/repokeel/references/post-quantum.md)

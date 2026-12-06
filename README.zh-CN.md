@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=zh-CN source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-找出 README 的快速开始部分中引用了未定义脚本的命令。公开推送前检查文件，并预览 README、工作流和项目治理文件的修改。你可以在命令行运行 RepoKeel，也可以让编程智能体使用它。
+发布前，找出快速入门中引用缺失脚本的命令，检查文件是否含有私密数据，并通过 CLI 或编程智能体预览修复。**每次仓库审计都包含面向后量子密码迁移的用法清单。**
 
 [快速开始](#快速开始) · [添加到你的项目](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### 规划后量子密码迁移
+
+今天被截获的流量可能包含多年后仍然敏感的数据。先检查团队管理的 TLS 和 SSH 配置。默认审计会报告识别到的密码算法用法以及覆盖不完整之处。以下命令列出文件、行号和算法。
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+对于受支持的 NGINX 或 OpenSSH 配置片段，可以使用 `pqc migrate` 预览混合密钥交换方案。写入时需要提供已审阅文件的摘要。上线前请在预发布环境验证实际协商的算法。 [迁移指南与验证命令](packages/repokeel/references/post-quantum.md)
 
 ### 配合编程智能体使用
 
