@@ -8,26 +8,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { detectProject, auditRepository, scoreRepository, planRepository, applyPlan, runPreflight, compareArchitecture, verifyArchitectureComposition, generateRepoMap } from '@repokeel/core';
-import { REPOKEEL_GENERATOR, README_CREDIT_MODES } from '@repokeel/content';
+import { REPOKEEL_GENERATOR } from '@repokeel/content';
 import { renderInteractiveArchitectureHtml } from '@repokeel/identity';
+import { previewCommand, validPlanOptions } from './project-plan-options.js';
 import { c } from './colors.js';
 
-function validCreditOption(parsed) {
-  const count = parsed.rawArgs?.filter(arg => arg === '--credit' || arg.startsWith('--credit=')).length ?? 0;
-  if (count > 1) {
-    console.error('Specify --credit only once.');
-    return false;
-  }
-  const credit = parsed.options.credit;
-  if (parsed.flags.credit || (credit !== undefined && !README_CREDIT_MODES.includes(credit))) {
-    console.error(`--credit requires one of: ${README_CREDIT_MODES.join(', ')}.`);
-    return false;
-  }
-  return true;
-}
-
 export async function cmdInit(parsed, targetDir) {
-  if (!validCreditOption(parsed)) return 2;
+  if (!validPlanOptions(parsed)) return 2;
   const preset = parsed.options.preset || 'library';
   const stage = parsed.options.stage;
   console.log(`${c.cyan}${c.bold}RepoKeel Init${c.reset} — Bootstrapping repository`);
@@ -36,7 +23,7 @@ export async function cmdInit(parsed, targetDir) {
 
   const evidence = await detectProject(targetDir);
   const plan = planRepository(evidence, {
-    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+    preset, stage, pqcTarget: parsed.options['pqc-target'], license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
   });
   
   console.log(`\nPlanned ${c.bold}${plan.files.length}${c.reset} files for stage '${plan.stage}':`);
@@ -44,7 +31,7 @@ export async function cmdInit(parsed, targetDir) {
     console.log(`  ${c.green}+${c.reset} ${file.relativePath} ${c.gray}(${file.reason})${c.reset}`);
   }
 
-  console.log(`\n${c.yellow}Run \`repokeel apply --preview\` to stage files in .repokeel/preview or \`repokeel apply --write\` to apply directly.${c.reset}`);
+  console.log(`\n${c.yellow}Preview from the target checkout with \`${previewCommand(plan, parsed)}\`. Repeat any license, credit and agent options. Review the preview before using --write.${c.reset}`);
 }
 
 export async function cmdAudit(parsed, targetDir) {
@@ -56,7 +43,7 @@ export async function cmdAudit(parsed, targetDir) {
   const strictFailure = parsed.flags.strict && findings.some(f => f.severity === 'warning' || f.severity === 'error');
   const exitCode = strictFailure ? 1 : undefined;
   if (parsed.flags.json) {
-    console.log(JSON.stringify({ ...scorecard, generator: REPOKEEL_GENERATOR }, null, 2));
+    console.log(JSON.stringify({ ...scorecard, pqc: { status: evidence.pqc.status, coverage: evidence.pqc.coverage, observations: evidence.pqc.findings.length }, generator: REPOKEEL_GENERATOR }, null, 2));
     return exitCode;
   }
 
@@ -64,6 +51,7 @@ export async function cmdAudit(parsed, targetDir) {
   console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
   console.log(`Composite Health Score: ${scorecard.totalScore >= 80 ? c.green : scorecard.totalScore >= 50 ? c.yellow : c.red}${c.bold}${scorecard.totalScore}/100${c.reset} (Stage: ${stage.toUpperCase()})\n`);
 
+  console.log(`PQC inventory: ${evidence.pqc.status} (static, ${evidence.pqc.coverage.partial ? 'partial' : 'bounded'} coverage)\n`);
   for (const [id, layer] of Object.entries(scorecard.layers)) {
     const color = layer.score >= 80 ? c.green : layer.score >= 50 ? c.yellow : c.red;
     const bar = '█'.repeat(Math.round(layer.score / 10)) + '░'.repeat(10 - Math.round(layer.score / 10));
@@ -155,12 +143,12 @@ export async function cmdPreflight(parsed, targetDir) {
 }
 
 export async function cmdPlan(parsed, targetDir) {
-  if (!validCreditOption(parsed)) return 2;
+  if (!validPlanOptions(parsed)) return 2;
   const evidence = await detectProject(targetDir);
   const preset = parsed.options.preset || (evidence.isMonorepo ? 'monorepo' : 'library');
   const stage = parsed.options.stage;
   const plan = planRepository(evidence, {
-    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+    preset, stage, pqcTarget: parsed.options['pqc-target'], license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
   });
 
   console.log(`\n${c.cyan}${c.bold}RepoKeel Execution Plan${c.reset} — Preset: ${plan.preset} | Stage: ${plan.stage}`);
@@ -171,11 +159,11 @@ export async function cmdPlan(parsed, targetDir) {
     console.log(`    ${c.dim}${f.reason}${c.reset}`);
   }
   for (const w of plan.warnings || []) console.log(`  ${c.yellow}! ${w}${c.reset}`);
-  console.log(`\n${c.yellow}No files were modified. To apply, run \`repokeel apply --preview\` or \`repokeel apply --write\` (write keeps existing governance files and backs up anything it replaces to .repokeel/backup/).${c.reset}\n`);
+  console.log(`\n${c.yellow}Preview from the target checkout with \`${previewCommand(plan, parsed)}\`. Repeat any license, credit and agent options. Review the preview before using --write.${c.reset}`);
 }
 
 export async function cmdApply(parsed, targetDir) {
-  if (!validCreditOption(parsed)) return 2;
+  if (!validPlanOptions(parsed)) return 2;
   const isPreview = parsed.flags.preview;
   const isWrite = parsed.flags.write;
 
@@ -188,7 +176,7 @@ export async function cmdApply(parsed, targetDir) {
   const preset = parsed.options.preset || (evidence.isMonorepo ? 'monorepo' : 'library');
   const stage = parsed.options.stage;
   const plan = planRepository(evidence, {
-    preset, stage, license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
+    preset, stage, pqcTarget: parsed.options['pqc-target'], license: parsed.options.license, agents: parsed.options.agents, credit: parsed.options.credit
   });
   const result = await applyPlan(plan, { rootDir: targetDir, preview: isPreview, write: isWrite });
 

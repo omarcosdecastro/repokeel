@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-README의 빠른 시작 안내에서 정의되지 않은 패키지 스크립트를 가리키는 명령을 찾으세요. 공개 저장소에 푸시하기 전에 파일을 점검하고 README, 워크플로, 저장소 운영 규칙 파일의 변경안을 미리 확인할 수 있습니다. RepoKeel은 명령줄에서 실행하거나 코딩 에이전트와 함께 사용할 수 있습니다.
+저장소를 공개하기 전에 빠른 시작 문서에서 존재하지 않는 스크립트를 호출하는 명령을 찾고, 파일에 비공개 데이터가 있는지 확인하고, CLI나 코딩 에이전트로 수정안을 검토할 수 있습니다. **모든 저장소 감사에 양자내성암호 전환을 위한 암호 사용 현황 조사가 포함됩니다.**
 
 [빠른 시작](#빠른-시작) · [프로젝트에 추가](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ node bin/readme-check.mjs --path examples/quick-start-drift
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### 양자내성암호 전환 계획
+
+오늘 수집된 통신 데이터는 몇 년 뒤에도 민감할 수 있습니다. 팀에서 관리하는 TLS와 SSH 설정부터 살펴보세요. 기본 감사는 발견한 암호 사용 흔적과 점검 범위의 누락을 보고합니다. 파일, 줄 번호, 알고리즘을 보려면 다음 명령을 실행하세요.
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+지원되는 NGINX 또는 OpenSSH 설정 조각에서는 `pqc migrate`로 하이브리드 키 교환으로의 변경을 미리 볼 수 있습니다. 파일을 쓰려면 검토한 파일의 해시가 필요합니다. 배포 전에 스테이징 환경에서 실제로 협상된 알고리즘을 확인하세요. [전환 가이드와 검증 명령](packages/repokeel/references/post-quantum.md)
 
 ### 코딩 에이전트와 함께 사용하기
 

@@ -5,7 +5,7 @@ X/Twitter: @oMarcosdeCastro
 
 # RepoKeel
 
-Find Quick Start commands that point to missing package scripts. Check files before a public push and preview changes to the README, workflows, and governance files. Run RepoKeel from the command line or use it with a coding agent.
+Before a public push, find Quick Start commands that point to missing scripts, check files for private data, and preview fixes with the CLI or a coding agent. **Every repository audit includes a post-quantum cryptography inventory.**
 
 [Quick Start](#quick-start) · [Add to your project](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -40,6 +40,16 @@ pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
 
+### Plan a post-quantum migration
+
+Traffic captured today could still contain sensitive data years from now. Start with the TLS and SSH settings your team controls. The default audit reports which cryptographic signals it found and where coverage was incomplete. This command lists the files, lines and algorithms.
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+For a supported NGINX or OpenSSH configuration fragment, preview a hybrid key exchange with `pqc migrate`. A write requires the digest of the file you reviewed. Verify the negotiated algorithm in staging before rollout. [Migration guide and verification commands](packages/repokeel/references/post-quantum.md)
+
 ### Use with a coding agent
 
 From your project root, preview the skill files. [Choose your coding assistant](docs/project-integration.md#preview-and-install-the-project-skill), or [hand off a review to a bot](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). Add `--yes` after reviewing the preview.
@@ -57,10 +67,10 @@ You can also give an agent the [RepoKeel skill](packages/repokeel/SKILL.md) dire
 
 - [Check files before your first public push](docs/using-repokeel.md#check-files-before-a-public-push). `share check` inspects the working tree, index, and HEAD for supported private-data patterns and redacts matches. Review older commits separately.
 - [Preview repository fixes](docs/using-repokeel.md#preview-and-apply-fixes). Review proposed README, governance, and workflow files in `.repokeel/preview/`. Applying the plan preserves existing governance files and backs up files it replaces.
-- [Prepare a pull request](docs/using-repokeel.md#draft-a-pull-request). Check commit messages and draft a PR body that records which checks ran and which were skipped. Once the PR is open, [use `pr next`](docs/pr-decisions.md) to see why it’s waiting or what to do next.
+- [Prepare a pull request](docs/using-repokeel.md#draft-a-pull-request). Check commit messages and draft a PR body that records which checks ran and which were skipped. Once the PR is open, [use `pr next`](docs/pr-decisions.md) to see why it's waiting or what to do next.
 - [Run recurring audits in GitHub Actions](docs/github-audit.md). Get a job summary on pull requests or on a schedule. Start in report mode with the [pinned, read-only example workflow](examples/workflows/repokeel-audit.yml).
 
-Use GitHub’s **Star** button to save RepoKeel for your next repository review.
+Use GitHub's **Star** button to save RepoKeel for your next repository review.
 
 ### Review security changes
 

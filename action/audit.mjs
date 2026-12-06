@@ -104,9 +104,14 @@ try {
   const { detectProject } = await import('../packages/core/src/detector.js');
   const { auditRepository } = await import('../packages/core/src/auditor.js');
   const { scoreRepository } = await import('../packages/core/src/scorer.js');
-  const findings = auditRepository(await detectProject(target, { onUncheckedLink: refuse }), stage);
+  const evidence = await detectProject(target, { onUncheckedLink: refuse });
+  const findings = auditRepository(evidence, stage);
   assertAuditComplete();
   const { metrics, summary: markdown } = render(findings, scoreRepository(findings, stage).totalScore, mode, stage);
+  const { status, coverage: pqcCoverage } = evidence.pqc;
+  if (!['no-signals', 'review-needed', 'signals-found', 'inconclusive'].includes(status) ||
+      !Number.isSafeInteger(pqcCoverage.filesScanned)) throw new Error();
+  const pqcSummary = `\nPQC inventory: **${status}** · Files inspected: ${pqcCoverage.filesScanned} · Coverage: ${pqcCoverage.partial ? 'partial' : 'bounded static scan'}.\n`;
   let coverage;
   const plan = process.env['INPUT_SCANNER-COVERAGE'];
   if (plan) {
@@ -115,7 +120,7 @@ try {
   }
 
   failure = 'Could not record the audit result in the runner.';
-  fs.writeFileSync(summary, markdown + (coverage ? coverageMarkdown(coverage) : ''));
+  fs.writeFileSync(summary, markdown + pqcSummary + (coverage ? coverageMarkdown(coverage) : ''));
   const entries = { ...metrics };
   if (coverage) entries['scanner-coverage-status'] = coverage.status;
   fs.writeFileSync(output, Object.entries(entries).map(([key, value]) => key + '=' + value + '\n').join(''));

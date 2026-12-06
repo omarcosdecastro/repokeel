@@ -1,11 +1,11 @@
-<!-- repokeel:translation lang=de source=README.md source-sha256=a90415a4748eaccdfd5d6cd9e8aa9b653ec1d62efc50973ff2b6ef2a7b99a5a0 -->
+<!-- repokeel:translation lang=de source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
 # RepoKeel
 
-Finden Sie Befehle im Schnellstart, die auf fehlende Skripte im Paketmanifest verweisen. Prüfen Sie Ihre Dateien vor einem öffentlichen Push und sehen Sie sich vorgeschlagene Änderungen an der README, an Workflows und an Governance-Dateien an. Nutzen Sie RepoKeel auf der Kommandozeile oder mit einem Programmieragenten.
+Finden Sie vor der Veröffentlichung Schnellstartbefehle, die auf fehlende Skripte verweisen, prüfen Sie Dateien auf private Daten und sehen Sie sich Korrekturen per CLI oder mit einem Coding-Agenten an. **Jedes Repository-Audit enthält eine Bestandsaufnahme für die Migration zur Post-Quanten-Kryptografie.**
 
 [Schnellstart](#schnellstart) · [Zum Projekt hinzufügen](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
 
@@ -39,6 +39,16 @@ Für ein einzelnes Audit führen Sie die vollständige CLI mit **pnpm 10.33.0** 
 pnpm install --frozen-lockfile
 pnpm repokeel audit --path ../my-project
 ```
+
+### Migration zur Post-Quanten-Kryptografie planen
+
+Heute aufgezeichneter Datenverkehr kann noch Jahre später sensible Informationen enthalten. Beginnen Sie mit den TLS- und SSH-Einstellungen, die Ihr Team verwaltet. Das Audit zeigt erkannte kryptografische Verfahren und Lücken in der Prüfung. Dateien, Zeilen und Algorithmen zeigt dieser Befehl.
+
+```sh
+pnpm repokeel pqc check --path ../my-project
+```
+
+Für unterstützte NGINX- oder OpenSSH-Konfigurationsfragmente zeigt `pqc migrate` eine Umstellung auf hybriden Schlüsselaustausch an. Zum Schreiben ist der Hash der geprüften Datei erforderlich. Prüfen Sie den ausgehandelten Algorithmus vor dem Rollout in der Staging-Umgebung. [Migrationsleitfaden und Prüfbefehle](packages/repokeel/references/post-quantum.md)
 
 ### Mit einem Programmieragenten arbeiten
 

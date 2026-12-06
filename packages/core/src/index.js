@@ -7,6 +7,8 @@
 
 export * from './types.js';
 export * from './detector.js';
+export { PQC_PROFILES } from './pqc-profiles.js';
+export { inspectPqc } from './pqc-inventory.js';
 export { isProjectLicenseName } from './project-license.js';
 export { inlineMarkdownLinks } from './markdown-links.js';
 export * from './auditor.js';

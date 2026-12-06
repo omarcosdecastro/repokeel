@@ -10,6 +10,7 @@ import { c } from './colors.js';
 import { cmdInit, cmdAudit, cmdScore, cmdPreflight, cmdPlan, cmdApply, cmdCompare, cmdMap } from './commands-project.js';
 import { cmdIdentity, cmdDocs, cmdGeo } from './commands-identity.js';
 import { cmdGithub, cmdSkill, cmdI18n, cmdLaunch } from './commands-lifecycle.js';
+import { cmdPqc } from './commands-pqc.js';
 import { cmdSecurity } from './commands-security.js';
 import { cmdIntegrate } from './commands-integrate.js';
 import { cmdGate } from './commands-gate.js';
@@ -76,6 +77,7 @@ export function parseArgs(args) {
  * @param {string[]} argv 
  */
 export async function runCli(argv) {
+  if (argv[0] === 'pqc') return cmdPqc(argv.slice(1));
   if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
   if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
   const parsed = parseArgs(argv);
@@ -188,7 +190,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}map${c.reset} [--write] [--out <file>]        Generate grounded Repo Map (Start Here, Main Flow, Ignore First)
   ${c.cyan}compare arch <base> <head>${c.reset}         Compare architecture models for drift, topology & scope
   ${c.cyan}launch${c.reset} [--write]                    Generate multi-channel launch playbook & distribution guide
-  ${c.cyan}plan${c.reset} [--preset <p>] [--stage <s>]   Inspect planned changes without writing to disk
+  ${c.cyan}plan${c.reset} [--preset <p>] [--stage <s>]   Inspect changes; --pqc-target nginx|openssh adds a staging fragment
   ${c.cyan}apply${c.reset} --preview | --write           Apply planned changes (preview stages in .repokeel/preview)
   ${c.cyan}identity${c.reset} [--out <dir>]              Generate deterministic SVG assets (hero, proof-strip)
   ${c.cyan}docs sync${c.reset} [--write]                 Extract bloated sections from README to docs/
@@ -204,6 +206,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}agents inventory [--json]${c.reset}          List instruction and documentation paths, roles and sizes (read-only)
   ${c.cyan}supply check${c.reset}                       Actions pinned to SHAs, no curl | sh, no movable raw URLs, no unpinned npx, no invisible characters
   ${c.cyan}geo check${c.reset}                          llms.txt follows llmstxt.org (H1, summary, link-only H2 sections)
+  ${c.cyan}pqc check | migrate | prioritize${c.reset}  Inspect crypto use, preview a migration or rank recorded observations
   ${c.cyan}security review${c.reset} --base SHA --head SHA [--strict]  Compare committed GitHub Actions bindings offline
   ${c.cyan}security coverage${c.reset} --file PLAN [--path DIR] [--json]  Verify local scanner coverage evidence
   ${c.cyan}security summarize${c.reset} --file REPORT [--baseline FILE | --candidate-digests] [--json]  Summarize local SARIF 2.1.0 records offline
