@@ -7,6 +7,8 @@ pnpm repokeel pr next --pr 123 --json
 pnpm repokeel pr next --input pr.json --json
 ```
 
+Before making a change on GitHub based on a saved snapshot, rerun `pr next --pr` for the same pull request. A saved `fix-ci` recommendation can become `ready` when CI passes or `stop` when the pull request closes or merges.
+
 The local Python fallback reads the same rules. It takes an existing snapshot. To collect all the fields it needs, use the command in the [PR follow-up reference](../packages/repokeel/references/pr-follow-up-loop.md).
 
 `wait` covers checks still running, a required review or an incomplete snapshot. Read the rule and explanation to distinguish those cases. Fetch a fresh snapshot when GitHub reports an unknown merge state. An explicit empty check list shows that the snapshot contains no checks. A missing or null list leaves check status unknown. `ready` means the follow-up loop found no item to address. Follow the repository's approval and merge rules.
