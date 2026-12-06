@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/lifecycle",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "RepoKeel Lifecycle — GitHub Actions workflows, Renovate configuration, and Changesets integration",
   "type": "module",
   "main": "./src/index.js",

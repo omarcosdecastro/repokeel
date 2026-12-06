@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/cli",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "RepoKeel CLI — Command-line interface for the Repository Operating System",
   "type": "module",
   "bin": {

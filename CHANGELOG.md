@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.1
+
+- The PR decisions guide tells maintainers to rerun `pr next --pr` before making a change on GitHub based on saved advice. (#27)
+
 ## 0.6.0
 
 - The CLI and GitHub Action audit cryptographic configuration and public-key API signals by default. The Action job summary reports inventory status, files inspected and scan coverage. (#25)
