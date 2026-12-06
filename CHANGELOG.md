@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Audit cryptographic configuration and public-key API signals by default. Plan post-quantum migration for applicable projects and preview or apply a reviewed hybrid TLS or SSH fragment with `pqc migrate`. Use `pqc prioritize` to triage privately supplied asset observations.
+## 0.6.0
+
+- The CLI and GitHub Action audit cryptographic configuration and public-key API signals by default. The Action job summary reports inventory status, files inspected and scan coverage. (#25)
+- Plan a post-quantum migration for applicable projects. Use `pqc migrate` to preview or apply a reviewed hybrid TLS or SSH fragment. Use `pqc prioritize` to triage privately supplied asset observations. (#25)
 
 ## 0.5.1
 
