@@ -155,6 +155,8 @@ The summary shows `status: reported` and zero result records. Change `true` to `
 3. Review a proposed correction on its own diff. Run the relevant project checks on the exact commit. Record any checks that were skipped.
 4. Use the project's private reporting route for sensitive evidence. Before a public push, use [the sharing check](using-repokeel.md#check-files-before-a-public-push). It inspects working files, the Git index and HEAD. It warns about SARIF filenames and artifacts under recognized timestamped Claude Security report directories. Ignored, untracked files are outside this inventory. Custom report names and older commits need separate review.
 
+Cloudflare's security-audit-skill stores its reports outside the audited repository by default. The sharing check warns when a selected Git path contains a file under `security-audit-skill/<target>/run-<N>/`. The warning gives the count and snapshot sources and omits report paths and text. [Cloudflare's documented output layout](https://github.com/cloudflare/security-audit-skill/blob/c1c8a8c1471069fb0e188eeaff69b8e8db6564a8/skills/security-audit/SKILL.md#L51)
+
 Claude Security documents a separate triage step for existing SARIF reports and recommends reviewing rejected findings. An empirical study of project-scale detection found both missed issues and false positives in the tools and projects evaluated. These observations motivate human review of ambiguous cases. [Anthropic documentation](https://code.claude.com/docs/en/claude-security) · [Project-scale study](https://arxiv.org/abs/2601.19239)
 
 ## Record scanner coverage

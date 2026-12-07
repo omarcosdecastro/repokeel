@@ -16,9 +16,12 @@ const PRIVATE_FILE = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|
 // Claude Security documents timestamped result folders, including diagnostics and patches.
 // Match components, not generic report/patch names or mentions in file contents.
 const SCAN_DIRECTORY = /^CLAUDE-SECURITY-(?:\d{8}(?:[-_T]?\d{6})?|\d{4}-\d{2}-\d{2}(?:[T_-]\d{2}[-_:]?\d{2}[-_:]?\d{2})?)(?:\.\d+)?Z?$/i;
+const CLOUDFLARE_SCAN_DIRECTORY = /(?:^|\/)security-audit-skill\/[^/]+\/run-\d+\//i;
 const COMMON_COMPONENT = /^(?:docs?|reports?|fixtures?|tests?|examples?|artifacts?|results?|patches?|diagnostics?)$/i;
 function rawSecurityArtifact(rel) {
-  return /\.sarif(?:\.json)?(?:\.gz)?$/i.test(rel) || rel.split('/').slice(0, -1).some(part => SCAN_DIRECTORY.test(part));
+  return /\.sarif(?:\.json)?(?:\.gz)?$/i.test(rel) ||
+    CLOUDFLARE_SCAN_DIRECTORY.test(rel) ||
+    rel.split('/').slice(0, -1).some(part => SCAN_DIRECTORY.test(part));
 }
 
 function concealArtifactPath(rel, redactions) {
