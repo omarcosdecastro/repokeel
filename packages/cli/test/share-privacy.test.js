@@ -266,6 +266,49 @@ test('share leaves generic documentation, patch names, report mentions and ignor
   assert.ok(!run().find('SHARE_RAW_SECURITY_REPORT'));
 });
 
+test('share keeps copied Cloudflare security audit reports private', t => {
+  const { root, git, put, run } = fixture(t);
+  put('.gitignore', 'ignored/\n');
+  for (const rel of [
+    'docs/findings.json', 'docs/REPORT.md',
+    'security-audit-skill-guide/demo/run-1/REPORT.md',
+    'security-audit-skill/demo/run-1-notes/REPORT.md',
+    'security-audit-skill/demo/run-1',
+    'ignored/security-audit-skill/demo/run-1/REPORT.md'
+  ]) put(rel, 'synthetic control');
+  const clean = run(['--strict']);
+  assert.equal(clean.status, 0);
+
+  const folder = 'copied/security-audit-skill/synthetic-private-target/run-12';
+  const report = folder + '/REPORT.md';
+  const details = folder + '/agents/synthetic-reviewer/artifacts/private-details.json';
+  const marker = 'synthetic-private-report-dependency';
+  const ledger = 'security-audit-skill/another-synthetic-target/run-1/coverage-ledger.json';
+  put(report, '\x60npx ' + marker + '\x60');
+  put(details, '{');
+  put(ledger, '');
+  git('add', details);
+
+  const json = run(['--strict']);
+  const warning = json.find('SHARE_RAW_SECURITY_REPORT');
+  assert.equal(warning?.severity, 'warning');
+  assert.match(warning.message, /^3 path\(s\)\. Sources: (index, working tree|working tree, index)\./);
+  assert.equal(json.status, 1);
+  const validator = json.find('SC_NPX_UNPINNED');
+  assert.equal(validator?.evidencePath, '.');
+  assert.equal(validator.message, 'Details are private.');
+
+  const human = spawnSync(process.execPath, [bin, 'share', 'check', '--strict'], { cwd: root, encoding: 'utf8' });
+  assert.equal(human.status, 1);
+  assert.ok(human.stdout.includes('SHARE_RAW_SECURITY_REPORT'));
+  assert.ok(human.stdout.includes('SC_NPX_UNPINNED'));
+  for (const output of [json, human]) {
+    for (const privateText of [report, details, ledger, 'synthetic-private-target', 'synthetic-reviewer', 'private-details.json', marker]) {
+      assert.ok(!(output.stdout + output.stderr).includes(privateText), privateText);
+    }
+  }
+});
+
 test('share checks raw artifacts retained only in HEAD and index and force-added ignored fixtures', t => {
   const { root, git, put, run } = fixture(t);
   put('head-only.sarif', 'synthetic HEAD');
