@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.2
+
+- The CLI's `share check` flags files copied into the repository under the numbered run path documented by Cloudflare's `security-audit-skill`. It omits file names and contents from these findings. (#29)
+
 ## 0.6.1
 
 - The PR decisions guide tells maintainers to rerun `pr next --pr` before making a change on GitHub based on saved advice. (#27)
