@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/presets",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "RepoKeel Presets — Configuration blueprints: seed, library, app, monorepo, profile, docs",
   "type": "module",
   "main": "./src/index.js",
