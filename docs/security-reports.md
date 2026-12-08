@@ -159,6 +159,16 @@ Cloudflare's security-audit-skill stores its reports outside the audited reposit
 
 Claude Security documents a separate triage step for existing SARIF reports and recommends reviewing rejected findings. An empirical study of project-scale detection found both missed issues and false positives in the tools and projects evaluated. These observations motivate human review of ambiguous cases. [Anthropic documentation](https://code.claude.com/docs/en/claude-security) · [Project-scale study](https://arxiv.org/abs/2601.19239)
 
+## Review access to individual records
+
+A `compared` workflow result describes workflow configuration. A `reported` SARIF summary describes the scanner records supplied to RepoKeel. For applications with private or team records, review object-level authorization in the application code.
+
+1. For each changed operation, identify how the server establishes the caller’s identity, which permission the action requires, and whether it applies to the specific record. Check the record’s workspace scope and any documented policy for shared records or administrator access.
+2. Trace the decision to the handler, query or backing policy that enforces it.
+3. Use the project’s test suite with synthetic callers and records. Verify that permitted operations succeed and denied operations leave data undisclosed and unchanged.
+
+Keep the reviewed commit, enforcement locations, policy references, and test cases and outcomes in the private review record. Mark unresolved paths as unverified. [OWASP prevention guidance](https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/#how-to-prevent)
+
 ## Record scanner coverage
 
 Use a coverage plan when a pipeline expects one or more scanners. The trusted caller defines the expected scanners and records their outcomes. Run the reader against an existing private directory.
