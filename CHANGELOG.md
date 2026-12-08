@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.6.3
+
+- The security reports guide explains how to trace object-level permissions for application records and verify allowed and denied operations with synthetic test cases. (#31)
+
 ## 0.6.2
 
 - The CLI's `share check` flags files copied into the repository under the numbered run path documented by Cloudflare's `security-audit-skill`. It omits file names and contents from these findings. (#29)
