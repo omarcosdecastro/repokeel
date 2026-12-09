@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The CLI's `share push-check` checks the literal arguments, effective destination and local commit history for one GitHub HTTPS branch push. It reports a verdict without printing paths, URLs or refs.
+
 ## 0.6.3
 
 - The security reports guide explains how to trace object-level permissions for application records and verify allowed and denied operations with synthetic test cases. (#31)
