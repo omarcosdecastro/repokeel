@@ -72,17 +72,18 @@ pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
 
 Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. For earlier commits, see [Check unpublished commits](#check-unpublished-commits). Git submodules also need a separate scan. A recorded submodule makes the parent scan incomplete and causes `--strict` to fail.
 
-For a scanner report, follow the [private security report review guide](security-reports.md).
+Before sending a branch to GitHub, use [`share push-check`](../packages/repokeel/references/shareable-repo.md#verify-a-push-plan). It checks one exact Git command, push destination and commit offline. Confirm authorization separately. For scanner reports, follow the [private security report review guide](security-reports.md).
 
 ### Check unpublished commits
 
-Use this optional redacted Gitleaks check in a trusted full clone of a branch with an already published ancestor. Set `REPO` as above. Set `PUBLISHED_BASE` to a reviewed published ancestor and `REVIEWED_GITLEAKS_CONFIG` to the absolute path to a rules file you control and have reviewed. To include the built-in rules, set `useDefault = true` in the config's `[extend]` section.
+Use this optional redacted Gitleaks check in a trusted full clone of a branch with an already published ancestor. Set `REPO` as above. Set `PUBLISHED_BASE` to a reviewed published ancestor and `PUSH_COMMIT` to the approved full commit ID. Set `REVIEWED_GITLEAKS_CONFIG` to the absolute path of a rules file you control and have reviewed. To include the built-in rules, set `useDefault = true` in the config's `[extend]` section.
 
 ```sh
 (
   test "$(git -C "${REPO:?}" rev-parse --is-shallow-repository)" = false &&
   base=$(git -C "$REPO" rev-parse --verify --end-of-options "${PUBLISHED_BASE:?}^{commit}") &&
-  head=$(git -C "$REPO" rev-parse --verify 'HEAD^{commit}') &&
+  head=$(git -C "$REPO" rev-parse --verify --end-of-options "${PUSH_COMMIT:?}^{commit}") &&
+  test "$head" = "$PUSH_COMMIT" &&
   git -C "$REPO" merge-base --is-ancestor "$base" "$head" &&
   git_dir=$(git -C "$REPO" rev-parse --absolute-git-dir) &&
   gitleaks git --config "${REVIEWED_GITLEAKS_CONFIG:?}" --redact=100 \
@@ -91,7 +92,7 @@ Use this optional redacted Gitleaks check in a trusted full clone of a branch wi
 )
 ```
 
-Git selects the commits reachable from `HEAD` that are outside the published base's history. Gitleaks scans their patches. Using the Git metadata directory keeps working-tree ignore rules outside the scan.
+Git selects the commits reachable from `PUSH_COMMIT` that are outside the published base's history. Gitleaks scans their patches. Using the Git metadata directory keeps working-tree ignore rules outside the scan.
 
 Keep diagnostics private and investigate any nonzero exit status. If you find a real exposed credential, revoke or rotate it before considering a history rewrite. [GitHub guidance for removing sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)
 
@@ -139,7 +140,17 @@ To check messages as Git records them, preview `pnpm repokeel commit hook --prev
 
 > Draft a PR for my branch in /path/to/my-project. Use the actual diff and the checks you ran. Mark skipped checks. Ask before you push or open the PR.
 
-This example assumes a feature branch with committed README changes and `main` as its base. Run the check on the branch you plan to publish. For other changes, run the project's relevant check and supply its command and outcome.
+This Bash example uses a feature branch in the same GitHub.com repository as its `main` base. Set `REPO`, `PUSH_REMOTE`, `PUSH_URL`, `PUSH_COMMIT` and `PUSH_REF` from the [reviewed push plan](../packages/repokeel/references/shareable-repo.md#verify-a-push-plan). The example assumes committed README changes. For other changes, run the project's relevant check and supply its command and outcome.
+
+Confirm that the local checkout is clean and its HEAD is the approved `PUSH_COMMIT` before drafting.
+
+```bash
+test "$(git -C "${REPO:?}" rev-parse --verify HEAD)" = "${PUSH_COMMIT:?}" &&
+  worktree_status=$(git -C "$REPO" status --porcelain) &&
+  test -z "$worktree_status"
+```
+
+Continue when the local check succeeds. These commands prepare a draft in a local temporary file.
 
 ```bash
 BASE=main
@@ -165,14 +176,38 @@ pnpm repokeel pr format --path "${REPO:?}" --base "$BASE" \
 
 Adjust the summary, reason and diagram to match your diff. Use `--evidence` for actual output and `--limitations` for gaps. If a check did not run, report `not-run` or `skipped`. The formatter checks the draft for private session links before displaying or saving it.
 
-After review, confirm the feature branch and `origin` are the ones you want to publish. Push the branch with Git and open the draft with an authenticated GitHub CLI. These steps need permission to write to the target repository.
+Check the commit messages through the approved commit and check the draft body locally.
 
 ```bash
 test -s "${BODY:?}" &&
-  pnpm repokeel commit check --path "${REPO:?}" --range "$BASE..HEAD" &&
-  pnpm repokeel pr check --path "${REPO:?}" --body-file "${BODY:?}" &&
-  git -C "${REPO:?}" push -u origin HEAD &&
-  (cd "${REPO:?}" && gh pr create --draft --base "$BASE" --body-file "${BODY:?}")
+  pnpm repokeel commit check --path "${REPO:?}" --range "${BASE:?}..${PUSH_COMMIT:?}" &&
+  pnpm repokeel pr check --path "$REPO" --body-file "$BODY"
+```
+
+Run the [push plan check](../packages/repokeel/references/shareable-repo.md#verify-a-push-plan) on the exact Bash `push_argv` array defined there. After the local checks pass, the result is `match`, and you have push authorization, run that same array in the same shell.
+
+```bash
+"${push_argv[@]}"
+```
+
+After the push succeeds, set `PR_REPO` to the reviewed `owner/name` from `PUSH_URL`. Use the authenticated GitHub CLI to read the published branch SHA. Run the final command only after this check succeeds and you have separate authorization to open the PR.
+
+```bash
+test -n "${PR_REPO:-}" &&
+  published_sha=$(gh api graphql --hostname github.com \
+    -f query='query($owner: String!, $name: String!, $ref: String!) {
+      repository(owner: $owner, name: $name) { ref(qualifiedName: $ref) { target { oid } } }
+    }' \
+    -f owner="${PR_REPO%/*}" -f name="${PR_REPO#*/}" -f ref="${PUSH_REF:?}" \
+    --jq '.data.repository.ref.target.oid') &&
+  test "$published_sha" = "${PUSH_COMMIT:?}"
+```
+
+Pass the reviewed repository and branch explicitly. `--head` skips the GitHub CLI's implicit push or fork step. [GitHub CLI `gh pr create` reference](https://cli.github.com/manual/gh_pr_create)
+
+```bash
+gh pr create --repo "github.com/${PR_REPO:?}" --draft --base "${BASE:?}" \
+  --head "${PUSH_REF#refs/heads/}" --body-file "${BODY:?}"
 ```
 
 For an existing PR, use `pnpm repokeel pr check --pr 123 --repo owner/name` to check its description. Use `pnpm repokeel pr next --path "${REPO:?}" --pr 123` to print one next action. Use the [PR decision guide](pr-decisions.md) to inspect a rule, replay a snapshot, or compare recommendations with human reviews. A human with write access must approve an agent-authored PR before merge.

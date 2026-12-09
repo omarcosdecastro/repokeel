@@ -22,6 +22,7 @@ import { cmdCommit, cmdReadme } from './commands-commit.js';
 import { cmdGithubCheck, cmdContrib } from './commands-github.js';
 import { cmdBrief } from './commands-brief.js';
 import { cmdAgents, cmdSupply, cmdShare } from './commands-share.js';
+import { cmdPushCheck } from './commands-push-plan.js';
 
 /**
  * Parses CLI arguments into an options object.
@@ -80,6 +81,7 @@ export async function runCli(argv) {
   if (argv[0] === 'pqc') return cmdPqc(argv.slice(1));
   if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
   if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
+  if (argv[0] === 'share' && argv[1] === 'push-check') return cmdPushCheck(argv.slice(2));
   const parsed = parseArgs(argv);
   parsed.rawArgs = argv.slice(1);
   if (parsed.command === 'integrate') return cmdIntegrate(parsed.rawArgs);
@@ -211,6 +213,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}security coverage${c.reset} --file PLAN [--path DIR] [--json]  Verify local scanner coverage evidence
   ${c.cyan}security summarize${c.reset} --file REPORT [--baseline FILE | --candidate-digests] [--json]  Summarize local SARIF 2.1.0 records offline
   ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
+  ${c.cyan}share push-check${c.reset} --help           Check a literal Git push plan against local evidence
   ${c.cyan}brief${c.reset} [--write] [--no-gh] | check      Daily brief: at most 3 priorities from git and GitHub state
   ${c.cyan}skill install${c.reset} [--scope project]     Preview personal links or project entries (see skill install --help)
   ${c.cyan}gate status | enable | disable | pass | check${c.reset}  Verification stop gate & comprehension gate

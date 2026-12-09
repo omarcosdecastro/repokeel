@@ -102,7 +102,7 @@ export function cmdSupply(parsed, targetDir) {
 
 export async function cmdShare(parsed, targetDir) {
   if (parsed.subcommand !== 'check') {
-    console.log('Usage: repokeel share check [--strict] [--json]   (read-only check before the first git push)');
+    console.log('Usage: repokeel share check [--strict] [--json]   (read-only check before the first git push)\n       repokeel share push-check --help');
     return parsed.subcommand ? 2 : 0;
   }
   const gitRoot = runGit(['rev-parse', '--show-toplevel'], targetDir);

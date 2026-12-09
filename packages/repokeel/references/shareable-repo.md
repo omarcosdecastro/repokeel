@@ -10,7 +10,7 @@ Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 
 Checked on 2026-11-29 against `github/docs` at commit `6dd875c27b0a1262bb71679e979059c80ff8de72` and the
-llmstxt.org spec. `repokeel share check` runs every rule below that a program can check.
+llmstxt.org spec.
 
 ## Layout
 
@@ -142,7 +142,31 @@ is a dash, a Markdown link, then optional `: notes`. A section named `Optional` 
    Keep lists outside published files. Each list must be UTF-8 text of at most 1 MiB.
    Matching ignores case, blank lines, comments starting with `#`, and terms shorter than three characters.
 4. Commits use the GitHub no-reply e-mail when the author's address is private.
-5. The user runs, or approves, `gh repo create` and `git push`.
+5. Confirm the destination, visibility and scope before repository creation. Review the files and history of the exact commit before sending it.
+
+## Verify a push plan
+
+Use `share push-check` for a single branch update to a named GitHub.com HTTPS remote. Confirm the checkout, URL, branch ref and full commit with the person authorizing the push. Review the complete reachable history, including files that were deleted from the latest tree. When the branch has a reviewed published ancestor, use the same commit in [the unpublished-history check](../../../docs/using-repokeel.md#check-unpublished-commits).
+
+Run this Bash example from the RepoKeel checkout. Set `REPO` to the physical, absolute path of the target checkout root. Set `PUSH_REMOTE`, `PUSH_URL`, `PUSH_COMMIT` and `PUSH_REF` from the reviewed plan. The URL has no credentials or query string. The ref starts with `refs/heads/`.
+
+```bash
+push_argv=(git -C "${REPO:?}" push --no-follow-tags --recurse-submodules=no
+  -- "${PUSH_REMOTE:?}" "${PUSH_COMMIT:?}^{commit}:${PUSH_REF:?}")
+node packages/cli/bin/repokeel.js share push-check --path "$REPO" \
+  --remote "$PUSH_REMOTE" --expect-url "${PUSH_URL:?}" \
+  --expect-commit "$PUSH_COMMIT" --expect-ref "$PUSH_REF" --json -- "${push_argv[@]}"
+```
+
+| Verdict | Exit | Evidence |
+| --- | --- | --- |
+| `match` | 0 | The literal arguments matched. Git resolved one matching push URL and found the commit's reachable objects locally. |
+| `blocked` | 1 | The input, destination or effective settings fell outside the supported scope. |
+| `inconclusive` | 2 | RepoKeel lacked complete local Git evidence. |
+
+Proceed only after `match` and separate authorization for the action. The `planSha256` identifies the checked URL and arguments. Rerun the check if the checkout, arguments, Git executable, environment or effective config changes.
+
+Git resolves the effective push URL, including rewrites and configured push URLs. The check reads local config and objects. Review hooks, credential helpers, Git LFS, server redirects, account permissions and branch rules separately. An SSH or enterprise remote, a tag push or a tool that selects its own push arguments needs its own review. Keep the receipt private. [Git remote reference](https://git-scm.com/docs/git-remote#get-url) · [Git push reference](https://git-scm.com/docs/git-push)
 
 ## Limits
 
