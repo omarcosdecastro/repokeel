@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- `share check` now checks initialized first-level Git submodules at the recorded commit. Missing, divergent and unsupported checkouts still fail `--strict`.
+## 0.8.0
+
+- `share check` now checks initialized first-level Git submodules at the recorded commit. Missing, divergent and unsupported checkouts still fail `--strict`. (#36)
 
 ## 0.7.0
 
