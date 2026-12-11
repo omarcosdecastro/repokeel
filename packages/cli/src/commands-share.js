@@ -15,8 +15,9 @@ import { lintAgentsMd, lintCopilotInstructions, lintSkillMd } from '@repokeel/go
 import { scanSupplyChain, runGit } from '@repokeel/lifecycle';
 import { report } from './report.js';
 import { c } from './colors.js';
-import { inventoryError, listError, loadPrivateTerms, privacyFindings, publicFindings } from './share-privacy.js';
+import { childPrivateTerms, inventoryError, listError, loadPrivateTerms, privacyFindings, publicFindings } from './share-privacy.js';
 import { inventory, localEntryExists, workingText as read } from './share-snapshots.js';
+import { inspectSubmodules } from './share-submodules.js';
 import { skillResourceFindings } from './skill-resources.js';
 import { agentSelection, cmdAgentInventory, fallbackPaths, isSkill } from './agent-inventory.js';
 export { loadPrivateTerms } from './share-privacy.js';
@@ -120,7 +121,22 @@ export async function cmdShare(parsed, targetDir) {
     return report(parsed, 'Share Check', [inventoryError()]);
   }
   const redactions = new Set(terms.terms);
-  const findings = privacyFindings(root, snapshots, terms, redactions);
+  const findings = [];
+  if (snapshots) inspectSubmodules(root, snapshots, (checkout, files, child) => {
+    const local = childPrivateTerms(child.dir);
+    for (const term of local.terms) redactions.add(term);
+    if (local.invalid) {
+      findings.push({ ...listError(), evidencePath: child.prefix });
+      return;
+    }
+    const combined = { terms: [...terms.terms, ...local.terms], used: [...terms.used, ...local.used] };
+    const selected = new Set([...files].filter(([, item]) => item.working).map(([name]) => name));
+    const readFile = rel => selected.has(rel) ? read(checkout, rel) : null;
+    const nested = privacyFindings(checkout, files, combined, redactions, child);
+    nested.push(...workingFindings(checkout, selected, readFile));
+    for (const f of nested) findings.push({ ...f, evidencePath: path.posix.join(child.prefix, f.evidencePath || '.') });
+  });
+  findings.push(...privacyFindings(root, snapshots, terms, redactions));
   const selected = snapshots && new Set(names);
   const readFile = rel => !selected || selected.has(rel) ? read(root, rel) : null;
   const readmes = {};
@@ -136,7 +152,13 @@ export async function cmdShare(parsed, targetDir) {
   if (!names.some(name => isProjectLicenseName(name) && readFile(name) != null)) {
     findings.push({ id: 'SHARE_NO_LICENSE', layer: 'governance', severity: 'warning', title: 'No license', message: 'Without a license nobody may legally reuse the code.', fixHint: 'Choose one at https://choosealicense.com, then add LICENSE (repokeel apply --write --license MIT for MIT).', evidencePath: 'LICENSE' });
   }
-  const files = snapshots ? names : undefined;
+  findings.push(...workingFindings(root, selected, readFile), ...lintTranslations(readmes));
+  return report(parsed, 'Share Check', publicFindings(findings, [...redactions]));
+}
+
+function workingFindings(root, selected, readFile) {
+  const findings = [];
+  const files = selected ? [...selected] : undefined;
   const supply = scanSupplyChain(root, { files, readText: readFile });
   if (supply.truncated) {
     findings.push({ id: 'SHARE_SUPPLY_INCOMPLETE', layer: 'lifecycle', severity: 'warning', title: 'Supply-chain scan reached its limit',
@@ -144,6 +166,6 @@ export async function cmdShare(parsed, targetDir) {
   }
   const { paths, incomplete } = selected ? { paths: selected } : fallbackPaths(root);
   if (incomplete) findings.push(AGENTS_INVENTORY_INCOMPLETE);
-  findings.push(...agentFindings(root, paths, { selected, readFile }), ...llmsFindings(root, readFile), ...supply.findings, ...lintTranslations(readmes));
-  return report(parsed, 'Share Check', publicFindings(findings, [...redactions]));
+  findings.push(...agentFindings(root, paths, { selected, readFile }), ...llmsFindings(root, readFile), ...supply.findings);
+  return findings;
 }

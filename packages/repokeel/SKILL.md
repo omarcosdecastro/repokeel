@@ -6,7 +6,7 @@ compatibility: "Codex GUI, OpenCode, Antigravity, Claude Code, Gemini CLI, Curso
 metadata:
   author: "Marcos de Castro"
   x_twitter: "@oMarcosdeCastro"
-  version: "0.7.0"
+  version: "0.8.0"
   category: "repository-governance"
   invocation_mode: "model"
 ---

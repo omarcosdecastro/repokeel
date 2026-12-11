@@ -69,11 +69,9 @@ function finding(id, severity, title, message, fixHint, evidencePath = '.', line
 }
 
 export function loadPrivateTerms(root, parsed, optionBase = root) {
-  const terms = new Set();
   const sources = new Map();
-  const used = [];
   const arg = parsed.options?.['private-terms'];
-  let invalid = Boolean(parsed.flags?.['private-terms'] || (arg != null && !arg.trim()));
+  const invalid = Boolean(parsed.flags?.['private-terms'] || (arg != null && !arg.trim()));
   if (arg?.trim()) sources.set(path.resolve(optionBase, arg), true);
   for (const flag of ['--git-common-dir', '--git-dir']) {
     const dir = runGit(['rev-parse', flag], root);
@@ -88,6 +86,17 @@ export function loadPrivateTerms(root, parsed, optionBase = root) {
     const file = path.resolve(config, 'repokeel', 'private-terms.txt');
     if (!sources.has(file)) sources.set(file, false);
   }
+  return readPrivateTerms(root, sources, invalid);
+}
+
+export function childPrivateTerms(dir) {
+  const file = path.join(dir, 'info', 'repokeel-private-terms');
+  return readPrivateTerms(dir, [[file, false]], false);
+}
+
+function readPrivateTerms(root, sources, invalid) {
+  const terms = new Set();
+  const used = [];
   for (const [file, required] of sources) {
     try {
       const rel = path.relative(root, file).split(path.sep).join('/');
@@ -118,7 +127,7 @@ export function inventoryError() {
     'The repository snapshot scan was incomplete.', 'Check Git access and the index, then rerun this check.');
 }
 
-export function privacyFindings(root, snapshots, { terms, used }, redactions) {
+export function privacyFindings(root, snapshots, { terms, used }, redactions, child) {
   if (!snapshots) return [finding('SHARE_NO_GIT', 'error', 'No Git inventory', 'Git could not identify the repository work tree.',
     'Run this check inside an initialized Git work tree.')];
   const lowered = terms.map(t => t.toLowerCase());
@@ -137,8 +146,9 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
   }
   try {
     visitSnapshots(root, snapshots, (rel, source, file) => {
-      if (rawSecurityArtifact(rel)) {
-        concealArtifactPath(rel, redactions);
+      const qualified = child ? child.prefix + '/' + rel : rel;
+      if (rawSecurityArtifact(qualified)) {
+        concealArtifactPath(qualified, redactions);
         // Content scans deduplicate identical blobs. Source membership comes from the inventory.
         const stored = snapshots.get(rel).snapshots;
         if (stored.length || file.present) rawPaths.add(rel);
@@ -146,11 +156,12 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
         if (source === 'working tree' && file.present) rawSources.add(source);
       }
       if (privateFiles.has(rel)) { hit('SHARE_PRIVATE_TERMS_TRACKED', rel, source); return; }
-      if (PRIVATE_STATE.test(rel) || (PRIVATE_FILE.test(rel) && !/\.env\.example$/i.test(rel))) hit('SHARE_PRIVATE_FILE', rel, source);
-      const privateName = hasTerm(rel);
+      if (PRIVATE_STATE.test(qualified) || (PRIVATE_FILE.test(qualified) && !/\.env\.example$/i.test(rel))) hit('SHARE_PRIVATE_FILE', rel, source);
+      const privateName = hasTerm(qualified);
       if (privateName) hit('SHARE_PRIVATE_TERM', rel, source);
-      if (credentialMatch(rel, redactions)) hit('SHARE_SECRET', rel, source);
-      if (LOCAL_PATH.test(rel)) hit('SHARE_LOCAL_PATH', rel, source);
+      if (credentialMatch(qualified, redactions)) hit('SHARE_SECRET', rel, source);
+      if (LOCAL_PATH.test(qualified)) hit('SHARE_LOCAL_PATH', rel, source);
+      if (file.gitlink) return;
       const format = !file.link && binaryFormat(rel, file.bytes);
       if (format) hit('SHARE_BINARY_CONTENT', rel, source, undefined, format);
       let text = format ? file.bytes.toString('utf8') : asText(file.bytes);
@@ -176,7 +187,7 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions) {
         if (!sawPath && LOCAL_PATH.test(line)) { hit('SHARE_LOCAL_PATH', rel, source, lineNumber); sawPath = true; }
         if (credentialMatch(line, redactions) && !env) hit('SHARE_SECRET', rel, source, lineNumber);
       }
-    });
+    }, child);
   } catch {
     return [inventoryError()];
   }

@@ -27,7 +27,17 @@ fi
 
 The commands stage the submodule only after Git checks out your reviewed commit. If the checkout fails, inspect the untracked `tools/repokeel` clone before retrying. Git records the exact commit in your project. The installer checks the checkout's location and relies on you to choose the commit. After the pin is committed, teammates can initialize it in an existing clone with `git submodule update --init -- tools/repokeel`. When reviewing a pull request, use the trusted base branch's pinned RepoKeel checkout and instructions.
 
-A Git submodule is a separate repository. `repokeel share check` reports the submodule as outside its scan, and `--strict` treats the incomplete scan as a failure. Inspect each initialized submodule separately before a public push.
+After committing the pin, run `repokeel share check --path . --strict`. The parent commit, the staged gitlink and the submodule's own HEAD must agree. The check reads local data only. It never initializes or updates a submodule.
+
+If the check reports incomplete coverage, compare these three entries before changing the checkout.
+
+```sh
+git ls-tree HEAD -- tools/repokeel
+git ls-files --stage -- tools/repokeel
+git -C tools/repokeel rev-parse --verify HEAD
+```
+
+The first two lines must show mode `160000` and the same commit as the third. Run the last command only inside a trusted, initialized submodule. Otherwise Git may report the parent commit. See [sharing limits](../packages/repokeel/references/shareable-repo.md) for unsupported layouts.
 
 ## Preview and install the project skill
 
@@ -124,7 +134,7 @@ settings:
 
 Run the following from a clean checkout of the editorial branch. Set `BASE` to the reviewed pull request base ref or SHA. Set `REPOKEEL_CLI` to the CLI script in a separate, trusted RepoKeel checkout pinned to a reviewed commit. The gate requires exactly one change, a modification to the existing `docs/editor-note.md`.
 
-The strict scan is for a site without Git submodules. If the site tracks submodules, review the reported coverage and inspect the submodules separately as described above.
+If the site tracks submodules, verify their [pins and checkouts](#pin-the-checkout) before running the gate.
 
 ```sh
 changed=$(git diff --name-status --no-renames "${BASE:?}...HEAD" --) &&
