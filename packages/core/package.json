@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/core",
-  "version": "0.6.3",
+  "version": "0.7.0",
   "description": "RepoKeel Core — Evidence detection, repository audit engine, scoring, and plan assembly",
   "type": "module",
   "main": "./src/index.js",
