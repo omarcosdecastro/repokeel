@@ -18,10 +18,10 @@
     <g stroke="#5eead4" stroke-width="3.5">
       <path d="M364 42Q392 6 420 42Q392 78 364 42Z" fill="#113338"/>
       <circle cx="392" cy="42" r="9"/>
-      <path d="M536 24V48m-10-10 10 10 10-10M518 48v8q0 4 4 4h28q4 0 4-4v-8"/>
+      <path d="M518 60l3-12 23-23q3-3 6 0l3 3q3 3 0 6l-23 23-12 3ZM539 30l9 9M521 48l9 9M540 60h14"/>
     </g>
   </g>
-  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-weight="600" font-size="24" text-anchor="middle" fill="#f8fafc">
+  <g font-family="Menlo, Consolas, ui-monospace, monospace" font-weight="600" font-size="24" text-anchor="middle" fill="#f8fafc">
     <text x="60" y="94">audit</text>
     <text x="228" y="94">apply --preview</text>
     <text x="536" y="94" fill="#5eead4">apply --write</text>
