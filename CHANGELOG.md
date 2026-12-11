@@ -2,12 +2,14 @@
 
 ## Unreleased
 
-- `audit --top 3` shows the highest-severity findings and how many remain. The score and strict checks still use the full audit.
-- README previews link to detected examples, commands and project files. `readme check` offers navigation suggestions separately from findings.
-- A failed social card conversion preserves the previous PNG. Python setup and CI drafts require `pyproject.toml` before selecting `uv` from a lockfile.
-- The CLI rejects ambiguous checkout paths, invalid audit and planning options, and conflicting preview and write flags.
+## 0.7.0
 
-- The CLI's `share push-check` checks the literal arguments, effective destination and local commit history for one GitHub HTTPS branch push. It reports a verdict without printing paths, URLs or refs.
+- `audit --top 3` shows the highest-severity findings and how many remain. The score and strict checks still use the full audit. (#34)
+- README previews link to detected examples, commands and project files. `readme check` offers navigation suggestions separately from findings. (#34)
+- A failed social card conversion preserves the previous PNG. Python setup and CI drafts require `pyproject.toml` before selecting `uv` from a lockfile. (#34)
+- The CLI rejects ambiguous checkout paths, invalid audit and planning options, and conflicting preview and write flags. (#34)
+- The English README and its seven translations now include a diagram of the review process. (#34)
+- The CLI's `share push-check` checks the literal arguments, effective destination and local commit history for one GitHub HTTPS branch push. It reports a verdict without printing paths, URLs or refs. (#33)
 
 ## 0.6.3
 
