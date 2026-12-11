@@ -18,6 +18,8 @@ import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
  * @property {string} [architectureAlt] One sentence describing the diagram
  * @property {string} [proofStripPath]
  * @property {string[]} [verifiedBadges]
+ * @property {Array<string | {text: string, path: string}>} [highlights] Plain text with optional repository links
+ * @property {Array<string | {text: string, path: string}>} [howItWorks] Ordered steps with optional repository links
  * @property {string[]} [whyBullets]
  * @property {string[]} [quickStartCommands]
  * @property {string} [quickStartNote]
@@ -42,16 +44,37 @@ import { renderLanguageSwitcher, renderTranslationDisclaimer } from './i18n.js';
  * @property {string[]} [availableLanguages]
  */
 
-/**
- * Assembles a markdown README strictly according to the Section Contract.
- * Empty sections are omitted cleanly without placeholder noise.
- * @param {ReadmeData} data 
- * @returns {string}
- */
 function escAttr(s) {
   return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+export function escapeReadmeText(value) {
+  return value.replace(/([\\`*_[\]<>~&])/g, '\\$1');
+}
+
+function tourItems(items, limit) {
+  const lines = new Set();
+  if (!Array.isArray(items)) return [];
+  for (const item of items) {
+    const text = typeof item === 'string' ? item : item?.text;
+    if (typeof text !== 'string' || text.length > 200 || !text.trim() || /[\x00-\x1f\x7f]/.test(text)) continue;
+    const label = escapeReadmeText(text.trim());
+    if (typeof item === 'string') lines.add(label);
+    else if (typeof item.path === 'string' && item.path.length <= 200 &&
+      /^(?:[.\w-]+\/)*[.\w-]+\/?$/.test(item.path) && !item.path.split('/').some(part => part === '..' || part === '.')) {
+      lines.add(`[${label}](${item.path})`);
+    }
+    if (lines.size === limit) break;
+  }
+  return [...lines];
+}
+
+/**
+ * Assembles a markdown README strictly according to the Section Contract.
+ * Empty sections are omitted cleanly without placeholder noise.
+ * @param {ReadmeData} data
+ * @returns {string}
+ */
 export function assembleReadme(data) {
   const sections = [];
   const currentLang = data.currentLanguage || 'en';
@@ -81,6 +104,11 @@ export function assembleReadme(data) {
   } else if (data.verifiedBadges && data.verifiedBadges.length > 0) {
     sections.push(`${data.verifiedBadges.join(' ')}\n`);
   }
+
+  const highlights = tourItems(data.highlights, 3);
+  const steps = tourItems(data.howItWorks, 4);
+  const navigationIndex = sections.length;
+  if (highlights.length) sections.push(`## Highlights\n\n${highlights.map(text => '- ' + text).join('\n')}\n`);
 
   // 3. Why / Problem (≤ 3 bullets)
   if (data.whyBullets && data.whyBullets.length > 0) {
@@ -120,7 +148,10 @@ export function assembleReadme(data) {
   if (data.architectureMap && data.architectureMap.trim()) {
     archSection += `${data.architectureMap.trim()}\n`;
   }
-  if (archSection) {
+  if (steps.length) {
+    const walkthrough = steps.map((text, i) => `${i + 1}. ${text}`).join('\n');
+    sections.push(`## How it works\n\n${walkthrough}\n${archSection ? '\n' + archSection.trim() + '\n' : ''}`);
+  } else if (archSection) {
     sections.push(`## Architecture\n\n${archSection}`);
   }
 
@@ -174,6 +205,13 @@ export function assembleReadme(data) {
   if (license) sections.push(`## License\n\n${license}\n`);
   if (data.author) sections.push(`## Author\n\n${data.author}\n`);
   if (data.maintainer) sections.push(`## Maintainer\n\n${data.maintainer}\n`);
+
+  if (highlights.length || steps.length) {
+    const titles = ['Highlights', 'Quick Start', 'How it works', 'Architecture', 'Usage', 'Documentation', 'Contributing'];
+    const links = titles.filter(title => sections.some(section => section.startsWith(`## ${title}\n`)))
+      .map(title => `[${title}](#${title.toLowerCase().replaceAll(' ', '-')})`);
+    if (links.length >= 3) sections.splice(navigationIndex, 0, links.slice(0, 5).join(' · ') + '\n');
+  }
 
   const credit = renderReadmeCredit(data.credit);
   if (credit) sections.push(`${credit}\n`);

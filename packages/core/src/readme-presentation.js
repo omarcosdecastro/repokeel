@@ -6,6 +6,7 @@
  */
 import { isEscaped, maskInlineCode, projectTextLines, rawHtmlLines, scanFences } from './markdown-gfm.js';
 import { firstScreenHasSentence } from './readme-quality.js';
+import { readSections } from './readme-sections.js';
 import { LOCALIZED_HEADINGS } from '@repokeel/content';
 
 const canonicalTitles = Object.values(LOCALIZED_HEADINGS);
@@ -24,22 +25,7 @@ function readStructure(content) {
   const scanned = scanFences(markdown);
   const html = rawHtmlLines(scanned.visibleLines);
   const lines = scanned.visibleLines.map((line) => /^(?: {4}|\t)/.test(line) ? '' : maskInlineCode(line));
-  const headings = [];
-  lines.forEach((line, i) => {
-    const atx = !html[i] && /^ {0,3}(#{1,6})\s+(\S.*?)\s*#*\s*$/.exec(line);
-    const tag = /^ {0,3}<h([1-6])(?:\s[^>]*)?>(.*?)<\/h\1>\s*$/i.exec(line);
-    const setext = !html[i] && i > 0 && /^ {0,3}(=+|-+)\s*$/.exec(line) &&
-      lines[i - 1].trim() && !/^(?:\s*[#>|<]|\s*[-*+]\s)/.test(lines[i - 1]);
-    if (atx) headings.push({ line: i, body: i + 1, level: atx[1].length, title: atx[2] });
-    else if (tag) headings.push({ line: i, body: i + 1, level: Number(tag[1]), title: tag[2] });
-    else if (setext) headings.push({ line: i - 1, body: i + 1, level: line.trim()[0] === '=' ? 1 : 2, title: lines[i - 1] });
-  });
-  const openSections = [];
-  for (const heading of headings) {
-    while (openSections.length && openSections.at(-1).level >= heading.level) openSections.pop().end = heading.line;
-    heading.end = lines.length;
-    openSections.push(heading);
-  }
+  const headings = readSections(lines, html);
   // Markdown inside raw HTML blocks is literal text on GitHub, not a link or heading.
   const readerLines = projectTextLines(lines);
   const bodyMarkers = readerLines.map(line => !/^\s*[#<]/.test(line) && /\p{L}/u.test(line));

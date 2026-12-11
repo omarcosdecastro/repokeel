@@ -1,12 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="repokeel: Audit, scaffold and guard GitHub repositories so the README, badges, agent files and CI state only what the code proves.">
-  <rect width="1280" height="640" fill="#090d16"/>
-  <rect x="0" y="0" width="1280" height="10" fill="#0ea5e9"/>
-  <text x="80" y="140" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="28" fill="#64748b">omarcosdecastro / </text>
-  <text x="80" y="250" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" font-size="112" font-weight="800" fill="#f8fafc">repokeel</text>
-  <text x="80" y="330" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" font-size="38" fill="#94a3b8">Audit, scaffold and guard GitHub repositories</text>
-  <text x="80" y="380" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" font-size="38" fill="#94a3b8">so the README, badges, agent files and CI</text>
-  <text x="80" y="430" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif" font-size="38" fill="#94a3b8">state only what the code proves.</text>
-  <g transform="translate(80, 500)"><rect width="79" height="52" rx="26" fill="#0f172a" stroke="#334155" stroke-width="2"/><text x="39.5" y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" fill="#f8fafc">MIT</text></g>
-  <g transform="translate(175, 500)"><rect width="105" height="52" rx="26" fill="#0f172a" stroke="#334155" stroke-width="2"/><text x="52.5" y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" fill="#f8fafc">0.1.0</text></g>
-  <g transform="translate(296, 500)"><rect width="222" height="52" rx="26" fill="#0f172a" stroke="#334155" stroke-width="2"/><text x="111" y="34" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="22" fill="#f8fafc">GitHub Actions</text></g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-labelledby="title desc">
+  <title id="title">RepoKeel</title>
+  <desc id="desc">Check your README against your code. The example replaces npm run dev with npm run start to match package.json.</desc>
+  <rect width="1280" height="640" fill="#0b1221"/>
+  <g transform="translate(68 73) scale(1.18)">
+    <path fill="#38bdf8" d="M45 13 16 52l29-9z"/>
+    <path fill="#e0f2fe" d="M51 22v22l26 8z"/>
+    <path fill="#0284c7" d="m15 58 30 9v15L24 70z"/>
+    <path fill="#2dd4bf" d="m51 67 30-9-9 12-21 12z"/>
+    <path fill="none" stroke="#7dd3fc" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="m34 53 14 5 14-5"/>
+  </g>
+  <g font-family="system-ui, sans-serif" fill="#f8fafc">
+    <text x="191" y="157" font-size="76" font-weight="800" letter-spacing="-3">RepoKeel</text>
+    <text x="80" y="301" font-size="56" font-weight="700" letter-spacing="-1.5">Check your README</text>
+    <text x="80" y="372" font-size="56" font-weight="700" letter-spacing="-1.5">against your code.</text>
+    <text x="82" y="445" font-size="32" fill="#b7c9de">Find broken setup instructions</text>
+    <text x="82" y="488" font-size="32" fill="#b7c9de">and preview fixes before a push.</text>
+  </g>
+  <rect x="691" y="147" width="508" height="335" rx="24" stroke="#354a65" stroke-width="2" fill="#111f34"/>
+  <path d="M692 302h506" stroke="#354a65" stroke-width="2"/>
+  <g font-family="ui-monospace, monospace" font-size="25" fill="#9cb6d6">
+    <text x="734" y="205">package.json</text>
+    <text x="734" y="259" fill="#eef6ff" font-size="30">"start": "node index.js"</text>
+    <text x="734" y="353">README.md</text>
+    <text x="734" y="403" fill="#fda4af" font-size="31">− npm run dev</text>
+    <text x="734" y="449" fill="#5eead4" font-size="31">+ npm run start</text>
+  </g>
+  <path d="M80 538h1120" stroke="#354a65" stroke-width="2"/>
+  <text x="82" y="589" font-family="ui-monospace, monospace" font-size="25" fill="#7dd3fc">CLI  ·  Agent skill  ·  GitHub Actions</text>
 </svg>

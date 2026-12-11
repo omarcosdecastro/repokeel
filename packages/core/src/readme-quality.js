@@ -10,6 +10,7 @@
  */
 
 import { ALERT_TYPES, lintGfm, maskInlineCode, projectTextLines, rawHtmlLines, scanFences } from './markdown-gfm.js';
+import { guidanceLines, isStartSection, openingLinks, readSections } from './readme-sections.js';
 import { missingPackageScripts } from './readme-scripts.js';
 import { hasLabel, localImageSize, scanImages, scanTables } from './readme-visuals.js';
 
@@ -123,10 +124,47 @@ function nearbyDiagramText(lines, projected, diagram) {
   return false;
 }
 
+// Keep optional editing advice outside audit findings, which carry score penalties.
+function readingSuggestions(lines, html, file) {
+  const clean = guidanceLines(lines);
+  const headings = readSections(clean, html);
+  const sections = headings.filter(h => h.level === 2);
+  const start = headings.find(h => h.level >= 2 && isStartSection(h));
+  if (!start && sections.length < 6) return [];
+
+  const linked = openingLinks(clean, html, sections);
+  const prose = projectTextLines(clean);
+  for (const h of headings) prose.fill('', h.line, h.body);
+  const count = (from, to) => runningProse(prose.slice(from, to).join('\n'))
+    .reduce((total, paragraph) => total + proseWords(paragraph).length, 0);
+  const suggestions = [];
+  if (sections.length >= 6 && !sections.some(linked)) {
+    const words = count(0);
+    if (words > LIMITS.longReadmeWords) {
+      suggestions.push(finding('README_SECTION_NAVIGATION', 'info', 'Offer shortcuts to key sections',
+        `${sections.length} level-two sections and ${words} prose words, with no detected opening link to those sections.`,
+        'Link to the most useful sections near the opening. Choose destinations such as Highlights, Quick Start or How it works when relevant.', file));
+    }
+  }
+  if (!start) return suggestions;
+  if (sections[2]?.line < start.line && !linked(start) && count(0, start.line) > 200) {
+    suggestions.push(finding('README_QUICK_START_BURIED', 'info', 'Make the first example easier to find',
+      `The start section on line ${start.line + 1} follows at least three sections and over 200 prose words.`,
+      'Link directly to the start section near the title or move the first working example closer to the opening.', file));
+  }
+  const words = count(start.body, start.end);
+  if (words > 250) {
+    suggestions.push(finding('README_QUICK_START_LENGTH', 'info', 'Shorten the path to a first result',
+      `The start section on line ${start.line + 1} contains ${words} prose words, including subsections.`,
+      'Keep prerequisites, one working example and its expected result together. Link to setup alternatives and reference details.', file));
+  }
+  return suggestions;
+}
+
 /**
  * @param {string} md README markdown
  * @param {{rootDir?: string, lang?: string, file?: string}} [opts]
- * @returns {{findings: object[], metrics: object}}
+ * @returns {{findings: object[], metrics: object, suggestions: object[]}}
  */
 export function lintReadme(md, opts = {}) {
   const file = opts.file || 'README.md';
@@ -265,5 +303,5 @@ export function lintReadme(md, opts = {}) {
   metrics.images = images.length;
   metrics.badges = badges;
   metrics.visuals = visuals;
-  return { findings, metrics };
+  return { findings, metrics, suggestions: readingSuggestions(lines, html, file) };
 }

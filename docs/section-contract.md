@@ -21,6 +21,16 @@ RepoKeel uses the following reading order when a project has evidence for a sect
 | Contributing | How can I help? | The project's contribution guide and code of conduct, when present. |
 | Security, license and maintainers | Who receives a report? What can I reuse? | The actual reporting channel, license file and credited maintainers. |
 
+## Help readers find a task
+
+A short README can lead straight to Quick Start. For a longer page, link to the first runnable example and the sections people return to. Keep the language selector near the title.
+
+- **Highlights** gives readers up to three places to start in a generated draft. Check each link against the examples, guides, commands or workflows it describes.
+- **How it works** walks through the detected setup, source folders or tests. A directory name can tell readers where to look. Trace the actual code before explaining runtime behavior.
+- **Existing pages** often contain decisions that a generator cannot infer. Compare the preview with the current page. Keep working examples, limitations, contributor credit, stable anchors and project-specific guidance.
+
+Run `repokeel readme check --json` to inspect `findings` and `suggestions`. Suggestions flag navigation or Quick Start sections worth a second look. They have no effect on the repository score or strict exit status.
+
 ## Choose a visual by its job
 
 Use a screenshot for a visible result, a diagram for relationships, a table for comparable values and a numbered list for a sequence. Give an icon-only link a name that describes its destination. For a chart or diagram, put its conclusion, steps or data in nearby text. Decorative images that only repeat that text can have an empty `alt`. Label table columns and keep the units visible. Review both light and dark backgrounds when color carries information. [W3C image alternatives](https://www.w3.org/WAI/tutorials/images/) · [W3C tables](https://www.w3.org/WAI/tutorials/tables/) · [GitHub diagram formats](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/creating-diagrams)

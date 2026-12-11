@@ -47,20 +47,25 @@ export async function cmdIdentitySocial(parsed, targetDir) {
   if (parsed.flags['no-png']) return 0;
   // A throwaway browser profile, so a headless browser never opens the user's own profile.
   const profileDir = await fs.mkdtemp(path.join(os.tmpdir(), 'repokeel-raster-'));
+  let stageDir;
   let failed = 0;
   try {
-    for (const cand of rasterizerCandidates(svgPath, pngPath, profileDir)) {
-      await fs.rm(pngPath, { force: true });
+    // Keep the previous card visible until a checked replacement can be renamed on the same volume.
+    stageDir = await fs.mkdtemp(path.join(outDir, '.repokeel-social-'));
+    const stagedPng = path.join(stageDir, 'social-preview.png');
+    for (const cand of rasterizerCandidates(svgPath, stagedPng, profileDir)) {
+      await fs.rm(stagedPng, { force: true });
       try {
         execFileSync(cand.argv[0], cand.argv.slice(1), { stdio: 'pipe', timeout: 60000 });
       } catch {
         continue;
       }
       let buf;
-      try { buf = await fs.readFile(pngPath); } catch { continue; }
+      try { buf = await fs.readFile(stagedPng); } catch { continue; }
       const res = checkSocialPreviewPng(buf);
       const dims = res.info ? `${res.info.width}x${res.info.height}, ${res.info.bytes} bytes` : 'unreadable';
       if (res.ok) {
+        await fs.rename(stagedPng, pngPath);
         console.log(`${c.green}wrote${c.reset} ${path.relative(targetDir, pngPath)} via ${cand.tool} (${dims})`);
         console.log(`  Next: commit and push it, then upload it in Settings > Social preview, or run`);
         console.log(`  repokeel identity social --upload-snippet for a signed-in browser.`);
@@ -70,9 +75,11 @@ export async function cmdIdentitySocial(parsed, targetDir) {
       console.log(`${c.yellow}PNG from ${cand.tool} failed the check${c.reset} (${dims}): ${res.problems.join('; ')}; trying the next tool`);
     }
   } finally {
-    await fs.rm(profileDir, { recursive: true, force: true });
+    await Promise.all([
+      fs.rm(profileDir, { recursive: true, force: true }),
+      stageDir && fs.rm(stageDir, { recursive: true, force: true })
+    ]);
   }
-  await fs.rm(pngPath, { force: true });
   if (failed) {
     console.log(`${c.red}no PNG passed the check${c.reset}; convert ${path.relative(targetDir, svgPath)} to a 1280x640 PNG under 1 MB by hand.`);
     return 1;

@@ -186,3 +186,19 @@ test('docs extraction uses the same section body for the guide and its excerpt',
   assert.ok(hubContent.includes(paragraph.slice(0, 140)));
   assert.ok(hubContent.includes('docs/日本語.md'));
 });
+
+test('assembler renders bounded, plain-text highlights and steps, and links only emitted sections', () => {
+  const readme = assembleReadme({
+    name: 'demo',
+    highlights: [null, ' ', { text: 'Try a sample', path: 'examples/' }, 'Compare maps', 'Compare maps', 'Use offline', 'Extra'],
+    howItWorks: [{ text: 'Read input', path: 'src/' }, 'Compare output', { text: 'Bad', path: '../other/' }],
+    quickStartCommands: ['demo run']
+  });
+  assert.match(readme, /## Highlights\n\n- \[Try a sample\]\(examples\/\)\n- Compare maps\n- Use offline\n/);
+  assert.match(readme, /## How it works\n\n1\. \[Read input\]\(src\/\)\n2\. Compare output\n/);
+  assert.match(readme, /\[How it works\]\(#how-it-works\)/);
+  assert.doesNotMatch(readme, /Extra|Bad|#documentation|#architecture/);
+  const empty = assembleReadme({ name: 'draft', highlights: [false, '', {}, 'a'.repeat(10000),
+    { text: 'Remote', path: 'https:\/\/example.org' }], howItWorks: 'invalid' });
+  assert.equal(empty, '# draft\n');
+});

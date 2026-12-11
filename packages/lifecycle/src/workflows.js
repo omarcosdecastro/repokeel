@@ -80,7 +80,7 @@ export function getCIWorkflow(manifestType = 'node', isMonorepo = false, options
     steps = ['run: cargo test' + (files.includes('Cargo.lock') ? ' --locked' : '')];
   } else if (manifestType === 'python') {
     if (detected && !options.pytestSource && !files.some((file) => ['pytest.ini', 'conftest.py'].includes(file))) return null;
-    if (files.includes('uv.lock')) {
+    if (files.includes('uv.lock') && files.includes('pyproject.toml')) {
       steps = ['uses: astral-sh/setup-uv@b75a909f75acd358c2196fb9a5f1299a9a8868a4 # v6.7.0', 'run: uv run --locked pytest'];
     } else {
       const versionFile = files.includes('.python-version') ? '.python-version' : options.pythonVersionFile;

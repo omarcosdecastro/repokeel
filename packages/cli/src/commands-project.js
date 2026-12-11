@@ -10,7 +10,8 @@ import path from 'node:path';
 import { detectProject, auditRepository, scoreRepository, planRepository, applyPlan, runPreflight, compareArchitecture, verifyArchitectureComposition, generateRepoMap } from '@repokeel/core';
 import { REPOKEEL_GENERATOR } from '@repokeel/content';
 import { renderInteractiveArchitectureHtml } from '@repokeel/identity';
-import { previewCommand, validPlanOptions } from './project-plan-options.js';
+import { previewCommand, validPlanOptions, validProjectOptions } from './project-plan-options.js';
+import { compactAudit, printAudit } from './project-audit-output.js';
 import { c } from './colors.js';
 
 export async function cmdInit(parsed, targetDir) {
@@ -35,51 +36,31 @@ export async function cmdInit(parsed, targetDir) {
 }
 
 export async function cmdAudit(parsed, targetDir) {
+  if (!validProjectOptions(parsed)) return 2;
   const evidence = await detectProject(targetDir);
   const stage = parsed.options.stage || 'public';
   const findings = auditRepository(evidence, stage, parsed.options.preset || 'library');
-  const scorecard = scoreRepository(findings, stage);
-
   const strictFailure = parsed.flags.strict && findings.some(f => f.severity === 'warning' || f.severity === 'error');
-  const exitCode = strictFailure ? 1 : undefined;
+  const { status, coverage, findings: observations } = evidence.pqc;
+  const report = {
+    ...scoreRepository(findings, stage),
+    pqc: { status, coverage, observations: observations.length },
+    generator: REPOKEEL_GENERATOR
+  };
+  const scorecard = parsed.options.top ? compactAudit(report, Number(parsed.options.top)) : report;
   if (parsed.flags.json) {
-    console.log(JSON.stringify({ ...scorecard, pqc: { status: evidence.pqc.status, coverage: evidence.pqc.coverage, observations: evidence.pqc.findings.length }, generator: REPOKEEL_GENERATOR }, null, 2));
-    return exitCode;
-  }
-
-  console.log(`\n${c.cyan}${c.bold}RepoKeel Repository Scorecard${c.reset} ${c.dim}[${evidence.name}]${c.reset}`);
-  console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
-  console.log(`Composite Health Score: ${scorecard.totalScore >= 80 ? c.green : scorecard.totalScore >= 50 ? c.yellow : c.red}${c.bold}${scorecard.totalScore}/100${c.reset} (Stage: ${stage.toUpperCase()})\n`);
-
-  console.log(`PQC inventory: ${evidence.pqc.status} (static, ${evidence.pqc.coverage.partial ? 'partial' : 'bounded'} coverage)\n`);
-  for (const [id, layer] of Object.entries(scorecard.layers)) {
-    const color = layer.score >= 80 ? c.green : layer.score >= 50 ? c.yellow : c.red;
-    const bar = '█'.repeat(Math.round(layer.score / 10)) + '░'.repeat(10 - Math.round(layer.score / 10));
-    console.log(`  ${layer.name.padEnd(20)} [${bar}] ${color}${layer.score.toString().padStart(3)}/100${c.reset}`);
-  }
-
-  console.log(`\n${c.bold}Audit Findings (${findings.length}):${c.reset}`);
-  if (findings.length === 0) {
-    console.log(`  ${c.green}✓ All 6 layers pass without any findings.${c.reset}`);
+    console.log(JSON.stringify(scorecard, null, 2));
   } else {
-    for (const f of findings) {
-      const sevColor = f.severity === 'error' ? c.red : f.severity === 'warning' ? c.yellow : c.dim;
-      const icon = f.severity === 'error' ? '✖' : f.severity === 'warning' ? '▲' : 'ℹ';
-      console.log(`\n  ${sevColor}${icon} [${f.severity.toUpperCase()}] ${f.title}${c.reset} (${f.layer})`);
-      console.log(`    ${f.message}`);
-      if (f.fixHint) {
-        console.log(`    ${c.cyan}Fix:${c.reset} ${f.fixHint}`);
-      }
-    }
+    printAudit(scorecard, evidence.name);
   }
-  console.log('');
-  return exitCode;
+  return strictFailure ? 1 : undefined;
 }
 
 export async function cmdScore(parsed, targetDir) {
+  if (!validProjectOptions(parsed)) return 2;
   const evidence = await detectProject(targetDir);
   const stage = parsed.options.stage || 'public';
-  const findings = auditRepository(evidence, stage);
+  const findings = auditRepository(evidence, stage, parsed.options.preset);
   const scorecard = scoreRepository(findings, stage);
 
   console.log(`Score: ${scorecard.totalScore}/100`);
@@ -89,6 +70,7 @@ export async function cmdScore(parsed, targetDir) {
 }
 
 export async function cmdPreflight(parsed, targetDir) {
+  if (!validProjectOptions(parsed)) return 2;
   const stage = parsed.options.stage || 'public';
   const preset = parsed.options.preset || 'library';
   const report = await runPreflight(targetDir, { stage, preset });
@@ -167,6 +149,10 @@ export async function cmdApply(parsed, targetDir) {
   const isPreview = parsed.flags.preview;
   const isWrite = parsed.flags.write;
 
+  if ((isPreview && isWrite) || parsed.options.preview !== undefined || parsed.options.write !== undefined) {
+    console.error('Choose either --preview or --write, without a value.');
+    return 2;
+  }
   if (!isPreview && !isWrite) {
     console.error(`${c.red}Safety check failure:${c.reset} You must specify either ${c.bold}--preview${c.reset} (to stage in .repokeel/preview) or ${c.bold}--write${c.reset} (to apply directly).`);
     process.exit(1);

@@ -1,13 +1,16 @@
-<!-- repokeel:translation lang=ko source=README.md source-sha256=9ca388a29f36ec64429e65f98d9eb5d19440f1d2b71569445dbe8e9aeacb8325 -->
+<!-- repokeel:translation lang=ko source=README.md source-sha256=9d5cee19db0c818ecde2d6c6d236d771cbc38cc931ad1667fa73768570088f4a -->
 <!--
 Author: Marcos de Castro
 X/Twitter: @oMarcosdeCastro
 -->
+
+<img align="right" src="assets/repokeel.svg" width="76" alt="" role="presentation" />
+
 # RepoKeel
 
-저장소를 공개하기 전에 빠른 시작 문서에서 존재하지 않는 스크립트를 호출하는 명령을 찾고, 파일에 비공개 데이터가 있는지 확인하고, CLI나 코딩 에이전트로 수정안을 검토할 수 있습니다. **모든 저장소 감사에 양자내성암호 전환을 위한 암호 사용 현황 조사가 포함됩니다.**
+**사용자가 막히기 전에 설치 및 설정 안내에서 오류를 찾아보세요.** RepoKeel은 README의 내용을 저장소 파일과 대조합니다. CLI나 코딩 에이전트로 수정안을 미리 확인하고, GitHub Actions에서 읽기 전용 감사를 실행할 수 있습니다.
 
-[빠른 시작](#빠른-시작) · [프로젝트에 추가](docs/project-integration.md) · [GitHub Actions](docs/github-audit.md)
+[빠른 시작](#빠른-시작) · [주요 기능](#주요-기능) · [작동 방식](#작동-방식) · [코딩 에이전트](#코딩-에이전트) · [GitHub Actions](docs/github-audit.md)
 
 <!-- repokeel:langs -->
 <p align="center"><a href="README.md">English</a> · <a href="README.pt-BR.md">Português (Brasil)</a> · <a href="README.fr.md">Français</a> · <a href="README.es.md">Español</a> · <a href="README.de.md">Deutsch</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <b>한국어</b></p>
@@ -15,7 +18,7 @@ X/Twitter: @oMarcosdeCastro
 
 ## 빠른 시작
 
-Git과 Node.js 20 이상으로 README 점검을 실행해 보세요. 이 점검은 README와 패키지 매니페스트를 직접 읽습니다.
+Git과 Node.js 20 이상을 사용해 실제로 문서와 설정이 다른 곳을 찾아보세요. 검사 중에는 패키지를 설치하거나 예제 프로그램을 실행하지 않습니다.
 
 ```sh
 git clone https://github.com/omarcosdecastro/repokeel.git
@@ -23,81 +26,69 @@ cd repokeel
 node bin/readme-check.mjs --path examples/quick-start-drift
 ```
 
-`README.md:13`에서 `README_MISSING_PACKAGE_SCRIPT` 경고가 표시됩니다. [예제 README](examples/quick-start-drift/README.md#quick-start)는 `npm run dev`를 안내합니다. [package.json](examples/quick-start-drift/package.json)에는 `start` 스크립트가 정의되어 있습니다. 올바른 명령은 `npm run start`입니다.
+`README_MISSING_PACKAGE_SCRIPT`가 표시되고 문제 위치가 `README.md:13`으로 나오면 예상대로 작동한 것입니다. [예제 문서](examples/quick-start-drift/README.md#quick-start)에는 `npm run dev`를 실행하라고 적혀 있지만, [매니페스트](examples/quick-start-drift/package.json)에 정의된 스크립트는 `start`입니다. 문서의 명령을 `npm run start`로 바꾸고 검사를 다시 실행하세요.
 
-![package.json의 스크립트에 맞게 README.md의 npm run dev를 npm run start로 바꾸세요.](assets/quick-start-drift.svg)
+![매니페스트에 정의된 스크립트는 start입니다. README에서 npm run dev를 npm run start로 바꿉니다.](assets/quick-start-drift.svg)
 
-자신의 저장소를 점검하려면 `--path`에 로컬 체크아웃 경로를 지정하세요. 구조화된 출력은 `--json`으로 얻습니다. 경고가 나올 때 점검을 실패로 처리하려면 `--strict`를 추가하세요.
+**내 저장소에서 테스트하려면** `examples/quick-start-drift`를 저장소 경로로 바꾸세요. 스크립트에서 결과를 처리하려면 `--json`을 추가하세요. 경고가 발생해도 검사를 실패로 처리하려면 `--strict`를 추가하세요.
 
-## 자신의 프로젝트에서 RepoKeel 사용하기
+## 주요 기능
 
-[프로젝트에 RepoKeel을 추가하려면](docs/project-integration.md) `tools/repokeel`에 Git 서브모듈로 두세요. 팀에서 검토한 커밋으로 서브모듈을 고정하면 모두 같은 버전을 사용할 수 있습니다.
+| 작업 | RepoKeel로 확인할 수 있는 내용 |
+| --- | --- |
+| [README 개선](docs/section-contract.md) | 누락된 스크립트, 목적지가 불분명한 링크, 접근성 문제를 찾습니다. 프로젝트 파일을 바탕으로 만든 새 레이아웃을 미리 볼 수 있습니다. |
+| [공개 저장소로 푸시 준비](docs/using-repokeel.md#check-files-before-a-public-push) | 작업 트리의 파일, 스테이징한 파일, HEAD에서 비공개 데이터로 의심되는 패턴을 찾습니다. `share push-check`로 푸시할 대상과 커밋을 확인할 수 있습니다. |
+| [보안 관련 변경 사항 검토](docs/security-reports.md) | 두 커밋을 비교해 워크플로에서 새로 나타나거나 사라진 위험을 보여 줍니다. [스캐너 검사 범위](docs/security-reports.md#record-scanner-coverage)에서 실행 완료, 입력 누락, 실행 실패를 구분할 수 있습니다. |
+| [PR 검토 진행](docs/pr-decisions.md) | `pr next`가 검토를 가로막는 원인을 설명하고 다음에 할 일을 제안합니다. 병합 여부는 사람이 결정합니다. |
 
-한 번만 감사하려면 위에서 복제한 RepoKeel 디렉터리에서 **pnpm 10.33.0**으로 전체 CLI를 실행하세요. `../my-project`를 프로젝트의 로컬 체크아웃 경로로 바꾸세요.
+**저장소를 감사할 때마다 양자내성암호 전환 준비 상태를 점검합니다.** 코드와 설정에서 암호 기술을 사용한 흔적을 찾고 어떤 파일을 검사했는지 확인하세요. `pqc check`로 해당 파일과 줄 번호를 확인할 수 있습니다. 지원되는 NGINX 및 OpenSSH 설정에서는 `pqc migrate`로 하이브리드 키 교환을 적용할 때 달라지는 내용을 미리 볼 수 있습니다. 스테이징 환경에서 실제로 협상된 알고리즘을 확인하세요. [전환 가이드](packages/repokeel/references/post-quantum.md)
+
+## 작동 방식
+
+![감사 후 미리 보기를 생성하고 초안을 검토한 다음 변경 사항을 적용하세요.](assets/review-flow.svg)
+
+1. **감사.** RepoKeel이 체크아웃한 파일을 읽고 여섯 가지 항목에 점수를 매깁니다. 심각도가 가장 높은 문제와 수정 제안부터 확인하세요.
+2. **미리 보기.** `.repokeel/preview/`에서 README, 거버넌스 문서, 워크플로 파일의 초안을 확인하고 원본과 비교하세요.
+3. **적용.** 검토를 마친 후 `apply --write`를 실행하면 RepoKeel이 변경 계획을 다시 만듭니다. 기존 거버넌스 파일은 유지하고 교체할 파일은 미리 백업합니다. [파일 쓰기 방식 확인](docs/using-repokeel.md#preview-and-apply-fixes)
+
+## 내 프로젝트에서 RepoKeel 사용하기
+
+RepoKeel을 복제한 디렉터리에서 **pnpm 10.33.0**으로 다음 명령을 실행하세요. `../my-project`를 프로젝트를 체크아웃한 경로로 바꾸세요.
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm repokeel audit --path ../my-project
+pnpm repokeel audit --path ../my-project --top 3
+pnpm repokeel apply --preview --path ../my-project
 ```
 
-### 양자내성암호 전환 계획
+전체 보고서를 보려면 `--top 3`을 생략하세요. 반복해서 검토하려면 [읽기 전용 GitHub Action을 추가](examples/workflows/repokeel-audit.yml)하고 풀 리퀘스트가 있을 때나 정해진 일정에 따라 실행하도록 설정하세요.
 
-오늘 수집된 통신 데이터는 몇 년 뒤에도 민감할 수 있습니다. 팀에서 관리하는 TLS와 SSH 설정부터 살펴보세요. 기본 감사는 발견한 암호 사용 흔적과 점검 범위의 누락을 보고합니다. 파일, 줄 번호, 알고리즘을 보려면 다음 명령을 실행하세요.
+## 코딩 에이전트
+
+코딩 도우미에 [RepoKeel 스킬](packages/repokeel/SKILL.md)과 검토할 프로젝트의 작업 사본을 제공하세요. 다음과 같이 요청해 보세요.
+
+> 이 작업 사본을 감사해 주세요. 우선순위가 가장 높은 문제 세 가지를 파일 경로와 수정 제안과 함께 알려 주세요. 어떤 검사를 건너뛰었는지도 알려 주세요. 제가 검토할 때까지 파일을 수정하거나 PR을 열지 말고 기다려 주세요.
+
+팀에서 설정을 공유하려면 [프로젝트에 사용할 RepoKeel 버전을 고정](docs/project-integration.md#pin-the-checkout)하세요. 그런 다음 프로젝트 루트에서 다음 명령으로 설치 내용을 미리 확인하세요.
 
 ```sh
-pnpm repokeel pqc check --path ../my-project
+node tools/repokeel/packages/repokeel/scripts/install-skill.js --scope project --path .
 ```
 
-지원되는 NGINX 또는 OpenSSH 설정 조각에서는 `pqc migrate`로 하이브리드 키 교환으로의 변경을 미리 볼 수 있습니다. 파일을 쓰려면 검토한 파일의 해시가 필요합니다. 배포 전에 스테이징 환경에서 실제로 협상된 알고리즘을 확인하세요. [전환 가이드와 검증 명령](packages/repokeel/references/post-quantum.md)
+Codex, Claude Code, Cursor, Gemini CLI 등에서 [사용할 호스트를 선택](docs/project-integration.md#preview-and-install-the-project-skill)하세요. 경로를 확인한 후에 `--yes`를 추가하세요. [봇에 검토 맡기기](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant) · [에이전트 참고 자료](llms.txt)
 
-### 코딩 에이전트와 함께 사용하기
+## 현재 상태와 한계
 
-프로젝트 루트에서 스킬 파일을 미리 확인하세요. [코딩 어시스턴트를 선택하거나](docs/project-integration.md#preview-and-install-the-project-skill) [봇에 검토를 맡길 수 있습니다](docs/project-integration.md#hand-off-a-review-to-a-bot-or-cloud-assistant). 미리 보기를 확인한 뒤 `--yes`를 추가하세요.
+정적 검사로는 실행 시점의 동작을 놓칠 수 있습니다. [이전 커밋](docs/using-repokeel.md#check-unpublished-commits)은 별도로 검토하세요. 스캐너 보고서 원본은 비공개로 유지하세요. 사용할 커밋의 [CI 결과](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml)를 확인하세요.
 
-```sh
-node tools/repokeel/packages/repokeel/scripts/install-skill.js \
-  --scope project --path .
-```
+[작업별 가이드](docs/using-repokeel.md) · [CLI 참고 자료](packages/repokeel/references/cli-commands.md) · [아키텍처](docs/architecture.md) · [채점 방식](docs/scoring.md)
 
-에이전트에게 [RepoKeel 스킬](packages/repokeel/SKILL.md)을 직접 알려 줄 수도 있습니다. 프로젝트의 체크아웃 경로를 지정하고 다음과 같이 요청하세요.
+## 기여하기
 
-> 처음으로 공개 저장소에 푸시하기 전에 이 체크아웃을 감사해 줘. 우선순위가 높은 지적 사항을 최대 세 개까지 파일 경로와 함께 보여 줘. 수정안을 미리 보여 주고, 내가 검토할 때까지 프로젝트 파일을 수정하거나 풀 리퀘스트를 열지 말아 줘.
+[기여 가이드](CONTRIBUTING.md) · [행동 강령](CODE_OF_CONDUCT.md) · [보안 문제 신고](SECURITY.md)
 
-### 할 수 있는 일
+RepoKeel로 안내 문서에서 오류를 찾았다면 나중에 다시 찾기 쉽도록 저장소에 별표를 남기거나 [문제를 재현할 수 있는 예제를 공유](CONTRIBUTING.md)해 주세요.
 
-- [첫 공개 푸시 전에 파일 점검하기](docs/using-repokeel.md#check-files-before-a-public-push). `share check`는 작업 트리, Git 인덱스, HEAD에서 지원하는 비공개 데이터 패턴을 찾습니다. 감지한 값은 출력에서 가립니다. 이전 커밋은 별도로 검토하세요.
-- [저장소 수정안 미리 보기](docs/using-repokeel.md#preview-and-apply-fixes). `.repokeel/preview/`에서 README, 저장소 운영 규칙 파일, 워크플로의 변경안을 검토하세요. 계획을 적용할 때 RepoKeel은 기존 운영 규칙 파일을 보존하고 교체하는 파일을 백업합니다.
-- [풀 리퀘스트 준비하기](docs/using-repokeel.md#draft-a-pull-request). 커밋 메시지를 점검하고 실행한 점검과 건너뛴 점검을 담은 PR 본문을 작성하세요. PR을 연 뒤에는 [`pr next`](docs/pr-decisions.md)로 대기 이유나 다음에 할 일을 확인하세요.
-- [GitHub Actions로 주기적 감사 실행하기](docs/github-audit.md). 풀 리퀘스트 또는 예약 실행의 작업 요약을 확인할 수 있습니다. [커밋에 고정된 읽기 전용 예시 워크플로](examples/workflows/repokeel-audit.yml)를 보고 모드에서 먼저 실행해 보세요.
+## 라이선스
 
-GitHub의 **Star** 버튼을 누르면 다음 저장소 검토 때 RepoKeel을 다시 찾기 쉽습니다.
-
-### 보안 관련 변경 검토하기
-
-- [워크플로 변경 비교하기](docs/security-reports.md#compare-committed-workflow-configurations). `security review`는 지정한 Git 리비전 두 개를 오프라인으로 비교해 변경 가능한 액션 참조와 광범위한 쓰기 권한을 찾습니다. 새로 발견된 항목, 계속 남아 있는 항목, 더 이상 나타나지 않는 항목을 구분합니다. [읽기 전용 PR 검토 워크플로](docs/github-audit.md#review-security-changes-in-pull-requests)도 사용할 수 있습니다.
-- [SARIF 보고서 읽기](docs/security-reports.md#review-an-existing-security-report). `security summarize --file`은 기존 보고서를 로컬에서 읽고 결과 목록이 비어 있는 경우와 스캐너 실행에 실패한 경우를 구분합니다. 원본 보고서는 비공개 위치에 보관하세요.
-- [CodeQL로 JavaScript 또는 TypeScript 검사하기](docs/security-reports.md#scan-javascript-or-typescript-with-codeql). 요건을 충족하는 프로젝트는 선택 사항인 워크플로를 사용해 GitHub 호스팅 러너에서 CodeQL을 실행할 수 있습니다. RepoKeel은 생성된 보고서를 요약합니다.
-
-PR을 검토할 때 두 커밋의 전체 SHA와 제안된 리비전에서 실행한 점검을 기록하세요. 지적 사항과 수정 제안은 사람이 검토합니다. 애플리케이션 코드의 지적 사항은 영향을 받는 리비전에서 확인하세요.
-
-## 문서
-
-[작업별 사용 안내](docs/using-repokeel.md) · [README 섹션과 접근성을 고려한 그림](docs/section-contract.md)
-
-### 아키텍처
-
-CLI는 체크아웃을 여섯 영역으로 나눠 감사하고 변경안을 만듭니다. 요청하면 변경안을 적용합니다. [패키지 구성](docs/architecture.md) · [명령 참고 문서](packages/repokeel/references/cli-commands.md)
-
-### 상태와 한계
-
-확인할 커밋에 해당하는 CI 실행을 확인하세요. [버전](package.json) · [CI 결과](https://github.com/omarcosdecastro/repokeel/actions/workflows/ci.yml) · [테스트](packages/core/test/)
-
-### 기여하기
-
-[기여 안내](CONTRIBUTING.md) · [행동 강령](CODE_OF_CONDUCT.md) · [보안 문제 신고하기](SECURITY.md)
-
-### 라이선스
-
-[MIT](LICENSE). Marcos de Castro가 RepoKeel을 유지 관리합니다. [라이선스 및 크레딧](docs/license-and-credit.md) · [RepoKeel 인용하기](CITATION.cff)
-
-이 페이지는 영어 README([README.md](README.md))의 번역본입니다. 두 내용이 다를 경우 영어 README가 우선합니다.
+[MIT](LICENSE). Marcos de Castro가 유지 관리합니다. [라이선스 및 기여자 표기](docs/license-and-credit.md) · [RepoKeel 인용 방법](CITATION.cff)
