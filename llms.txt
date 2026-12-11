@@ -6,9 +6,9 @@ Keywords: repository-management, developer-tools, github-actions, governance, cl
 
 ### What it does
 
-- Scores a repository across six areas and lists findings with suggested fixes.
+- Run `audit --top 3 --json` for a short review across six areas. Read `omittedFindings` before reporting coverage. Omit `--top 3` for the full list.
 - `apply --preview` stages drafts in `.repokeel/preview/`. `apply --write` keeps existing governance files and backs up files it replaces. A new license requires an explicit choice.
-- Checks a repository before the first push: lean `AGENTS.md`, `llms.txt`, actions pinned to commit SHAs, no private files, home-folder paths or secrets.
+- `share check` flags supported privacy patterns in working files, the index and HEAD. Review older commits separately. `share push-check` checks one proposed push offline.
 - Reads GitHub state without writing: settings, contribution rules of other projects, a daily brief, a pull-request loop that never merges.
 
 ### Quick start
@@ -23,7 +23,7 @@ The example reports a missing `dev` script in the root README. Use Node.js 20 or
 
 ## Docs
 
-- [README](README.md): overview, quick start and command list
+- [README](README.md): highlights, quick start, workflow and coding agents
 - [Using RepoKeel](docs/using-repokeel.md): audit, repair, commit checks and draft pull requests on an explicit target
 - [GitHub audit](docs/github-audit.md): install and operate continuous read-only audits
 - [Security review](docs/security-reports.md): compare committed workflow configurations offline, run optional JavaScript/TypeScript analysis with GitHub CodeQL, or summarize existing SARIF privately

@@ -5,6 +5,8 @@
  * License: MIT
  */
 
+import { isStartSection, readOutline } from './readme-sections.js';
+import { projectTextLines } from './markdown-gfm.js';
 import { hasArchitectureDiagram } from './diagram-lint.js';
 import { auditCodemap } from './codemap.js';
 import { STAGE_REQUIREMENTS } from './audit-stages.js';
@@ -30,8 +32,8 @@ export function auditIdentity(evidence, preset) {
       layer: 'identity',
       severity: 'info',
       title: 'Missing SVG Hero Header',
-      message: 'No project hero SVG found in assets/hero.svg. An identity hero communicates purpose instantly without bloating Markdown.',
-      fixHint: 'Run `repokeel identity` to generate a project-derived SVG hero.',
+      message: 'No hero image detected near the start of the README or hero.svg at the root.',
+      fixHint: 'Link a hero near the top of the README. Run `repokeel apply --preview` to review .repokeel/preview/assets/hero.svg.',
       autoFixable: true
     });
   }
@@ -55,7 +57,7 @@ export function auditContent(evidence, preset) {
       severity: 'error',
       title: 'Missing README.md',
       message: 'The repository does not have a README.md file at its root.',
-      fixHint: 'Run `repokeel init` or `repokeel apply` to assemble the canonical README.',
+      fixHint: 'Run `repokeel apply --preview` and review .repokeel/preview/README.md.',
       autoFixable: true
     });
     return findings;
@@ -68,10 +70,10 @@ export function auditContent(evidence, preset) {
       layer: 'content',
       severity: 'warning',
       title: 'Multiple H1 Headings in README',
-      message: `Found ${evidence.readmeH1Count} top-level '# ' headings. A canonical README has exactly one H1 for title/identity and H2 for sections.`,
+      message: `Found ${evidence.readmeH1Count} top-level headings. A canonical README has exactly one H1 for title/identity and H2 for sections.`,
       evidencePath: evidence.readmePath,
-      fixHint: 'Demote secondary H1 headings to H2 (##) or run `repokeel content format`.',
-      autoFixable: true
+      fixHint: 'Keep one H1 for the title. Change section headings to H2 (##).',
+      autoFixable: false
     });
   }
 
@@ -90,22 +92,24 @@ export function auditContent(evidence, preset) {
   }
 
   // Check Quick Start
-  const hasQuickStart = /quick\s*start|getting\s*started|comece\s*aqui|instalação|installation/i.test(evidence.readmeContent || '');
+  const { headings, lines } = readOutline(evidence.readmeContent);
+  const hasQuickStart = headings.some(h => h.level >= 2 && (isStartSection(h) ||
+    /\b(?:quick\s*start|getting\s*started|comece\s*aqui|instalação|installation)\b/iu.test(h.title)));
   if (!hasQuickStart && preset !== 'profile') {
     findings.push({
       id: 'CONTENT_NO_QUICK_START',
       layer: 'content',
       severity: 'warning',
       title: 'Missing Quick Start Section',
-      message: 'No Quick Start section found in README. Users need <= 5 commands to achieve their first success.',
+      message: 'No Quick Start heading detected in the README.',
       evidencePath: evidence.readmePath,
-      fixHint: 'Add a concise Quick Start section with executable commands.',
-      autoFixable: true
+      fixHint: 'Add a Quick Start section with a tested command and its expected output.',
+      autoFixable: false
     });
   }
 
   // Check placeholder words
-  const placeholderMatch = (evidence.readmeContent || '').match(/\b(TODO|TBD|Coming soon|Lorem ipsum)\b/i);
+  const placeholderMatch = projectTextLines(lines).join('\n').match(/\b(TODO|TBD|Coming soon|Lorem ipsum)\b/i);
   if (placeholderMatch) {
     findings.push({
       id: 'CONTENT_PLACEHOLDER_FOUND',
@@ -187,8 +191,8 @@ export function auditSignal(evidence, preset) {
         title: 'Unverified Build Badge',
         message: `README contains a build status badge (${badge.alt || badge.url}) but no GitHub Actions workflows exist in .github/workflows.`,
         evidencePath: evidence.readmePath,
-        fixHint: 'Create .github/workflows/ci.yml or remove the orphan badge.',
-        autoFixable: true
+        fixHint: 'Link the badge to a verified build or remove it.',
+        autoFixable: false
       });
     }
 
@@ -213,8 +217,8 @@ export function auditSignal(evidence, preset) {
         title: 'Personal Profile Widget in Project Repo',
         message: `README embeds personal stats/trophy widget (${badge.alt || badge.url}). Profile widgets belong only in personal profile repositories, not code projects.`,
         evidencePath: evidence.readmePath,
-        fixHint: 'Remove personal streak/trophy stats from project README.',
-        autoFixable: true
+        fixHint: 'Remove the profile widget from the project README.',
+        autoFixable: false
       });
     }
   }
@@ -245,9 +249,17 @@ export function auditSignal(evidence, preset) {
  */
 export function auditGovernance(evidence, stage) {
   const findings = [];
-  const requiredGovFiles = STAGE_REQUIREMENTS[stage] || STAGE_REQUIREMENTS.public;
+  const target = Object.hasOwn(STAGE_REQUIREMENTS, stage) ? stage : 'public';
+  const manual = {
+    LICENSE: 'Ask the rights holder to choose the license. If they choose MIT, run `repokeel apply --preview --license MIT` and verify the copyright notice.',
+    CODEOWNERS: 'Add a CODEOWNERS rule for a confirmed person or team with write access.',
+    'ADOPTERS.md': 'In ADOPTERS.md, list only confirmed adopters who gave permission.',
+    'MAINTAINERS.md': 'Record agreed roles and public contacts in MAINTAINERS.md.',
+    'GOVERNANCE.md': 'Document who approves changes and releases in GOVERNANCE.md.',
+    'CONTRIBUTOR_LADDER.md': 'Describe actual roles and selection criteria in CONTRIBUTOR_LADDER.md.'
+  };
 
-  for (const requiredFile of requiredGovFiles) {
+  for (const requiredFile of STAGE_REQUIREMENTS[target]) {
     if (!evidence.governanceFiles[requiredFile]) {
       const isCritical = requiredFile === 'LICENSE' || requiredFile === '.gitignore' || requiredFile === 'SECURITY.md';
       findings.push({
@@ -255,9 +267,10 @@ export function auditGovernance(evidence, stage) {
         layer: 'governance',
         severity: isCritical ? 'error' : 'warning',
         title: `Missing Governance File: ${requiredFile}`,
-        message: `The repository is at stage '${stage}' but is missing required governance file '${requiredFile}'.`,
-        fixHint: `Run \`repokeel apply\` to generate ${requiredFile}.`,
-        autoFixable: true
+        message: `The '${target}' stage requires ${requiredFile}.`,
+        evidencePath: requiredFile,
+        fixHint: manual[requiredFile] || `Run \`repokeel apply --preview --stage ${target}\` and review .repokeel/preview/${requiredFile}.`,
+        autoFixable: !manual[requiredFile]
       });
     }
   }
@@ -325,9 +338,10 @@ export function auditArchitecture(evidence, stage, preset) {
       layer: 'architecture',
       severity: 'warning',
       title: 'Missing Architecture Section / Visual Map',
-      message: 'No architecture map or schematic found in README.md or assets/. High-converting repositories provide an editorial schematic, physical machine explainer, or Mermaid workflow diagram.',
-      fixHint: 'Run `repokeel identity` to generate architecture.svg and machine.svg, or `repokeel apply` to assemble the canonical Architecture section.',
-      autoFixable: true
+      message: 'No architecture section or diagram detected.',
+      evidencePath: evidence.readmePath || 'README.md',
+      fixHint: 'Add an Architecture section describing the main modules. Check `repokeel apply --preview` for a diagram if source folders are present.',
+      autoFixable: false
     });
   }
 
@@ -381,9 +395,7 @@ export function auditLifecycle(evidence, stage) {
   const hasStagedWorkflow = Boolean(
     evidence.hasStagedWorkflows ||
     (evidence.stagedWorkflows && evidence.stagedWorkflows.length > 0) ||
-    (evidence.structure && evidence.structure.rootFiles && evidence.structure.rootFiles.includes('docs') &&
-      evidence.docFiles && evidence.docFiles.some(f => /ci\.ya?ml(\.example)?$/i.test(f))) ||
-    (evidence.structure && evidence.structure.rootFiles && evidence.structure.rootFiles.includes('.repokeel'))
+    evidence.docFiles?.some(f => /(?:^|\/)ci\.ya?ml(\.example)?$/i.test(f))
   );
 
   if (!evidence.hasWorkflows && stage !== 'seed') {
@@ -392,9 +404,9 @@ export function auditLifecycle(evidence, stage) {
         id: 'LIFECYCLE_WORKFLOW_STAGED',
         layer: 'lifecycle',
         severity: 'info',
-        title: 'CI Workflow Staged for Deployment',
-        message: 'A CI workflow is staged in docs/ or .repokeel/. Ready to be committed to .github/workflows/ by a maintainer with GitHub Actions workflow OAuth scope.',
-        fixHint: 'Move staged workflow file to .github/workflows/ci.yml using git with workflow scope.',
+        title: 'Possible CI Workflow Draft',
+        message: 'A possible CI workflow was found outside .github/workflows/.',
+        fixHint: 'Review the workflow and its permissions before adding it to .github/workflows/.',
         autoFixable: false
       });
     } else {
@@ -403,9 +415,10 @@ export function auditLifecycle(evidence, stage) {
         layer: 'lifecycle',
         severity: 'error',
         title: 'No CI Workflow Detected',
-        message: 'No GitHub Actions workflow found in .github/workflows. Automated verification is essential for public repositories.',
-        fixHint: 'Generate .github/workflows/ci.yml with `repokeel apply`.',
-        autoFixable: true
+        message: 'No GitHub Actions workflow detected.',
+        evidencePath: '.github/workflows',
+        fixHint: 'Run `repokeel apply --preview`. If no CI draft appears, add .github/workflows/ci.yml to run a tested project check.',
+        autoFixable: false
       });
     }
   }
@@ -419,8 +432,8 @@ export function auditLifecycle(evidence, stage) {
       title: 'Empty Untracked Directory Hazard',
       message: `Found ${evidence.freshCloneHazards.length} empty directory/directories without .gitkeep: ${evidence.freshCloneHazards.slice(0, 3).join(', ')}. Git does not track empty directories; tests assuming their existence will fail on fresh clones.`,
       evidencePath: evidence.freshCloneHazards[0],
-      fixHint: 'Add .gitkeep to required empty directories or update scripts to use mkdir(parents=True) / fs.mkdir(..., { recursive: true }).',
-      autoFixable: true
+      fixHint: 'Add .gitkeep to required directories or create them in setup scripts.',
+      autoFixable: false
     });
   }
 
@@ -434,8 +447,8 @@ export function auditLifecycle(evidence, stage) {
       layer: 'lifecycle',
       severity: 'info',
       title: 'Missing Automated Dependency Updates',
-      message: 'No Renovate or Dependabot configuration found. Maintenance degrades as dependencies age silently.',
-      fixHint: 'Add renovate.json or .github/dependabot.yml.',
+      message: 'No Renovate or Dependabot configuration detected.',
+      fixHint: `Run \`repokeel apply --preview --stage ${stage}\` and review .repokeel/preview/renovate.json.`,
       autoFixable: true
     });
   }

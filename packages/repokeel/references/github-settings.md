@@ -47,8 +47,8 @@ Exit code: 0 when no error, 1 with errors, 2 for bad input.
 GitHub has no API for this card, and "Upload an image" opens a native file dialog that browser
 automation cannot reach. Do this only when the owner asks for the upload:
 
-1. `repokeel identity social` writes and checks `assets/social-preview.png` (2:1, under 1 MB). Open the
-   PNG and look at it: a size check does not catch a zoomed or cropped render.
+1. Run `repokeel identity social` in the target checkout. With a supported rasterizer it generates
+   `social-preview.png` under `assets/`. Check the file size and dimensions, then open the PNG to inspect the crop.
 2. Commit and push the PNG. The snippet fetches it from that commit, never from a branch.
 3. `repokeel identity social --upload-snippet` checks the PNG is committed unchanged and on the remote,
    then prints a snippet with the commit SHA and the file's SHA-256.

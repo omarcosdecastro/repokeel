@@ -51,7 +51,7 @@ export function projectCommandGroups(info = {}) {
   add('Cargo.toml', ['cargo build', 'cargo test', 'cargo clippy'], ['cargo test'], 'cargo test');
   add('go.mod', ['go build ./...', 'go test ./...', 'go vet ./...'], ['go test ./...'], 'go test ./...');
   const pytestConfig = info.pytestSource || ['pytest.ini', 'conftest.py'].find((file) => files.has(file));
-  if (files.has('uv.lock')) {
+  if (files.has('uv.lock') && files.has('pyproject.toml')) {
     const commands = pytestConfig ? ['uv sync', 'uv run pytest'] : ['uv sync'];
     add('uv.lock', commands, commands, pytestConfig && 'uv run pytest');
   } else if (pytestConfig) {

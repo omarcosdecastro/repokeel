@@ -11,6 +11,7 @@ import path from 'node:path';
 import { hasArchitectureDiagram, lintMermaidBlocks, lintSvgContent } from './diagram-lint.js';
 import { detectCsvFormulaInjection } from './sanitizer.js';
 import { markdownLinks, destination } from './markdown-links.js';
+import { readOutline } from './readme-sections.js';
 import { headingSlugs } from './markdown-gfm.js';
 import { findBrokenRelativeLinks } from './relative-links.js';
 import { readProjectTools } from './project-tooling.js';
@@ -317,10 +318,7 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
     const words = readmeContent.trim().split(/\s+/).filter(Boolean);
     readmeWordCount = words.length;
 
-    // Strip code blocks before counting markdown headings
-    const contentWithoutCode = readmeContent.replace(/```[\s\S]*?```/g, '');
-    const h1Matches = contentWithoutCode.match(/^#\s+[^\n]+/gm);
-    readmeH1Count = h1Matches ? h1Matches.length : 0;
+    readmeH1Count = readOutline(readmeContent).headings.filter(h => h.level === 1).length;
 
     badges = extractBadges(readmeContent);
     brokenRelativeLinks = await findBrokenRelativeLinks(readmeContent, resolvedRoot, onUncheckedLink);

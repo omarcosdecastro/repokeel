@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readCheckedText } from './readme-file.js';
+import { QUICK_START } from './readme-sections.js';
 import { rawHtmlLines } from './markdown-gfm.js';
 
 const MAX_MANIFEST_BYTES = 256 * 1024;
@@ -14,7 +15,6 @@ const SHELL = /^(?:sh|bash|shell)$/i;
 const ROOT_README = /^readme(?:\.[a-z]{2,3}(?:-[a-z\d]{2,8})*)?\.md$/i;
 const SCRIPT = /^(npm|pnpm)[ \t]+run[ \t]+([a-zA-Z\d_][a-zA-Z\d:._-]*)$/;
 
-const QUICK_START = /^(?:quick\s*start|getting started|início rápido|démarrage rapide|inicio rápido|schnellstart|快速开始|クイックスタート|빠른 시작)$/iu;
 const ATX = /^ {0,3}(#{1,6})(?:[ \t]+(.*)|$)/;
 const SETEXT = /^ {0,3}(=+|-+)[ \t]*$/;
 

@@ -32,11 +32,15 @@ The rule compares literal `npm run NAME` and `pnpm run NAME` examples in shell c
 > Audit my checkout at /path/to/my-project with RepoKeel. Report the findings by severity and cite the files. Keep the checkout read-only.
 
 ```bash
-pnpm repokeel audit --path "${REPO:?}"
+pnpm repokeel audit --path "${REPO:?}" --top 3
 pnpm --silent repokeel audit --path "${REPO:?}" --json
 ```
 
-Use the text report to review findings or the JSON report for a script. The audit reads the local files. Add `--strict` to make audit warnings and errors fail the command. The JSON report also names RepoKeel and its author in `generator`.
+`--top 3` shows up to three findings, ordered by severity. Ties keep their original order. Choose a limit from 1 to 10. Omit it to see the full audit.
+
+For an agent, combine `--top 3` with `--json`. Read `totalFindings` and `omittedFindings` before drawing conclusions. Each layer reports its score and finding count. The top-level `findings` array contains the selected entries. The full audit determines the score and `--strict` exit status in both views.
+
+The audit reads the local files. Add `--strict` to make audit warnings and errors fail the command. The JSON report also names RepoKeel and its author in `generator`.
 
 For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
 
@@ -113,7 +117,7 @@ Inspect `"$REPO/.repokeel/preview/"` and compare the drafts with existing files.
 pnpm repokeel apply --path "${REPO:?}" --write
 git -C "${REPO:?}" status --short
 git -C "${REPO:?}" diff
-pnpm repokeel audit --path "${REPO:?}"
+pnpm repokeel audit --path "${REPO:?}" --top 3
 ```
 
 RepoKeel keeps existing governance files and backs up files it replaces under `.repokeel/backup/`.

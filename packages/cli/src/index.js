@@ -18,6 +18,7 @@ import { cmdCodemap } from './commands-codemap.js';
 import { cmdPr } from './commands-pr.js';
 import { cmdDeps } from './commands-deps.js';
 import { cmdRelease } from './commands-release.js';
+import { parseReadmeArgs } from './commands-readme.js';
 import { cmdCommit, cmdReadme } from './commands-commit.js';
 import { cmdGithubCheck, cmdContrib } from './commands-github.js';
 import { cmdBrief } from './commands-brief.js';
@@ -36,6 +37,10 @@ export function parseArgs(args) {
     flags: {},
     options: {}
   };
+
+  if (result.command === 'readme' && args[1] === 'check') {
+    return { ...result, ...parseReadmeArgs(args.slice(2)) };
+  }
 
   let idx = 1;
   if (args[1] && !args[1].startsWith('-')) {
@@ -82,18 +87,38 @@ export async function runCli(argv) {
   if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
   if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
   if (argv[0] === 'share' && argv[1] === 'push-check') return cmdPushCheck(argv.slice(2));
-  const parsed = parseArgs(argv);
+  if (argv[0] === 'integrate') return cmdIntegrate(argv.slice(1));
+  let parsed;
+  try {
+    parsed = parseArgs(argv);
+  } catch (err) {
+    if (argv.includes('--json')) console.error(JSON.stringify({ error: err.message }));
+    else console.error(`repokeel ${argv[0]}: ${err.message}`);
+    return 2;
+  }
   parsed.rawArgs = argv.slice(1);
-  if (parsed.command === 'integrate') return cmdIntegrate(parsed.rawArgs);
-  const targetDir = path.resolve(parsed.options.path || process.cwd());
 
   // --help must never reach a command that writes (identity once wrote SVGs on --help). Only commands
   // with their own help text receive it; every other one gets the global help.
   const ownHelp = new Set(['pr', 'deps', 'dependencies', 'release']);
-  if ((parsed.flags.help || parsed.flags.h || parsed.subcommand === 'help') && !ownHelp.has(parsed.command)) {
-    parsed.command = 'help';
+  const help = parsed.flags.help || parsed.flags.h || parsed.options.help !== undefined || parsed.subcommand === 'help';
+  if (help) {
+    if (!ownHelp.has(parsed.command)) parsed.command = 'help';
+    else if (parsed.command === 'release') parsed.subcommand = undefined;
+    else parsed.flags.help = true;
   }
-  if (parsed.command === 'release' && (parsed.flags.help || parsed.flags.h)) parsed.subcommand = undefined;
+
+  // The generic parser retains only the last value. Never let a bad explicit target select the working tree.
+  const directory = parsed.options.path;
+  const repeated = parsed.rawArgs.filter(arg => arg === '--path' || arg.startsWith('--path=')).length > 1;
+  const invalid = directory !== undefined && (!directory.trim() || directory.includes('\0') || Buffer.byteLength(directory) > 4096);
+  if (!help && (parsed.flags.path || repeated || invalid)) {
+    const error = '--path requires a non-blank value of at most 4096 bytes without NUL characters. Specify it only once.';
+    if (parsed.flags.json) console.error(JSON.stringify({ error }));
+    else console.error(error);
+    return 2;
+  }
+  const targetDir = path.resolve(directory ?? '.');
 
   switch (parsed.command) {
     case 'init':
@@ -187,8 +212,8 @@ ${c.bold}USAGE:${c.reset}
 
 ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}init${c.reset} [--preset <p>] [--stage <s>]   Scaffold repository architecture (English default)
-  ${c.cyan}audit${c.reset} [--json] [--stage <s>]       Audit repository against 6 architectural layers
-  ${c.cyan}preflight${c.reset} [--json] [--stage <s>]   Run 5 Hard Gates + Star Conversion check before release
+  ${c.cyan}audit${c.reset} [--top N] [--json] [--stage S]  Audit six areas. Use --top 1..10 to show priority findings
+  ${c.cyan}preflight${c.reset} [--json] [--stage <s>]   Run 5 hard gates and an advisory README presentation check
   ${c.cyan}map${c.reset} [--write] [--out <file>]        Generate grounded Repo Map (Start Here, Main Flow, Ignore First)
   ${c.cyan}compare arch <base> <head>${c.reset}         Compare architecture models for drift, topology & scope
   ${c.cyan}launch${c.reset} [--write]                    Generate multi-channel launch playbook & distribution guide
@@ -224,7 +249,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}score${c.reset}                               Output quick score breakdown (0-100)
 
 ${c.bold}PRESETS:${c.reset}
-  seed | library | app | monorepo | profile | docs
+  seed | library | app | monorepo | profile | docs | agent-toolkit (alias: systems)
 
 ${c.bold}STAGES:${c.reset}
   seed | public | community | governed

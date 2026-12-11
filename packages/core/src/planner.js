@@ -5,7 +5,7 @@
  * License: MIT
  */
 
-import { assembleReadme, renderReadmeCredit, README_PRECEDENCE } from '@repokeel/content';
+import { assembleReadme, escapeReadmeText, renderReadmeCredit, README_PRECEDENCE } from '@repokeel/content';
 import { generateGovernanceFiles, getRequiredFilesForStage, projectCommandGroups } from '@repokeel/governance';
 import {
   renderHeroSvg,
@@ -22,7 +22,12 @@ import { getCIWorkflow, getRenovateConfig, getChangesetsConfig } from '@repokeel
 import { getPreset } from '@repokeel/presets';
 import { planPqcProfile } from './pqc-profiles.js';
 import { planPqc } from './pqc-lifecycle.js';
+import { readmeTour } from './readme-tour.js';
 import { scanFences } from './markdown-gfm.js';
+
+function boundedText(value, limit) {
+  return typeof value === 'string' && value.length <= limit ? value.trim().replace(/\s+/g, ' ') : '';
+}
 
 function detectReadmeCredit(markdown) {
   if (!markdown?.includes('repokeel:credit')) return 'off';
@@ -55,7 +60,8 @@ const readmeNames = new Set(README_PRECEDENCE.map(name => name.toLowerCase()));
 export function planRepository(evidence, options = {}) {
   const presetDef = getPreset(options.preset || 'library');
   const stage = options.stage || presetDef.defaultStage;
-  const name = evidence.name || 'repokeel-project';
+  const name = boundedText(evidence.name, 200) || 'repokeel-project';
+  const tagline = boundedText(evidence.description, 500);
   // Never default to RepoKeel's own author: a LICENSE copyright line must name the real holder.
   const author = options.author || evidence.author;
 
@@ -67,10 +73,9 @@ export function planRepository(evidence, options = {}) {
   const theme = extractTheme(evidence);
   const heroSvg = renderHeroSvg({
     title: name,
-    tagline: evidence.description,
+    tagline,
     theme
   });
-  const tagline = evidence.description || '';
 
   files.push({
     relativePath: 'assets/hero.svg',
@@ -80,7 +85,7 @@ export function planRepository(evidence, options = {}) {
   });
 
   // The selected target stage is a planning choice, not evidence of maturity.
-  const signals = deriveProofSignals(evidence);
+  const signals = deriveProofSignals({ ...evidence, version: boundedText(evidence.version, 100) });
   if (signals.length) {
     files.push({
       relativePath: 'assets/proof-strip.svg',
@@ -99,7 +104,9 @@ export function planRepository(evidence, options = {}) {
   });
 
   // Architecture: boxes from real folders and workspace packages, or nothing.
-  const archNodes = deriveArchitectureNodes(evidence, name);
+  const workspacePackages = (evidence.workspacePackages || []).filter(pkg =>
+    typeof pkg === 'string' && pkg.length <= 100 && /^[\p{L}\p{N}._@ /-]+$/u.test(pkg));
+  const archNodes = deriveArchitectureNodes({ ...evidence, workspacePackages }, name);
   if (archNodes) {
     files.push({
       relativePath: 'assets/architecture.svg',
@@ -139,24 +146,30 @@ export function planRepository(evidence, options = {}) {
   const license = evidence.license || (writeMit && required.includes('LICENSE') ? { type: 'MIT', path: 'LICENSE' } : undefined);
   const existingReadme = evidence.hasReadme || evidence.structure.rootFiles.some(file => readmeNames.has(file.toLowerCase()));
   const credit = options.credit ?? (existingReadme ? detectReadmeCredit(evidence.readmeContent) : 'source');
+  const tour = readmeTour(evidence, quickStart);
+  const source = quickStart?.source;
+  const location = source && source.length <= 200 && !/[`\x00-\x1f\x7f]/.test(source)
+    ? `Run from the directory containing \`${source}\`.`
+    : 'Run from the repository root.';
   const readmeContent = assembleReadme({
-    name,
-    tagline,
+    ...tour,
+    name: escapeReadmeText(name),
+    tagline: escapeReadmeText(tagline),
     heroPath: 'assets/hero.svg',
     heroAlt: tagline ? `${name}: ${tagline}` : name,
     proofStripPath: signals.length ? 'assets/proof-strip.svg' : undefined,
     proofStripAlt: proofStripAlt(signals),
     architectureSvgPath: archNodes ? 'assets/architecture.svg' : undefined,
     architectureAlt: archNodes ? `${name} layout: ${describeArchitecture(archNodes)}` : undefined,
-    architectureMap: describeArchitecture(archNodes),
-    quickStartNote: quickStart ? [`Run from the directory containing \`${quickStart.source}\`.`, quickStart.note].filter(Boolean).join(' ') : undefined,
+    architectureMap: tour.howItWorks.length ? undefined : escapeReadmeText(describeArchitecture(archNodes) || ''),
+    quickStartNote: quickStart ? [location, quickStart.note].filter(Boolean).join(' ') : undefined,
     quickStartCommands: quickStart?.quickStart,
     docLinks: evidence.hasDocs ? [{ title: 'Browse the project documentation', path: 'docs/' }] : undefined,
     contributingText: contributingPath ? `See the [contribution guide](${contributingPath}).` : undefined,
     licenseType: license?.type === 'Custom' ? undefined : license?.type,
     licensePath: license?.path,
     missingLicenseFile: !license,
-    author: options.author || evidence.manifestAuthor,
+    author: escapeReadmeText(boundedText(options.author || evidence.manifestAuthor, 200)),
     credit
   });
 

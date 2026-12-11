@@ -10,6 +10,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { findBrokenRelativeLinks } from '../src/relative-links.js';
 
 const cli = fileURLToPath(new URL('../../cli/bin/repokeel.js', import.meta.url));
 
@@ -109,4 +110,68 @@ test('Python fresh-checkout preview installs declared dependencies and the src p
   assert.doesNotMatch(scripts.readme + scripts.agents, /install[^\n]*-e \./);
   const unknown = await project(t, { 'pyproject.toml': config, 'tests/test_demo.py': 'pass\n' });
   assert.doesNotMatch(unknown.readme + unknown.agents, /pip install|python -m pytest/);
+});
+
+test('preview links observed features and explains the selected command without copying shell bodies', async t => {
+  const p = await project(t, {
+    'package.json': JSON.stringify({ name: 'maps', scripts: {
+      test: 'node --test', build: 'node secret-build-body.js', deploy: 'custom-command'
+    } }),
+    'src/index.js': '', 'tests/maps.js': '', 'examples/demo.js': '', 'docs/usage.md': '',
+    'docs/](javascript:bad).md': '', '.github/workflows/check.yml': ''
+  });
+  const { readme } = p;
+  assert.match(readme, /\[Highlights\]\(#highlights\).*\[Quick Start\]\(#quick-start\).*\[How it works\]\(#how-it-works\).*\[Documentation\]\(#documentation\)/);
+  assert.match(readme, /## Highlights\n\n- .*\]\(examples\/\)/);
+  assert.match(readme, /\]\(docs\/usage.md\)/);
+  assert.match(readme, /npm run build/);
+  assert.match(readme, /## How it works\n\n1\. .*\]\(package\.json\).*\n2\. .*\]\(src\/\).*\n3\. .*\]\(tests\/\)/);
+  assert.equal(readme.match(/npm test/g)?.length, 1);
+  assert.equal(readme.match(/assets\/architecture\.svg/g)?.length, 1);
+  assert.doesNotMatch(readme, /## Architecture|secret-build-body|deploy|custom-command|javascript:bad|tests pass/i);
+  assert.equal(p.run('--preview').includes('Error:'), false);
+  assert.equal(await p.preview('README.md'), readme);
+  p.run('--write');
+  assert.equal(await p.read('README.md'), readme);
+  const unchecked = [];
+  assert.deepEqual(await findBrokenRelativeLinks(readme, p.root, link => unchecked.push(link)), []);
+  assert.deepEqual(unchecked, []);
+});
+
+test('preview avoids empty navigation, fabricated flows and unsafe metadata', async t => {
+  const empty = await project(t, { 'package.json': '{', 'docs/](javascript:bad).md': '' }, ['--preset', 'seed']);
+  assert.doesNotMatch(empty.readme, /## Highlights|## How it works|\]\(#|javascript:/);
+  const p = await project(t, {
+    'package.json': JSON.stringify({ name: 'sample', description: 'x'.repeat(10000), scripts: { test: 'node --test' } }),
+    'src/demo.js': '', 'packages/](javascript:bad)/package.json': '{}',
+    'docs/getting-started.md': '', 'docs/test.md': ''
+  });
+  assert.match(p.readme, /## How it works/);
+  assert.doesNotMatch(p.readme, /javascript:|x{1000}/);
+});
+
+test('preview follows Makefile priority and keeps the Go module path grounded', async t => {
+  const p = await project(t, {
+    Makefile: 'check:\n\t@true\n', 'go.mod': 'module example.org/maps\n',
+    'cmd/main.go': '', 'internal/check.go': '', 'examples/sample.go': ''
+  });
+  assert.match(p.readme, /## How it works\n\n1\. .*check.*\]\(Makefile\)/);
+  assert.match(p.readme, /\]\(internal\/\)/);
+  assert.doesNotMatch(p.readme, /package\.json|npm|tests pass/i);
+});
+
+test('uv.lock alone cannot select uv or suppress a requirements-based pytest setup', async t => {
+  const orphan = await project(t, { 'uv.lock': '' });
+  for (const text of [orphan.readme, orphan.agents]) assert.doesNotMatch(text, /uv sync|uv run|## Quick Start/);
+  const p = await project(t, { 'uv.lock': '', 'requirements-dev.txt': 'pytest>=7\n', 'tests/test_demo.py': '' });
+  for (const text of [p.readme, p.agents, await p.preview('CONTRIBUTING.md')]) {
+    assert.match(text, /python -m pip install -r requirements-dev\.txt pytest\npython -m pytest/);
+    assert.doesNotMatch(text, /uv sync|uv run/);
+  }
+  const workflow = await p.preview('.github/workflows/ci.yml');
+  assert.match(workflow, /python -m pip install -r requirements-dev\.txt/);
+  assert.match(workflow, /python -m pytest/);
+  assert.doesNotMatch(workflow, /setup-uv|uv run/);
+  const uv = await project(t, { 'pyproject.toml': '[project]\nname="maps"\n', 'uv.lock': '', 'pytest.ini': '[pytest]\n' });
+  assert.match(uv.readme, /uv sync\nuv run pytest/);
 });

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="656" height="116" viewBox="0 0 656 116" role="img" aria-labelledby="review-flow-title review-flow-desc">
+  <title id="review-flow-title">Review RepoKeel changes before writing</title>
+  <desc id="review-flow-desc">Run repokeel audit, run repokeel apply --preview, inspect the files in .repokeel/preview/, then run repokeel apply --write if you accept the changes.</desc>
+  <rect x="1" y="1" width="654" height="114" rx="14" fill="#0f172a" stroke="#334155" stroke-width="2"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#94a3b8" stroke-width="3">
+      <path d="M100 42H184m-8-8 8 8-8 8"/>
+      <path d="M268 42H344m-8-8 8 8-8 8"/>
+      <path d="M440 42H496m-8-8 8 8-8 8"/>
+    </g>
+    <g stroke="#38bdf8" stroke-width="3.5">
+      <circle cx="56" cy="38" r="14"/>
+      <path d="m66 48 12 12M50 39l4 4 8-9"/>
+      <rect x="208" y="24" width="40" height="36" rx="5"/>
+      <path d="M208 34H248M228 34V60M215 43h6m-6 8h4m16-8h6m-6 8h6"/>
+    </g>
+    <path d="M392 2V16M392 68V114" stroke="#475569" stroke-width="2" stroke-dasharray="4 6"/>
+    <g stroke="#5eead4" stroke-width="3.5">
+      <path d="M364 42Q392 6 420 42Q392 78 364 42Z" fill="#113338"/>
+      <circle cx="392" cy="42" r="9"/>
+      <path d="M536 24V48m-10-10 10 10 10-10M518 48v8q0 4 4 4h28q4 0 4-4v-8"/>
+    </g>
+  </g>
+  <g font-family="ui-monospace, SFMono-Regular, Consolas, monospace" font-weight="600" font-size="24" text-anchor="middle" fill="#f8fafc">
+    <text x="60" y="94">audit</text>
+    <text x="228" y="94">apply --preview</text>
+    <text x="536" y="94" fill="#5eead4">apply --write</text>
+  </g>
+</svg>

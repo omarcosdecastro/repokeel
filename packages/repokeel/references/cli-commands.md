@@ -14,7 +14,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | Command | Writes? | Purpose |
 |---|---|---|
 | `init [--preset P] [--stage S]` | no | Show the proposed scaffold for the target project |
-| `audit [--json] [--stage S] [--strict]` | no | Score the 6 layers and list findings. JSON includes `generator` metadata |
+| `audit [--top N] [--json] [--stage S] [--strict]` | no | Show all findings or the first 1–10 by severity. Compact JSON includes `totalFindings`, `omittedFindings` and per-layer counts. Scores and strict checks use all findings |
 | `score` | no | Quick 0-100 breakdown |
 | `plan [--pqc-target TARGET] [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
 | `apply --preview` / `apply --write` | preview: drafts and previous preview archive | Stage in `.repokeel/preview/`. The prior draft is kept in `.repokeel/preview-history/`. Write preserves existing governance and backs up replaced files to `.repokeel/backup/` |
@@ -24,7 +24,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `identity [--out DIR] [--extras]` | yes | SVG hero; proof strip and architecture only from evidence |
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
-| `readme check [--file F] [--lang L] [--strict]` | no | README clarity, accessibility, GitHub formatting and documented package scripts. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
+| `readme check [--file F] [--lang L] [--strict] [--json]` | no | README clarity, accessibility, formatting and package scripts. Navigation `suggestions` are advisory. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
 | `map [--write] [--out FILE]` | with `--write` or `--out FILE` | File and configuration signals with open questions for unverified behavior |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
 | `geo check` | no | `llms.txt` against llmstxt.org: H1, summary, H2 sections that are link lists, links that exist |

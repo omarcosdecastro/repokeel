@@ -47,7 +47,7 @@ as separate sources that both apply: [custom instructions](https://github.com/gi
 
 `repokeel apply` writes the short `AGENTS.md` from evidence: `package.json` scripts, the package manager,
 Makefile targets, top-level folders, and the standard commands of the manifests at the root
-(`Package.swift`, an Xcode project, `Cargo.toml`, `go.mod`, `uv.lock` with pytest, `Gemfile`). An Xcode
+(`Package.swift`, an Xcode project, `Cargo.toml`, `go.mod`, `uv.lock` with `pyproject.toml` and pytest, `Gemfile`). An Xcode
 project gets `xcodebuild -list`, never a guessed scheme. What it cannot know is a marked `TODO`.
 
 ### Agent Skills (`SKILL.md`)

@@ -11,7 +11,7 @@ metadata:
   invocation_mode: "model"
 ---
 
-# RepoKeel — Repository Operating System
+# RepoKeel
 
 ## Section Index
 
@@ -41,20 +41,10 @@ Check repository claims against files and observed results. Use the [CLI referen
 
 ## Use When
 
-- **Build**: audit a repository across the 6 layers, scaffold a new repository or monorepo
-  (`seed`, `library`, `app`, `monorepo`, `profile`, `docs`), or redesign a README from code evidence.
-- **Maintain**: feature or refactor work changed the repository surface; README, install steps,
-  templates, labels, CODEOWNERS, governance or workflows drifted; the repository feels stale.
-- **Ship**: a release needs changelog, migration notes or tags checked; an open pull request
-  needs CI fixes, conflict resolution or review follow-up before a human can merge it.
-- **Guard**: a pre-publication gate, dependency pin safety, commit-message rules, GitHub settings
-  (About box, social preview, security reporting, rulesets, immutable releases), or a stop gate.
-- **Contribute**: the user wants to fix an issue in someone else's repository or fork: read its rules
-  and AI policy, check the issue is free, find duplicate pull requests, sync the fork, draft the PR.
-- **Brief**: the user asks what to do next, wants an end-of-day plan, or a morning check of it.
-- **Share**: a local project is about to become a public GitHub repository, or the user asks whether
-  it is ready to push: lean agent files, `llms.txt`, pinned actions, README translations, no private
-  files, home paths, invisible characters or names that exist only on the author's machine.
+- Audit, scaffold or maintain a repository, its README, workflows or agent files.
+- Check a release, prepare a public push, contribute upstream or follow up on a PR.
+- Review changes in workflow permissions or triage scanner reports.
+- Prioritize repository work with a daily brief.
 
 ## Do Not Use When
 
@@ -66,13 +56,8 @@ Check repository claims against files and observed results. Use the [CLI referen
 
 ## Version Baseline
 
-- 0.5.0 adds translations that record their English source revision.
-- Node.js >= 20. Staged changes live in `.repokeel/preview/`.
-- Generated workflows pin actions to commit SHAs. Existing governance files
-  are kept. Adding an MIT license requires an explicit choice.
-- `--help` stops before command execution. Skill installation prints the plan
-  without `--yes`. The default links to installed personal hosts. Project scope
-  creates shared or host-specific entries from a pinned in-project checkout.
+Use Node.js 20 or later. Workflows pin actions by commit. The skill installer previews
+personal links or project entries by default. Use `--yes` after review.
 
 ## Invocation
 
@@ -89,13 +74,8 @@ From the RepoKeel checkout, `pnpm repokeel` runs the same CLI. In recipes below,
 
 ## Inputs Expected
 
-Required:
-- The target repository path, or the current workspace.
-- The intent: a lane (Build, Maintain, Ship, Guard, Contribute, Brief) or a command.
-
-Helpful:
-- Preset (`seed`, `library`, `app`, `monorepo`, `profile`, `docs`) and stage (`seed`, `public`, `community`, `governed`).
-- For the PR loop: the PR number, and the loop's own push count when the PR has no human event yet.
+Identify the checkout, task and applicable preset and stage. For PR follow-up,
+get the PR number and count loop pushes since the last human event.
 
 ## Skill Limits
 
@@ -125,26 +105,20 @@ Keep sensitive details private. Review any proposed patch through the project's 
 ## Workflow
 
 ### Recipe 1: Audit Repository (Read-Only)
-When asked: *"Use RepoKeel to audit this repository. Do not edit files."*
 
-1. Read all six layers in `repokeel audit --json`.
+1. Read all six layers in `repokeel audit --json`. For a shortlist, use `repokeel audit --top 3 --json` and report `omittedFindings`.
 2. For `requirements.txt` and `uv.lock` without `pyproject.toml`, [compare pins read-only](references/cli-commands.md#dependency-evidence).
 3. For agent instructions, run `repokeel agents inventory --json` and `repokeel agents check --strict`. Report paths and coverage. Leave file contents out of the inventory report.
 4. Report severity (`error`, `warning`, `info`), paths and fixes. Leave files unchanged.
 
 ### Recipe 2: Redesign README Homepage from Evidence (Preview First)
-When asked: *"Use RepoKeel to redesign the README homepage from real project evidence. Preview first."*
 
-1. Inspect: `repokeel plan --preset library`.
-2. Stage: `repokeel apply --preview --preset library`; review the new `.repokeel/preview/`. A previous preview moves to `.repokeel/preview-history/`.
-3. Check `.repokeel/preview/README.md` and `.repokeel/preview/assets/hero.svg`:
-   - run the quick start and link one example to its input and observed result;
-   - every badge has a backing workflow, license or registry;
-   - deep sections link to `docs/`.
-4. Show the diff. After the user confirms: `repokeel apply --write --preset library`.
+1. Run `repokeel plan` and `repokeel apply --preview` with the same project options.
+2. Compare `.repokeel/preview/README.md` and its assets with the original. Preserve project-specific answers, credits, caveats and links.
+3. Check each highlight against its source. Explain one workflow from input to result. Verify the Quick Start in a trusted checkout. Use Recipe 9.
+4. Show the diff. After approval, repeat the reviewed options with `apply --write`. It rebuilds the plan, so preview again if inputs changed.
 
 ### Recipe 3: Scaffold a New Public Library Repo
-When asked: *"Use RepoKeel to scaffold a new public library repo at stage public."*
 
 1. `repokeel init --preset library --stage public`.
 2. `repokeel apply --preview --preset library --stage public`.
@@ -156,7 +130,6 @@ When asked: *"Use RepoKeel to scaffold a new public library repo at stage public
 4. `repokeel apply --write --preset library --stage public`, then `repokeel audit`.
 
 ### Recipe 4: Maintain After Launch (Drift Repair)
-When asked: *"This change shipped; make the repository match it."*
 
 1. Inspect what changed: the diff, release delta, workflows, docs, examples, templates, settings.
 2. Find drift: `repokeel audit`, `repokeel docs sync` (preview), `repokeel codemap stale`, `repokeel deps check`.
@@ -166,7 +139,6 @@ When asked: *"This change shipped; make the repository match it."*
 5. Re-run `repokeel audit`. Maintenance floor and checks: [references/maintenance-floor.md](references/maintenance-floor.md).
 
 ### Recipe 5: Release Hygiene
-When asked: *"Is this ready to release?"*
 
 1. `repokeel release check --stage public` (add `--strict` to fail on warnings, `--json` for data).
 2. Fix each finding: a missing `## X.Y.Z` heading, an empty entry, a major bump without
@@ -175,7 +147,6 @@ When asked: *"Is this ready to release?"*
 4. `APPROVED_FOR_PUBLISH` reports local readiness. Confirm authority for the exact tag, commit, notes and assets before a release. Resolve `BLOCKED` and rerun the check.
 
 ### Recipe 6: PR Follow-Up Loop (Never Merges)
-When asked: *"Carry PR N to merge."*
 
 1. `repokeel pr risk` estimates merge risk. Draft the PR body with `repokeel pr format`, supplying the
    actual check command and outcome. Mark checks that did not run. Git and GitHub CLI publish the
@@ -189,7 +160,6 @@ When asked: *"Carry PR N to merge."*
    Rules, action table and known limits: [references/pr-follow-up-loop.md](references/pr-follow-up-loop.md).
 
 ### Recipe 7: Contribute to Someone Else's Repository
-When asked: *"Fix issue 123 in owner/name."*
 
 1. `repokeel contrib check --repo owner/name --issue 123`. Verdict `stop`: report why and stop.
    `ask-first`: draft the comment for the user to post. `go`: continue.
@@ -199,16 +169,14 @@ When asked: *"Fix issue 123 in owner/name."*
    Rules and etiquette: [references/contributing-to-others.md](references/contributing-to-others.md).
 
 ### Recipe 8: Daily Brief
-When asked: *"What should I do next?"* or *"Plan tomorrow."*
 
 1. `repokeel brief` (or `--no-gh` offline); `--write` saves a private brief.
 2. Report the top priorities with their first move. The next morning: `repokeel brief check`.
    Buckets, ranking and limits: [references/repo-brief.md](references/repo-brief.md).
 
 ### Recipe 9: Clear, Accessible README
-When asked: *"Make the README clearer and more attractive."*
 
-1. Run `repokeel readme check` and follow the source evidence in its findings.
+1. Run `repokeel readme check --json`. Verify findings against the source. Treat navigation suggestions as editorial advice.
 2. Explain the project near the title and run the quick start. Compare any prose
    revision with the source claims and caveats.
 3. Choose visuals that answer a reader question. Verify labels, diagram
@@ -220,7 +188,6 @@ checks and the [plain-language guide](references/plain-language-and-persuasion.m
 for editing and localization.
 
 ### Recipe 10: Repository Settings and Commit Hygiene
-When asked: *"Is this repository set up well on GitHub?"*
 
 1. `repokeel github check --stage public`; hidden settings are reported as unknown, never as off.
 2. Show each fix command; the user runs it. Details: [references/github-settings.md](references/github-settings.md).
@@ -229,7 +196,6 @@ When asked: *"Is this repository set up well on GitHub?"*
 3. `repokeel commit check` for unpushed commits; `repokeel commit hook --write` installs a commit-msg hook.
 
 ### Recipe 11: Prepare a Repository for Publication
-When asked: *"Turn this folder into a repository I can push."* or *"Is this ready to publish?"*
 
 1. For a new repository, use `repokeel init` to scaffold it. For an existing repository, start with `repokeel audit`. Review `repokeel apply --preview` before `apply --write`. Pass `--license MIT` only when the user chooses MIT.
 2. `repokeel geo` drafts `llms.txt` from the repository's docs. `repokeel identity` drafts the hero.
@@ -242,7 +208,6 @@ When asked: *"Turn this folder into a repository I can push."* or *"Is this read
 5. After an authorized push, verify the branch commit on GitHub. Run `repokeel github check` for the About box, topics and social preview. See the [sharing guide](references/shareable-repo.md).
 
 ### Recipe 12: Translate the README
-When asked: *"Add Portuguese and Japanese READMEs."* or *"Make the repository reachable in other languages."*
 
 1. Finish the English `README.md` first; every translation follows it.
 2. `repokeel i18n add pt-BR ja` (or `--recommended` for all seven). Each new file is the English
@@ -290,7 +255,7 @@ Every run returns, as applicable to its lane:
 ## Definition of Done
 
 - `repokeel audit` reports 0 errors for the target stage.
-- README follows the 12-section order with no placeholders (`TODO`, `TBD`).
+- README sections reflect available evidence. Check visible placeholders (`TODO`, `TBD`).
 - Every badge is backed by a real file, workflow or registry.
 - Governance files match the stage; release-facing changes appear in the changelog.
 - `repokeel release check` reports no errors before a release.
