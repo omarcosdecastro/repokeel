@@ -74,7 +74,7 @@ Run this from the RepoKeel checkout, with `REPO` set to the Git project you plan
 pnpm --silent repokeel share check --path "${REPO:?}" --strict --json
 ```
 
-Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. For earlier commits, see [Check unpublished commits](#check-unpublished-commits). Git submodules also need a separate scan. A recorded submodule makes the parent scan incomplete and causes `--strict` to fail.
+Look at the reported file, the Git snapshot and the rule. A sensitive value can still be staged after you edit the working copy. Review the staged diff and rerun the check before publishing. The check covers the current working tree, index and HEAD. For earlier commits, see [Check unpublished commits](#check-unpublished-commits). For an initialized first-level submodule, the check also covers its working files, index and pinned commit. If the pin differs or coverage is incomplete, `--strict` fails. [Compare the three commit IDs](project-integration.md#pin-the-checkout) before updating a checkout.
 
 Before sending a branch to GitHub, use [`share push-check`](../packages/repokeel/references/shareable-repo.md#verify-a-push-plan). It checks one exact Git command, push destination and commit offline. Confirm authorization separately. For scanner reports, follow the [private security report review guide](security-reports.md).
 

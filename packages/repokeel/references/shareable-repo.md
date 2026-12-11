@@ -185,7 +185,18 @@ Git resolves the effective push URL, including rewrites and configured push URLs
   unless the file is a recognized raw security artifact.
   The privacy check searches their raw bytes for visible text. Review pixels, archives, embedded
   objects and compressed metadata separately.
-- Unknown binary content, unsupported encodings, submodules and files larger than 1 MiB produce a
+- For a first-level submodule, the parent HEAD and index must record the same commit as the
+  child HEAD. RepoKeel checks the pinned tree, index and eligible working files with the parent's
+  privacy rules and any child list in `info/repokeel-private-terms`. Only unchanged, pinned
+  `.gitignore` files can exclude untracked child files. The working files also receive the
+  supply-chain, agent and llms.txt checks. README and license checks apply to the parent.
+  The check does not fetch missing objects or initialize a checkout.
+- Use Git's standard layout with child metadata under `modules/<path>` in the parent's Git
+  directory. Missing, redirected, divergent and nested submodules leave coverage incomplete.
+  The scan allows up to 16 first-level modules, 6,000 selected child paths in total and 100,000
+  object-store entries. Each child inventory also has a 6,000-path limit before ignore rules.
+  Exceeding a limit fails `--strict`.
+- Unknown binary content, unsupported encodings and files larger than 1 MiB produce a
   coverage warning. Warnings exit 1 with `--strict`. The scan reads live files and Git objects.
   Rerun it after changes to the checkout, index or ref.
 - Earlier commits, commit messages, author metadata, other refs, Git LFS payloads and remote state

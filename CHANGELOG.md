@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `share check` now checks initialized first-level Git submodules at the recorded commit. Missing, divergent and unsupported checkouts still fail `--strict`.
+
 ## 0.7.0
 
 - `audit --top 3` shows the highest-severity findings and how many remain. The score and strict checks still use the full audit. (#34)

@@ -91,8 +91,8 @@ function gitEnv() {
 }
 
 // Git tree/index records have a fixed ASCII header and a NUL-terminated filename.
-function list(root, args) {
-  const { stdout, stderr, status } = spawnSync('git', args, { cwd: root, env: gitEnv(), maxBuffer: 16 * 1024 * 1024, timeout: 15000 });
+function list(root, args, env = gitEnv()) {
+  const { stdout, stderr, status } = spawnSync('git', args, { cwd: root, env, maxBuffer: 16 * 1024 * 1024, timeout: 15000 });
   if (status !== 0 || stderr?.length) throw new Error('Git listing failed');
   return new TextDecoder('utf-8', { fatal: true }).decode(stdout).split('\0').filter(Boolean);
 }
@@ -107,14 +107,16 @@ export function workingPaths(root) {
   return new Set(list(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--']));
 }
 
-export function inventory(root) {
+export function inventory(root, child) {
   const files = new Map();
   function entry(rel) {
     if (!files.has(rel)) files.set(rel, { snapshots: [], working: false });
     return files.get(rel);
   }
-  for (const rel of list(root, ['ls-files', '--others', '--exclude-standard', '-z'])) entry(rel).working = true;
-  for (const record of list(root, ['ls-files', '--stage', '-z'])) {
+  const listing = args => list(root, args, child?.env);
+  const others = child ? ['ls-files', '--others', '-z'] : ['ls-files', '--others', '--exclude-standard', '-z'];
+  for (const rel of listing(others)) entry(rel).working = true;
+  for (const record of listing(['ls-files', '--stage', '-z'])) {
     const tab = record.indexOf('\t');
     const [mode, oid, stage] = record.slice(0, tab).split(' ');
     const item = entry(record.slice(tab + 1));
@@ -122,9 +124,9 @@ export function inventory(root) {
     item.snapshots.push({ source: stage === '0' ? 'index' : 'unmerged index', mode, oid });
   }
   // An empty branch has no HEAD tree. Any other failed tree listing is a coverage error.
-  const head = runGit(['rev-parse', '--verify', '-q', 'HEAD'], root);
+  const head = child?.head ?? runGit(['rev-parse', '--verify', '-q', 'HEAD'], root);
   if (head) {
-    for (const record of list(root, ['ls-tree', '-r', '-z', '--full-tree', head])) {
+    for (const record of listing(['ls-tree', '-r', '-z', '--full-tree', head])) {
       const tab = record.indexOf('\t');
       const [mode, , oid] = record.slice(0, tab).split(' ');
       entry(record.slice(tab + 1)).snapshots.push({ source: 'HEAD', mode, oid });
@@ -135,20 +137,41 @@ export function inventory(root) {
       throw new Error('HEAD could not be verified');
     }
   }
+  if (child) {
+    if (files.size > 6000) throw new Error('Submodule inventory too large');
+    let trustedIgnores = true;
+    for (const [rel, item] of files) {
+      if (rel.includes('\\') || rel.split('/').some(p => !p || p === '.' || p === '..' || /^\.git$/i.test(p)) ||
+          item.snapshots.some(s => s.source === 'unmerged index')) throw new Error('Unsafe submodule inventory');
+      if (!/(^|\/)\.gitignore$/i.test(rel)) continue;
+      const pinned = item.snapshots.find(s => s.source === 'HEAD');
+      const file = workingFile(root, rel);
+      if (!file.bytes || file.link || pinned?.mode === '120000' || pinned?.oid !== blobId(child.format, file.bytes)) trustedIgnores = false;
+    }
+    // An editable exclusion must never hide new data. If rules drift, check every untracked file.
+    if (trustedIgnores) {
+      const selected = new Set(listing([...others, '--exclude-per-directory=.gitignore']));
+      for (const [rel, item] of files) if (!item.snapshots.length && !selected.has(rel)) files.delete(rel);
+    }
+  }
   return files;
 }
 
-function blob(root, oid) {
+function blobId(format, bytes) {
+  return createHash(format).update('blob ' + bytes.length + '\0').update(bytes).digest('hex');
+}
+
+function blob(root, oid, env = gitEnv()) {
   const result = spawnSync('git', ['cat-file', 'blob', oid], {
-    cwd: root, timeout: 15000, maxBuffer: MAX_BYTES + 1, env: gitEnv()
+    cwd: root, timeout: 15000, maxBuffer: MAX_BYTES + 1, env
   });
   if (result.error?.code === 'ENOBUFS' || result.stdout?.length > MAX_BYTES) return { skipped: 'oversized' };
   return result.status === 0 ? { bytes: result.stdout } : { skipped: 'unreadable Git object' };
 }
 
 // Identical versions of a path only need one text scan. Different Git blobs bypass checkout filters.
-export function visitSnapshots(root, files, visit) {
-  const format = runGit(['rev-parse', '--show-object-format'], root);
+export function visitSnapshots(root, files, visit, child) {
+  const format = child?.format ?? runGit(['rev-parse', '--show-object-format'], root);
   if (format !== 'sha1' && format !== 'sha256') throw new Error('Unknown Git object format');
   for (const [rel, item] of files) {
     const seen = new Set();
@@ -158,7 +181,7 @@ export function visitSnapshots(root, files, visit) {
       const replacedByDirectory = file.skipped === 'directory' && item.snapshots.length > 0;
       if (!file.missing && !replacedByDirectory) {
         if (file.bytes) {
-          const oid = createHash(format).update('blob ' + file.bytes.length + '\0').update(file.bytes).digest('hex');
+          const oid = blobId(format, file.bytes);
           seen.add((file.link ? 'link:' : 'file:') + oid);
         }
         visit(rel, 'working tree', file);
@@ -168,11 +191,11 @@ export function visitSnapshots(root, files, visit) {
     }
     for (const { source, mode, oid } of item.snapshots) {
       const link = mode === '120000';
-      const key = (link ? 'link:' : 'file:') + oid;
+      const key = (mode === '160000' ? 'gitlink:' : link ? 'link:' : 'file:') + oid;
       if (seen.has(key)) continue;
       seen.add(key);
-      if (mode === '160000') visit(rel, source, { skipped: 'submodule' });
-      else visit(rel, source, { ...blob(root, oid), link });
+      if (mode === '160000') visit(rel, source, item.inspected ? { gitlink: true } : { skipped: 'submodule' });
+      else visit(rel, source, { ...blob(root, oid, child?.env), link });
     }
   }
 }
