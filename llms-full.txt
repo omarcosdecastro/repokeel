@@ -24,10 +24,12 @@
    - The README presentation checklist is advisory. Automation can read the historical JSON field `conversionIndex`.
 2. **CLI execution**:
    - `node bin/readme-check.mjs --path DIR --json` runs the README checker from the source checkout before installing workspace packages.
-   - `audit --top 3 --json` limits the findings shown. Omit `--top 3` before reporting a complete inventory. README navigation suggestions appear in `readme check --json` under `suggestions`.
+   - `audit --json --compact` returns each finding once in the top-level `findings` array. Group by `layer` or use `audit --json` for nested lists. For a shortlist, use `audit --top 3 --json` and report `omittedFindings`. All views use the full audit for scoring and strict checks.
+   - README navigation suggestions appear in `readme check --json` under `suggestions`.
    - `apply --preview` writes proposed files under `.repokeel/preview/`. `apply --write` applies the plan. Other commands have their own write behavior. See the [CLI reference](packages/repokeel/references/cli-commands.md).
 3. **Repository instructions**: See [AGENTS.md](AGENTS.md) for approval, scope and evidence requirements.
 4. **Languages**:
    - `README.md` is English and is the source. Translations (`README.pt-BR.md`, `README.fr.md`, `README.es.md`, `README.de.md`, `README.zh-CN.md`, `README.ja.md`, `README.ko.md`) record the SHA-256 of the English text they translate; `repokeel i18n check` reports pending or stale ones.
 5. **Before a first push**:
+   - Read `skillResources.status` in `agents check --json` or `share check --json`. Report `skillResources.linksChecked`. Zero links give no evidence that a skill can load its resources.
    - `repokeel share check` covers agent files, SKILL.md, `llms.txt`, SHA-pinned actions, invisible characters, translations, private files, home paths, secrets and private terms.

@@ -47,9 +47,10 @@ export async function cmdAudit(parsed, targetDir) {
     pqc: { status, coverage, observations: observations.length },
     generator: REPOKEEL_GENERATOR
   };
-  const scorecard = parsed.options.top ? compactAudit(report, Number(parsed.options.top)) : report;
+  const limit = parsed.options.top && Number(parsed.options.top);
+  const scorecard = parsed.flags.compact || limit ? compactAudit(report, limit) : report;
   if (parsed.flags.json) {
-    console.log(JSON.stringify(scorecard, null, 2));
+    console.log(JSON.stringify(scorecard, null, parsed.flags.compact ? 0 : 2));
   } else {
     printAudit(scorecard, evidence.name);
   }

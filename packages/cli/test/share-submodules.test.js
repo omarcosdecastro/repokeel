@@ -33,11 +33,17 @@ function withSubmodule(t) {
 test('share checks a pinned submodule locally without running child config or following ignored links', t => {
   const { child, check, rel, put, moduleRoot, base } = withSubmodule(t);
   put(rel + '/build/private.txt', token);
+  put(rel + '/demo/SKILL.md', '---\nname: demo\ndescription: Use this skill to check files.\n---\n[Guide](references/start.md)\n');
+  put(rel + '/demo/references/start.md', '[Script](../scripts/tool)');
+  put(rel + '/demo/scripts/tool', '');
   const marker = path.join(base, 'ran');
   child('config', 'core.fsmonitor', 'touch "' + marker + '"');
   child('config', 'core.worktree', base);
   const result = check();
   assert.equal(result.status, 0, result.stdout);
+  assert.deepEqual(JSON.parse(result.stdout).skillResources, {
+    status: 'complete', skillsSelected: 1, referenceDocumentsRead: 1, linksChecked: 2, unavailable: 0, incomplete: 0
+  });
   assert.equal(fs.existsSync(marker), false);
   assert.equal(fs.readFileSync(path.join(moduleRoot, 'data.txt'), 'utf8'), 'public');
 });
@@ -70,6 +76,7 @@ test('share fails closed for divergent gitlinks, uninitialized checkouts and red
     const result = check();
     assert.equal(result.status, 1);
     assert.ok(result.find('SHARE_SCAN_INCOMPLETE'), result.stdout);
+    assert.equal(JSON.parse(result.stdout).skillResources.status, 'incomplete');
   }
   put(rel + '/data.txt', 'another version');
   child('commit', '-qam', 'new child');

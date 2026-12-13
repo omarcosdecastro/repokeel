@@ -6,7 +6,9 @@ const rank = { error: 0, warning: 1, info: 2 };
 
 export function compactAudit(report, limit) {
   // Score and strict mode use the complete audit. Keep ties in audit order.
-  const findings = [...report.findings].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, limit);
+  const findings = limit === undefined
+    ? report.findings
+    : [...report.findings].sort((a, b) => rank[a.severity] - rank[b.severity]).slice(0, limit);
   const layers = Object.fromEntries(Object.entries(report.layers).map(([id, layer]) => {
     const { findings, ...scores } = layer;
     return [id, { ...scores, totalFindings: findings.length }];

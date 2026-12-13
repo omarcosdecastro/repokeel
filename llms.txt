@@ -6,7 +6,7 @@ Keywords: repository-management, developer-tools, github-actions, governance, cl
 
 ### What it does
 
-- Run `audit --top 3 --json` for a short review across six areas. Read `omittedFindings` before reporting coverage. Omit `--top 3` for the full list.
+- Run `audit --json --compact` for every finding across six areas in one list. For triage, run `audit --top 3 --json` and report `omittedFindings`.
 - `apply --preview` stages drafts in `.repokeel/preview/`. `apply --write` keeps existing governance files and backs up files it replaces. A new license requires an explicit choice.
 - `share check` flags supported privacy patterns in working files, the index and HEAD. Review older commits separately. `share push-check` checks one proposed push offline.
 - Reads GitHub state without writing: settings, contribution rules of other projects, a daily brief, a pull-request loop that never merges.

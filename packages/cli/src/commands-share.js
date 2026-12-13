@@ -18,7 +18,7 @@ import { c } from './colors.js';
 import { childPrivateTerms, inventoryError, listError, loadPrivateTerms, privacyFindings, publicFindings } from './share-privacy.js';
 import { inventory, localEntryExists, workingText as read } from './share-snapshots.js';
 import { inspectSubmodules } from './share-submodules.js';
-import { skillResourceFindings } from './skill-resources.js';
+import { skillResourceCounts, skillResourceFindings, skillResourceStatus } from './skill-resources.js';
 import { agentSelection, cmdAgentInventory, fallbackPaths, isSkill } from './agent-inventory.js';
 export { loadPrivateTerms } from './share-privacy.js';
 
@@ -34,11 +34,27 @@ function llmsFindings(root, readFile = rel => read(root, rel)) {
   return lintLlmsTxt(text, { exists: (rel) => localEntryExists(root, rel) });
 }
 
-function agentFindings(root, paths, { selected, readFile = rel => read(root, rel) } = {}) {
+function agentReport(parsed, title, findings, counts) {
+  const status = skillResourceStatus(counts);
+  const { skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete } = counts;
+  const skillResources = { status, skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete };
+  const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+  const summary = `Skill resources (${status}): ${plural(skillsSelected, 'skill')}, ${plural(referenceDocumentsRead, 'reference')} read, ` +
+    `${plural(linksChecked, 'link')} checked, ${unavailable} unavailable, ${incomplete} incomplete`;
+  return report(parsed, title, findings, { skillResources }, summary);
+}
+
+function agentFindings(root, { paths, source, observed, incomplete }, counts, readFile = rel => read(root, rel)) {
+  const selected = source === 'git' ? paths : null;
+  counts.observed ||= observed;
   const agents = paths.has('AGENTS.md') ? readFile('AGENTS.md') : null;
   const copilotPath = '.github/copilot-instructions.md';
   const copilot = paths.has(copilotPath) ? readFile(copilotPath) : null;
   const out = [];
+  if (incomplete) {
+    counts.incomplete++;
+    out.push(AGENTS_INVENTORY_INCOMPLETE);
+  }
   if (agents == null) {
     out.push({ id: 'AGENTS_MISSING', layer: 'governance', severity: 'info', title: 'No root AGENTS.md checked',
       message: 'No readable root AGENTS.md was selected for this check.', fixHint: 'Run `repokeel plan` and `repokeel apply --preview` to draft a short one from the repository.', evidencePath: 'AGENTS.md' });
@@ -48,9 +64,11 @@ function agentFindings(root, paths, { selected, readFile = rel => read(root, rel
   if (copilot != null) out.push(...lintCopilotInstructions(copilot, agents || ''));
   for (const rel of paths) {
     if (!isSkill(rel)) continue;
+    counts.skillsSelected++;
     const dirName = path.basename(path.dirname(path.join(root, rel)));
     const text = readFile(rel);
     if (text == null) {
+      counts.incomplete++;
       out.push({
         id: 'SKILL_UNAVAILABLE', layer: 'governance', severity: 'warning', title: 'Skill could not be checked',
         message: 'The selected SKILL.md is unavailable as readable UTF-8 text.',
@@ -60,7 +78,7 @@ function agentFindings(root, paths, { selected, readFile = rel => read(root, rel
       continue;
     }
     out.push(...lintSkillMd(text, { file: rel, dirName: dirName === path.basename(root) && rel === 'SKILL.md' ? undefined : dirName }));
-    out.push(...skillResourceFindings(root, rel, text, selected));
+    out.push(...skillResourceFindings(root, rel, text, selected, counts));
   }
   return out;
 }
@@ -86,10 +104,9 @@ export function cmdAgents(parsed, targetDir) {
     console.log('Usage: repokeel agents check [--strict] [--json]\n       repokeel agents inventory [--json]');
     return parsed.subcommand ? 2 : 0;
   }
-  const { source, paths, incomplete } = agentSelection(targetDir);
-  const findings = agentFindings(targetDir, paths, { selected: source === 'git' ? paths : null });
-  if (incomplete) findings.push(AGENTS_INVENTORY_INCOMPLETE);
-  return report(parsed, 'Agent Files Check', findings);
+  const counts = skillResourceCounts();
+  const findings = agentFindings(targetDir, agentSelection(targetDir), counts);
+  return agentReport(parsed, 'Agent Files Check', findings, counts);
 }
 
 export function cmdSupply(parsed, targetDir) {
@@ -106,19 +123,21 @@ export async function cmdShare(parsed, targetDir) {
     console.log('Usage: repokeel share check [--strict] [--json]   (read-only check before the first git push)\n       repokeel share push-check --help');
     return parsed.subcommand ? 2 : 0;
   }
+  const counts = skillResourceCounts();
+  const blocked = error => agentReport(parsed, 'Share Check', [error], { ...counts, incomplete: 1 });
   const gitRoot = runGit(['rev-parse', '--show-toplevel'], targetDir);
   const root = gitRoot || path.resolve(targetDir);
   // An explicit relative list is relative to --path, even when the full Git root is checked.
   const optionBase = gitRoot ? fs.realpathSync(targetDir) : targetDir;
   const terms = loadPrivateTerms(root, parsed, optionBase);
-  if (terms.invalid) return report(parsed, 'Share Check', [listError()]);
+  if (terms.invalid) return blocked(listError());
   let snapshots;
   let names;
   try {
     snapshots = gitRoot ? inventory(root) : null;
     names = snapshots ? [...snapshots].filter(([, item]) => item.working).map(([name]) => name) : fs.readdirSync(root);
   } catch {
-    return report(parsed, 'Share Check', [inventoryError()]);
+    return blocked(inventoryError());
   }
   const redactions = new Set(terms.terms);
   const findings = [];
@@ -126,6 +145,7 @@ export async function cmdShare(parsed, targetDir) {
     const local = childPrivateTerms(child.dir);
     for (const term of local.terms) redactions.add(term);
     if (local.invalid) {
+      counts.incomplete++;
       findings.push({ ...listError(), evidencePath: child.prefix });
       return;
     }
@@ -133,7 +153,7 @@ export async function cmdShare(parsed, targetDir) {
     const selected = new Set([...files].filter(([, item]) => item.working).map(([name]) => name));
     const readFile = rel => selected.has(rel) ? read(checkout, rel) : null;
     const nested = privacyFindings(checkout, files, combined, redactions, child);
-    nested.push(...workingFindings(checkout, selected, readFile));
+    nested.push(...workingFindings(checkout, selected, readFile, files, counts));
     for (const f of nested) findings.push({ ...f, evidencePath: path.posix.join(child.prefix, f.evidencePath || '.') });
   });
   findings.push(...privacyFindings(root, snapshots, terms, redactions));
@@ -152,11 +172,11 @@ export async function cmdShare(parsed, targetDir) {
   if (!names.some(name => isProjectLicenseName(name) && readFile(name) != null)) {
     findings.push({ id: 'SHARE_NO_LICENSE', layer: 'governance', severity: 'warning', title: 'No license', message: 'Without a license nobody may legally reuse the code.', fixHint: 'Choose one at https://choosealicense.com, then add LICENSE (repokeel apply --write --license MIT for MIT).', evidencePath: 'LICENSE' });
   }
-  findings.push(...workingFindings(root, selected, readFile), ...lintTranslations(readmes));
-  return report(parsed, 'Share Check', publicFindings(findings, [...redactions]));
+  findings.push(...workingFindings(root, selected, readFile, snapshots, counts), ...lintTranslations(readmes));
+  return agentReport(parsed, 'Share Check', publicFindings(findings, [...redactions]), counts);
 }
 
-function workingFindings(root, selected, readFile) {
+function workingFindings(root, selected, readFile, snapshots, counts) {
   const findings = [];
   const files = selected ? [...selected] : undefined;
   const supply = scanSupplyChain(root, { files, readText: readFile });
@@ -164,8 +184,13 @@ function workingFindings(root, selected, readFile) {
     findings.push({ id: 'SHARE_SUPPLY_INCOMPLETE', layer: 'lifecycle', severity: 'warning', title: 'Supply-chain scan reached its limit',
       message: 'The working tree exceeds the supply-chain file limit.', fixHint: 'Review remaining files separately before sharing.', evidencePath: '.' });
   }
-  const { paths, incomplete } = selected ? { paths: selected } : fallbackPaths(root);
-  if (incomplete) findings.push(AGENTS_INVENTORY_INCOMPLETE);
-  findings.push(...agentFindings(root, paths, { selected, readFile }), ...llmsFindings(root, readFile), ...supply.findings);
+  // The privacy scan already warns about gitlinks that could not be inspected.
+  if (snapshots) {
+    for (const item of snapshots.values()) {
+      if (!item.inspected && item.snapshots.some(s => s.mode === '160000')) counts.incomplete++;
+    }
+  }
+  const selection = selected ? { paths: selected, source: 'git', observed: true } : fallbackPaths(root);
+  findings.push(...agentFindings(root, selection, counts, readFile), ...llmsFindings(root, readFile), ...supply.findings);
   return findings;
 }

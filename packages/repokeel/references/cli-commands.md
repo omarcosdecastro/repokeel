@@ -14,7 +14,8 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | Command | Writes? | Purpose |
 |---|---|---|
 | `init [--preset P] [--stage S]` | no | Show the proposed scaffold for the target project |
-| `audit [--top N] [--json] [--stage S] [--strict]` | no | Show all findings or the first 1–10 by severity. Compact JSON includes `totalFindings`, `omittedFindings` and per-layer counts. Scores and strict checks use all findings |
+| `audit [--top N] [--json] [--stage S] [--strict]` | no | Show all findings or the first 1–10 by severity. With `--top`, JSON reports `omittedFindings`. Scores and strict checks use all findings |
+| `audit --json --compact [--stage S] [--strict]` | no | Print one JSON line with every finding in audit order, per-layer counts, `totalFindings` and `omittedFindings: 0`. Incompatible with `--top` |
 | `score` | no | Quick 0-100 breakdown |
 | `plan [--pqc-target TARGET] [--preset P] [--stage S] [--license MIT] [--agents full]` | no | Show planned changes; existing governance files show as KEEP |
 | `apply --preview` / `apply --write` | preview: drafts and previous preview archive | Stage in `.repokeel/preview/`. The prior draft is kept in `.repokeel/preview-history/`. Write preserves existing governance and backs up replaced files to `.repokeel/backup/` |
@@ -159,7 +160,7 @@ The lifecycle API `evaluateSessionBundle(members, currentPolicy)` requires the c
 | `share check [--strict] [--json]` | no | Before the first push, checks README, translations, agent files, `SKILL.md` and linked skill resources, `llms.txt`, supply chain, invisible characters, private files, home-folder paths, secrets and private terms in the selected files. The privacy check covers working files, the index and the HEAD tree. Private list options are `--private-terms FILE`, `.git/info/repokeel-private-terms` and `$XDG_CONFIG_HOME/repokeel/private-terms.txt`. |
 | `share push-check --path DIR --remote NAME --expect-url URL --expect-commit SHA --expect-ref REF [--json] -- git ...` | no | Compare the literal plan for one HTTPS GitHub branch update with effective local Git config and reachable commit objects. [Invocation and verdicts](shareable-repo.md#verify-a-push-plan) |
 | `agents inventory [--json]` | no | Lists supported agent files and technical docs with path, role, byte size and coverage from file metadata. |
-| `agents check [--strict] [--json]` | no | Checks root `AGENTS.md`, Copilot instructions and `SKILL.md`. Warns when a selected skill is unreadable and when a bundled file link points to a missing, Git-excluded or symlinked resource. |
+| `agents check [--strict] [--json]` | no | Checks root `AGENTS.md`, Copilot instructions and `SKILL.md`. Follows links through Markdown guides in `references/`. Unreadable skills, incomplete checks and missing, Git-excluded or symlinked resources trigger warnings. Read `skillResources.status` and `linksChecked` before reporting coverage. |
 | `supply check [--strict]` | no | Actions pinned to a full commit SHA, no `curl \| sh`, no raw URLs on a branch, no unpinned package execution commands in docs, no pnpm version in both `pnpm/action-setup` and `packageManager`, no invisible characters (bidi overrides, tag characters) in any text file |
 | `gate status / enable / disable / pass / check` | `enable`, `disable`, `pass` (local git config and a pass file in `.git/`) | Verification stop gate and comprehension gate (needs a git repository) |
 | `skill install [--yes]` | with `--yes` | Link the skill into each installed AI tool (`.claude`, `.codex`, `.cursor`, `.agents`, `.gemini`); prints the plan without `--yes` |

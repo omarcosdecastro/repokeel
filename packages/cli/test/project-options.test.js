@@ -133,3 +133,67 @@ test('audit --top allows fewer findings than requested and strict passes on info
   assert.equal(clean.status, 0, clean.stderr);
   assert.match(clean.stdout, /Showing 0 of 0 findings \(0 omitted\)/);
 });
+
+test('audit --json --compact keeps every finding in audit order on one line', t => {
+  const dir = fixture(t);
+  fs.writeFileSync(path.join(dir, 'README.md'), '# Demo\n\nSee [missing](missing.md).\n');
+  const full = run(dir, 'audit', '--json', '--strict');
+  const compact = run(dir, 'audit', '--compact', '--strict', '--json');
+  assert.equal(full.status, 1, full.stderr);
+  assert.equal(compact.status, 1, compact.stderr);
+  assert.match(full.stdout, /^\{\n  "/);
+  assert.match(compact.stdout, /^\{[^\n]*\}\n$/);
+  assert.ok(compact.stdout.length < full.stdout.length);
+  const original = JSON.parse(full.stdout);
+  const report = JSON.parse(compact.stdout);
+  assert.ok(original.findings.length > 10);
+  assert.equal(run(dir, 'audit', '--json', '--compact').status, 0);
+  assert.equal(report.totalFindings, original.findings.length);
+  assert.equal(report.omittedFindings, 0);
+  assert.equal(new Date(report.timestamp).toISOString(), report.timestamp);
+  // Undo the projection using only the compact report. Each CLI run has its own timestamp.
+  const { totalFindings, omittedFindings, ...restored } = report;
+  for (const [id, layer] of Object.entries(restored.layers)) {
+    assert.equal(layer.findings, undefined);
+    layer.findings = report.findings.filter(f => f.layer === id);
+    assert.equal(layer.totalFindings, layer.findings.length);
+    delete layer.totalFindings;
+  }
+  assert.deepEqual(restored, { ...original, timestamp: report.timestamp });
+});
+
+test('audit --json --compact passes strict for informational and empty reports', () => {
+  for (const [args, isClean] of [[[], false], [['--preset=profile'], true]]) {
+    const result = run(demo, 'audit', '--json', '--compact', '--strict', ...args);
+    assert.equal(result.status, 0, result.stderr);
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.totalFindings, report.findings.length);
+    assert.equal(report.omittedFindings, 0);
+    assert.equal(report.findings.length === 0, isClean);
+    assert.ok(report.findings.every(f => f.severity === 'info'));
+  }
+});
+
+test('invalid --compact modes fail before inspecting the target with bounded diagnostics', async t => {
+  const dir = fixture(t);
+  const output = t.mock.method(console, 'log', () => {});
+  const errors = t.mock.method(console, 'error', () => {});
+  for (const args of [
+    ['audit', '--compact'], ['score', '--json', '--compact'],
+    ['audit', '--json=true', '--compact'], ['audit', '--json', '--compact', '--json=false'],
+    ['audit', '--json', '--compact', '--top=1'], ['audit', '--top', '10', '--json', '--compact'],
+    ...[
+      ['--compact', '--compact'], ['--compact='], ['--compact', ''], ['--compact', ' '],
+      ['--compact=false'], ['--compact', 'private-value'], ['--compact', '-1'], ['-compact'],
+      ['--compact=' + 'x'.repeat(5000)]
+    ].map(args => ['audit', '--json', ...args])
+  ]) {
+    assert.equal(await runCli([...args, '--path', path.join(dir, 'absent')]), 2);
+    const message = errors.mock.calls.at(-1).arguments[0];
+    assert.match(message, /--compact/);
+    assert.doesNotMatch(message, /private-value|false|xxxxx/);
+    assert.ok(message.length < 200);
+  }
+  assert.equal(output.mock.callCount(), 0);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
