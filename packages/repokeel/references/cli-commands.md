@@ -110,7 +110,7 @@ project metadata. This comparison needs neither generated metadata nor installat
 | `pr check --body-file F / --pr N [--repo owner/name] [--path DIR] [--json]` | no | Check a local draft or read only the description of an existing GitHub PR |
 | `pr format [--summary TEXT] [--why TEXT] [--check-command CMD] [--check-result OUTCOME]` | `--output` only | Draft a PR description and check it for private session links before output |
 | `pr approve --input F [--policy TRUSTED] [--mode observe/approve]` | no (prints a decision; posts nothing) | Defaults to observe. Select policy from a trusted source. A checkout policy requires explicit selection. Evidence JSON must omit `policy`. Supply the full head and tested Git IDs, changed paths, additions and deletions. For session bundles, also supply the positive PR number in `pr.id`. |
-| `pr calibrate --log F` | no | Check distinct observe receipts against human reviews on the same commit. [Log format and readiness](../../../docs/pr-decisions.md#compare-recommendations-with-human-reviews). |
+| `pr calibrate --log F [--repo owner/name]` | no | Compare receipts with reviews of the same commit. Select one repository or pool the log. [Log format and readiness](../../../docs/pr-decisions.md#compare-recommendations-with-human-reviews). |
 | `pr next --pr N / --input F` | no | Read one PR snapshot and return the next action and matching rule. [PR follow-up](pr-follow-up-loop.md). |
 | `commit check [--message-file F / --range A..B] [--conventional] [--signoff]` | no | Find private session links, Git message format, Conventional Commits, DCO and trailer issues |
 | `commit hook [--preview \| --write]` | `--write`: a new `commit-msg` hook only | Check messages with the installing CLI in the clone’s private hooks directory. Existing or custom hooks get manual instructions |
@@ -183,7 +183,7 @@ For an existing private SARIF 2.1.0 report, run `security summarize --path DIR -
 - `security review` returns 0 for `compared`, or 1 for `compared` with introduced findings under `--strict`. Exit 2 means `invalid` input or an `incomplete` comparison. Inspect the reported reason.
 - `security summarize` returns 0 for `reported`, 1 for `partial` run evidence and 2 for `invalid` input. A reported run can contain findings.
 - `pr next` returns 0 for `stop`, `wait` or `ready`, and 1 when an action needs attention. Unreadable or invalid input exits with 2.
-- `pr calibrate` returns 0 for a readable log. Automation reads `readyToPromote` and `blockerCode`. An unreadable log exits with 2.
+- `pr calibrate` exits with 2 for an invalid selector or unreadable log. On exit 0 check `scope`, `excludedRecords`, `readyToPromote` and `blockerCode`.
 - `audit` reports findings. `audit --strict` exits with 1 on a warning or error in either output format.
 - `release check`: 0 clean or warnings only; 1 errors, or warnings with `--strict`; 2 usage error.
 - `deps check --strict` and `deps check --json`: 0 for a pass, 1 for a failure or inconclusive input. Read both the verdict and coverage.

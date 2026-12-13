@@ -19,9 +19,22 @@ With complete evidence and clear checks, the loop can recommend updating a branc
 
 Run `pr approve --input evidence.json --json` in observe mode. Keep its `receipt` for the commit it evaluated. Record the human review decision and the full commit ID that the human reviewed. For each pull request, keep one row where the two commit IDs match.
 
+Use `--repo owner/name` when deciding whether a particular project has enough review history. For example, if only one of 30 reviews belongs to `example/project`, this command counts one review toward the threshold.
+
 ```sh
-pnpm repokeel pr calibrate --log reviews.jsonl --json
+pnpm --silent repokeel pr calibrate --log reviews.jsonl --repo example/project --json
 ```
+
+The comparison ignores case. Omit `--repo` to pool repositories that use the same policy. Check the scope before using the result.
+
+| JSON field | Meaning |
+| --- | --- |
+| `scope` | `repository` for one selected project or `all` for the whole log |
+| `repositoryCount` | Distinct repositories with valid observations in scope |
+| `excludedRecords` | Valid rows from other repositories, counted before removing duplicates |
+| `paired.samples` | Distinct pull requests with matching, consistent review evidence |
+
+If no valid receipt matches the requested project, look for `no-matching-repository` in `blockerCode`. Check the spelling and the log. RepoKeel does not query GitHub to verify that the repository exists. An unreadable log or invalid selector returns exit code 2. For a readable log, check `readyToPromote` even when the command exits with 0.
 
 Use one JSON object per line. Here is a pretty-printed example of a record.
 
@@ -41,10 +54,12 @@ Use one JSON object per line. Here is a pretty-printed example of a record.
 }
 ```
 
-Use `approved` or `changes-requested` for a concluded review. Keep one policy hash per log. A new policy needs its own observations. The report also counts older rows with only `repokeel` and `human` as diagnostic data. The `paired` section counts distinct pull requests. Identical repeats count once. Conflicting observations, mismatched commits, mixed policies and unbound rows block readiness.
+Use `approved` or `changes-requested` for a concluded review. Keep one policy hash per comparison. Identical repeats count once. Conflicting reviews and mixed policies in the selection block readiness. Malformed records, mismatched commits and legacy rows with only `repokeel` and `human` block readiness even when you select a repository.
 
 By default, readiness takes 30 matched pull requests, at least 90% agreement and zero false approvals. Include both cases the tool recommended for the fast lane and cases where a human requested changes. Read `blockerCode` for the first unmet condition. Verify the log against the original reviews before using it to change policy. Use a receipt from the current CLI with `policyValid: true`. Reissue older receipts before using them as paired evidence.
 
 ## How the rules work
+
+The repository filter draws on [Hindsight's approach to counting records within a memory bank](https://github.com/hindsightai/hindsight/blob/46cdfe528a594c9635403a9346e24b2a05d8496a/hindsight-api-slim/hindsight_api/engine/memories/pg/counts.py#L136-L154). RepoKeel computes the counts locally from your log.
 
 The PR follow-up policy is an ordered table. The first rule whose conditions match determines the outcome. Tests enumerate the supported combinations and run the same GitHub snapshots through the CLI and Python fallback. This design draws on decision-table hit policies and bounded recommendations whose execution remains with the caller. [OMG Decision Model and Notation](https://www.omg.org/spec/DMN/1.6/) · [GoRules decision table](https://github.com/gorules/zen/blob/62cd15985841c5e92cf3a7fda5feda3ba6f31421/core/engine/src/nodes/decision_table/mod.rs) · [Qualixar Jev Decision Layer](https://github.com/qualixar/jev-decision-layer/blob/9356cd1aac3c5ee3f3594aee27fe248e534c56c0/README.md)

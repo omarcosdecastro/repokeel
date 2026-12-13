@@ -125,6 +125,59 @@ test('calibration consumes approve JSON receipts and reports paired thresholds',
   assert.match(oversized.stderr, /at most 2 MiB/);
 });
 
+test('calibration counts only selected receipts without printing repository or row data', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-calibration-scope-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = path.join(dir, 'reviews.jsonl');
+  const headSha = 'a'.repeat(40);
+  const rows = Array.from({ length: 30 }, (_, i) => JSON.stringify({
+    receipt: { repo: 'private/lib', prId: i + 1, headSha, policyValid: true, policyHash: '1234567890abcdef',
+      mode: 'observe', decision: i ? 'hold' : 'fast-lane' },
+    human: i ? 'changes-requested' : 'approved', reviewedHeadSha: headSha
+  }));
+  fs.writeFileSync(log, rows.join('\n'));
+  function run(...args) {
+    const result = spawnSync(process.execPath, [cli, 'pr', 'calibrate', '--path', dir, '--log=reviews.jsonl', ...args],
+      { encoding: 'utf8', timeout: 10_000 });
+    assert.ifError(result.error);
+    assert.doesNotMatch(result.stdout + result.stderr, /private|absent|a{40}/i);
+    return result;
+  }
+  const absent = run('--repo', 'private/absent', '--json');
+  assert.equal(absent.status, 0, absent.stderr);
+  const result = JSON.parse(absent.stdout);
+  assert.equal(result.readyToPromote, false);
+  assert.equal(result.blockerCode, 'no-matching-repository');
+  assert.equal(result.scope, 'repository');
+  assert.equal(result.repositoryCount, 0);
+  assert.equal(result.excludedRecords, 30);
+  assert.equal(result.paired.samples, 0);
+  const selected = run('--repo=PRIVATE/Lib', '--json');
+  assert.equal(selected.status, 0, selected.stderr);
+  assert.equal(JSON.parse(selected.stdout).readyToPromote, true);
+  const threshold = run('--repo', 'private/lib', '--min-samples', '-1', '--json');
+  assert.equal(threshold.status, 0, threshold.stderr);
+  assert.equal(JSON.parse(threshold.stdout).blockerCode, 'invalid-thresholds');
+  const human = run('--repo', 'private/absent');
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /Scope repository .*Repositories 0 .*Excluded records 30/);
+
+  for (const args of [['--repo'], ['--repo='], ['--repo', ''], ['--repo', ' '], ['--repo', 'private/.'],
+    ['--repo=private/lib.GIT'], ['--repo', 'private/' + 'x'.repeat(101)], ['--repo', 'https://github.com/private/lib'],
+    ['--repo', 'private/absent', '--repo=private/lib'], ['--repo', '--repo=private/lib'],
+    ['--repos', 'private/lib'], ['--reop=private/lib'], ['-repo', 'private/lib'], ['private/lib']]) {
+    const rejected = run(...args, '--json');
+    assert.equal(rejected.status, 2, rejected.stderr);
+    assert.equal(rejected.stdout, '');
+    assert.match(rejected.stderr, /--repo/);
+  }
+  fs.appendFileSync(log, '\nprivate-invalid-line');
+  const broken = run('--repo', 'private/lib', '--json');
+  assert.equal(broken.status, 0, broken.stderr);
+  assert.equal(JSON.parse(broken.stdout).blockerCode, 'invalid-records');
+  assert.equal(JSON.parse(broken.stdout).malformedLines, 1);
+});
+
 test('private filenames, invalid JSON and malformed UTF-8 stay out of reader diagnostics', t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-private-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));

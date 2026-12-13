@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `pr calibrate --repo owner/name` measures agreement for one repository. The report counts excluded records and explains when the log has no matching evidence.
 - `audit --json --compact` prints each finding once on a single JSON line. It keeps the full audit order, layer scores and strict exit status.
 - `agents check` and `share check` now follow links through a skill's reference guides. Both commands report how many links they checked and warn when they cannot finish.
 

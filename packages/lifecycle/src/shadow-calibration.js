@@ -10,6 +10,13 @@ const DECISIONS = ['fast-lane', 'hold'];
 const HUMAN_OUTCOMES = ['approved', 'changes-requested'];
 const EMPTY_OUTCOMES = { samples: 0, falseApprovals: 0, missedApprovals: 0, fastLaneProposals: 0, humanChangeRequests: 0 };
 
+function canonicalRepository(repo) {
+  // Require the slug itself to keep URL aliases and whitespace out of PR identity.
+  if (typeof repo !== 'string' || repo !== parseRepoSlug(repo)) return null;
+  const slug = repo.toLowerCase();
+  return slug.endsWith('/.') || slug.endsWith('.git') ? null : slug;
+}
+
 function parseObservation(row) {
   const receipt = row.receipt;
   if (!record(receipt) || receipt.mode !== 'observe' || !DECISIONS.includes(receipt.decision) ||
@@ -20,11 +27,9 @@ function parseObservation(row) {
   const headSha = receipt.headSha.toLowerCase();
   if (headSha !== row.reviewedHeadSha.toLowerCase()) return null;
   const number = prNumber(receipt.prId);
-  // Require the slug itself to keep URL aliases and whitespace out of PR identity.
-  if (!number || typeof repo !== 'string' || repo !== parseRepoSlug(repo)) return null;
-  const slug = repo.toLowerCase();
-  if (slug.endsWith('/.') || slug.endsWith('.git')) return null;
-  return { key: `${slug}#${number}`, decision, human: row.human, headSha, policyHash };
+  const slug = canonicalRepository(repo);
+  if (!number || !slug) return null;
+  return { slug, key: `${slug}#${number}`, decision, human: row.human, headSha, policyHash };
 }
 
 function tally(outcomes, decision, human) {
@@ -45,19 +50,22 @@ function agreement({ samples, falseApprovals, missedApprovals }) {
  * Compare human reviews with observe receipts at the same head and a validated policy.
  * Legacy labels contribute only to diagnostic totals.
  * @param {Array<{receipt: object, human: string, reviewedHeadSha: string} | {repokeel: string, human: string}>} records
- * @param {{ minSamples?: number, minAgreement?: number }} [opts]
+ * @param {{ repo?: string, minSamples?: number, minAgreement?: number }} [opts]
  */
 export function computeShadowCalibration(records = [], opts = {}) {
   const minSamples = opts?.minSamples === undefined ? 30 : opts.minSamples;
   const minAgreement = opts?.minAgreement === undefined ? 0.9 : opts.minAgreement;
+  const scoped = record(opts) && Object.hasOwn(opts, 'repo');
+  const selected = scoped ? canonicalRepository(opts.repo) : null;
+  const repositories = new Set();
   const observations = new Map();
   const conflicts = new Set();
   const policies = new Set();
   const diagnostic = { ...EMPTY_OUTCOMES };
-  let invalidRecords = 0, duplicateRecords = 0, legacySamples = 0;
+  let invalidRecords = 0, duplicateRecords = 0, legacySamples = 0, excludedRecords = 0;
   const validLog = Array.isArray(records);
 
-  for (const row of validLog ? records : []) {
+  for (const row of validLog && (!scoped || selected) ? records : []) {
     if (!record(row) || !HUMAN_OUTCOMES.includes(row.human)) {
       invalidRecords += 1;
       continue;
@@ -73,7 +81,13 @@ export function computeShadowCalibration(records = [], opts = {}) {
       continue;
     }
 
-    const { key, decision, human, headSha, policyHash } = observation;
+    // Only a fully validated pair can be attributed to another repository.
+    const { slug, key, decision, human, headSha, policyHash } = observation;
+    if (scoped && slug !== selected) {
+      excludedRecords += 1;
+      continue;
+    }
+    repositories.add(slug);
     policies.add(policyHash);
     const previous = observations.get(key);
     if (previous) {
@@ -94,7 +108,9 @@ export function computeShadowCalibration(records = [], opts = {}) {
   const pairedAgreement = agreement(paired);
 
   let blockerCode = null, blocker = null;
-  if (!record(opts) || !Number.isSafeInteger(minSamples) || minSamples < 1 ||
+  if (scoped && !selected) {
+    [blockerCode, blocker] = ['invalid-repository', 'Expected a repository in owner/name form.'];
+  } else if (!record(opts) || !Number.isSafeInteger(minSamples) || minSamples < 1 ||
       !Number.isFinite(minAgreement) || minAgreement < 0 || minAgreement > 1) {
     [blockerCode, blocker] = ['invalid-thresholds', 'Invalid calibration thresholds.'];
   } else if (!validLog || invalidRecords) {
@@ -103,6 +119,8 @@ export function computeShadowCalibration(records = [], opts = {}) {
     [blockerCode, blocker] = ['conflicting-observations', 'Calibration contains conflicting observations for the same PR.'];
   } else if (legacySamples) {
     [blockerCode, blocker] = ['unbound-observations', 'Legacy records lack a head-matched observe receipt.'];
+  } else if (scoped && !repositories.size) {
+    [blockerCode, blocker] = ['no-matching-repository', 'No valid observations match the selected repository.'];
   } else if (policies.size > 1) {
     [blockerCode, blocker] = ['mixed-policies', 'Calibration contains multiple policy hashes.'];
   } else if (paired.falseApprovals) {
@@ -119,6 +137,7 @@ export function computeShadowCalibration(records = [], opts = {}) {
 
   const { samples, falseApprovals, missedApprovals } = diagnostic;
   return {
+    scope: scoped ? 'repository' : 'all', repositoryCount: repositories.size, excludedRecords,
     samples, invalidRecords, agreement: Number(agreement(diagnostic).toFixed(3)), falseApprovals, missedApprovals,
     legacySamples, duplicateRecords, conflictingPullRequests: conflicts.size,
     policyCount: policies.size, policyHash: policies.size === 1 ? policies.values().next().value : null,
