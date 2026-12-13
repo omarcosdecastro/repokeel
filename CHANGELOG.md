@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `audit --json --compact` prints each finding once on a single JSON line. It keeps the full audit order, layer scores and strict exit status.
+- `agents check` and `share check` now follow links through a skill's reference guides. Both commands report how many links they checked and warn when they cannot finish.
+
 ## 0.8.0
 
 - `share check` now checks initialized first-level Git submodules at the recorded commit. Missing, divergent and unsupported checkouts still fail `--strict`. (#36)

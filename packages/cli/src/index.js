@@ -213,6 +213,7 @@ ${c.bold}USAGE:${c.reset}
 ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}init${c.reset} [--preset <p>] [--stage <s>]   Scaffold repository architecture (English default)
   ${c.cyan}audit${c.reset} [--top N] [--json] [--stage S]  Audit six areas. Use --top 1..10 to show priority findings
+         --json --compact                 Emit one JSON line with all findings in audit order. Omit --top
   ${c.cyan}preflight${c.reset} [--json] [--stage <s>]   Run 5 hard gates and an advisory README presentation check
   ${c.cyan}map${c.reset} [--write] [--out <file>]        Generate grounded Repo Map (Start Here, Main Flow, Ignore First)
   ${c.cyan}compare arch <base> <head>${c.reset}         Compare architecture models for drift, topology & scope

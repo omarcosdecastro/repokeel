@@ -103,7 +103,7 @@ If you already run the full CLI from a pinned checkout, add this command to your
 node tools/repokeel/packages/cli/bin/repokeel.js agents check --path . --strict
 ```
 
-The check fails when it selects a `SKILL.md` it cannot read. It also checks supported instruction and skill formats and linked skill resources. Inspect the change before making the check required. Use [the inventory](using-repokeel.md#audit-agent-instructions) to review the paths and bytes without editing the project.
+The strict check fails if a selected `SKILL.md` is unreadable or a reference guide links to a missing bundled file. Add `--json` to [review link coverage](using-repokeel.md#check-a-skills-linked-files) before making the check required. Use [the inventory](using-repokeel.md#audit-agent-instructions) to review paths and sizes without editing the project.
 
 New scaffolds use short instructions built from the project's own commands. Keep existing instructions during integration. Put repeatable checks in the project's test or lint suite so they run without an assistant.
 

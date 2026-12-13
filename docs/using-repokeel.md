@@ -33,14 +33,20 @@ The rule compares literal `npm run NAME` and `pnpm run NAME` examples in shell c
 
 ```bash
 pnpm repokeel audit --path "${REPO:?}" --top 3
-pnpm --silent repokeel audit --path "${REPO:?}" --json
+pnpm --silent repokeel audit --path "${REPO:?}" --json --compact
 ```
 
-`--top 3` shows up to three findings, ordered by severity. Ties keep their original order. Choose a limit from 1 to 10. Omit it to see the full audit.
+Choose the view that fits the next step.
 
-For an agent, combine `--top 3` with `--json`. Read `totalFindings` and `omittedFindings` before drawing conclusions. Each layer reports its score and finding count. The top-level `findings` array contains the selected entries. The full audit determines the score and `--strict` exit status in both views.
+| Task | Flags | What to read |
+| --- | --- | --- |
+| Pick the first fixes | `--top 3` | Up to three findings by severity. Ties keep their original order. Choose 1–10 and add `--json` to read `omittedFindings`. |
+| Give an agent the complete list | `--json --compact` | One line of JSON. The top-level `findings` array keeps every entry in audit order. Each layer gives its score and `totalFindings`. |
+| Use a reader that expects nested lists | `--json` | The full report includes both `findings` and `layers[id].findings`. |
 
-The audit reads the local files. Add `--strict` to make audit warnings and errors fail the command. The JSON report also names RepoKeel and its author in `generator`.
+In compact output, `omittedFindings` is zero. To recover one layer's list, filter `findings` by `finding.layer === id`. Combining `--compact` with `--top` or using it without `--json` returns exit code 2.
+
+The audit reads local files. Every view uses the full audit for scoring and `--strict` exits with code 1 on any warning or error. The JSON report names RepoKeel and its author in `generator`.
 
 For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
 
@@ -50,7 +56,7 @@ Run these from the RepoKeel checkout with `REPO` pointing at the project.
 
 ```sh
 pnpm --silent repokeel agents inventory --path "${REPO:?}" --json
-pnpm --silent repokeel agents check --path "${REPO:?}" --strict
+pnpm --silent repokeel agents check --path "${REPO:?}" --strict --json
 ```
 
 Use the inventory to locate long instructions, rules and skill resources. It reports paths, roles, sizes and coverage from file metadata. Check which files an assistant loads in its own host.
@@ -58,6 +64,25 @@ Use the inventory to locate long instructions, rules and skill resources. It rep
 Git mode covers tracked paths and unignored new files within `--path`. The inventory reports partial coverage if it cannot get regular-file metadata for a listed path. Outside Git it searches up to six nested directories and inspects up to 10,000 entries. Check the `coverage` field before using the result.
 
 Start with one rule that prevents a recurring defect. Add a regression test, schema check or lint to the workflow that owns the rule. Run it on both a passing case and the defect before you shorten the instruction. Keep approval decisions and guidance that depends on judgment. See [the project integration guide](project-integration.md#check-instructions-in-ci) for the CI step.
+
+### Check a skill's linked files
+
+Suppose `SKILL.md` links to `references/setup.md`. That guide links to `../scripts/check.py`. If you omit the script, both `agents check --strict` and `share check --strict` fail. A finding with `"linkLines": [6, 5]` means to open the guide linked on line 6 of `SKILL.md` and check line 5 of that guide. The finding leaves out the link destinations.
+
+Read `skillResources.status` in the JSON report before reporting coverage.
+
+| Status | What it means |
+| --- | --- |
+| `complete` | The check finished and found the supported linked files. |
+| `no-skills` or `no-links` | The selection contained no skills, or the skills had no supported links. |
+| `unavailable` | At least one linked file was missing, excluded by Git or unsafe to read. |
+| `incomplete` or `unobserved` | A limit or read error interrupted the check, or file selection failed. Inspect the findings before retrying. |
+
+RepoKeel follows inline links through `.md` guides in `references/` and checks that linked files in `scripts/` and `assets/` exist. It skips examples in code blocks, external URLs and links outside those folders. It never runs a linked script. Test skill selection and behavior separately in the intended assistant.
+
+`linksChecked` counts supported link occurrences. `referenceDocumentsRead` counts each guide once per skill, even in a cycle. Several failures can share one warning. Check `unavailable` for the total. Rerun after each fix to see any remaining failures.
+
+Each skill has a budget of 128 guides, 1 MiB per guide, 4 MiB of guides in total and 4,096 inline links before filtering. If the check exceeds a limit, it reports incomplete coverage and fails in strict mode.
 
 ### Compare instruction changes
 
