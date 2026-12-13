@@ -78,7 +78,71 @@ test('the same repo and PR number count once across canonical spelling variants'
   assert.equal(repeats.blockerCode, 'insufficient-samples');
   const otherRepo = observation(1);
   otherRepo.receipt.repo = 'acme/web';
-  assert.equal(computeShadowCalibration([initial, otherRepo], { minSamples: 2 }).readyToPromote, true);
+  const pooled = computeShadowCalibration([initial, otherRepo], { minSamples: 2 });
+  assert.equal(pooled.readyToPromote, true);
+  assert.equal(pooled.scope, 'all');
+  assert.equal(pooled.repositoryCount, 2);
+  assert.equal(pooled.excludedRecords, 0);
+  const scoped = computeShadowCalibration([initial, otherRepo], { repo: 'acme/app', minSamples: 2 });
+  assert.equal(scoped.blockerCode, 'insufficient-samples');
+  assert.equal(scoped.paired.samples, 1);
+  assert.equal(scoped.excludedRecords, 1);
+});
+
+test('repository selection precedes policy, duplicate, conflict and outcome counts', () => {
+  const proposal = observation(1, 'fast-lane', 'approved');
+  const duplicate = { ...proposal, receipt: { ...proposal.receipt, repo: 'Acme/App' } };
+  const foreign = observation(1, 'fast-lane');
+  foreign.receipt.repo = 'private/foreign';
+  foreign.receipt.policyHash = OTHER_POLICY;
+  const rows = [foreign, proposal, duplicate, observation(2), foreign, { ...foreign, human: 'approved' }];
+  const opts = { repo: 'ACME/app', minSamples: 2 };
+  const result = computeShadowCalibration(rows, opts);
+  assert.equal(result.readyToPromote, true);
+  assert.equal(result.scope, 'repository');
+  assert.equal(result.repositoryCount, 1);
+  assert.equal(result.excludedRecords, 3);
+  assert.equal(result.policyHash, POLICY);
+  assert.equal(result.samples, 2);
+  assert.equal(result.duplicateRecords, 1);
+  assert.equal(result.conflictingPullRequests, 0);
+  assert.equal(result.falseApprovals, 0);
+  assert.doesNotMatch(JSON.stringify(result), /acme|private|foreign/i);
+  assert.deepEqual(computeShadowCalibration(rows.reverse(), opts), result);
+  const conflict = computeShadowCalibration([proposal, { ...duplicate, human: 'changes-requested' }], opts);
+  assert.equal(conflict.blockerCode, 'conflicting-observations');
+  assert.equal(conflict.repositoryCount, 1);
+});
+
+test('a selector cannot hide malformed or unbound evidence, even with no matching repository', () => {
+  const opts = { repo: 'private/absent' };
+  const row = observation(1);
+  for (const rows of [[], [row]]) {
+    const result = computeShadowCalibration(rows, opts);
+    assert.equal(result.blockerCode, 'no-matching-repository');
+    assert.equal(result.readyToPromote, false);
+    assert.equal(result.repositoryCount, 0);
+    assert.equal(result.excludedRecords, rows.length);
+    assert.equal(result.policyCount, 0);
+  }
+  const invalid = computeShadowCalibration([row, { ...row, reviewedHeadSha: OTHER_HEAD }, null], opts);
+  assert.equal(invalid.blockerCode, 'invalid-records');
+  assert.equal(invalid.invalidRecords, 2);
+  assert.equal(invalid.excludedRecords, 1);
+  const legacy = computeShadowCalibration([row, { repokeel: 'hold', human: 'changes-requested' }], opts);
+  assert.equal(legacy.blockerCode, 'unbound-observations');
+  assert.equal(legacy.legacySamples, 1);
+});
+
+test('invalid explicit repository options never fall back to pooled calibration', () => {
+  const rows = [observation(1, 'fast-lane', 'approved'), observation(2)];
+  for (const repo of [undefined, null, false, ['acme/app'], '', ' ', ' acme/app', 'acme/app\n', 'acme/.', 'acme/..',
+    'acme/app.GIT', 'https://github.com/acme/app', 'acme/' + 'x'.repeat(101)]) {
+    const result = computeShadowCalibration(rows, { repo, minSamples: 2 });
+    assert.equal(result.blockerCode, 'invalid-repository');
+    assert.equal(result.readyToPromote, false);
+    assert.equal(result.paired.samples, 0);
+  }
 });
 
 test('full commit IDs pair and deduplicate across hexadecimal case', () => {

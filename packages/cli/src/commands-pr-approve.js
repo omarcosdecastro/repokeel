@@ -85,6 +85,19 @@ export function handlePrApprove(parsed, targetDir, isJson) {
 }
 
 export function handlePrCalibrate(parsed, targetDir, isJson) {
+  // The shared parser discards repeated values. A typo must never silently pool repositories.
+  const args = parsed.rawArgs.slice(1);
+  const repeated = args.filter(arg => arg === '--repo' || arg.startsWith('--repo=')).length > 1;
+  const unknown = args.some((arg, index) => {
+    if (!arg.startsWith('-') || arg === '--json') return false;
+    // Negative thresholds still produce a readable invalid-thresholds report.
+    if (args[index - 1] === '--min-samples' && !Number.isNaN(Number(arg))) return false;
+    return !['--log', '--path', '--min-samples', '--repo'].includes(arg.split('=', 1)[0]);
+  });
+  if (unknown || repeated || parsed.flags.repo || parsed.positionals.length || parsed.options.json !== undefined) {
+    console.error('Usage: repokeel pr calibrate --log FILE [--repo owner/name] [--min-samples N] [--path DIR] [--json]');
+    return 2;
+  }
   const logArg = parsed.options?.log;
   if (!logArg) {
     console.error(`${c.red}repokeel pr calibrate requires --log <file.jsonl> of { receipt, human, reviewedHeadSha } records.${c.reset}`);
@@ -102,8 +115,13 @@ export function handlePrCalibrate(parsed, targetDir, isJson) {
     return 2;
   }
   const result = { ...computeShadowCalibration(records, {
+    ...(Object.hasOwn(parsed.options, 'repo') ? { repo: parsed.options.repo } : {}),
     minSamples: parsed.flags?.['min-samples'] ? NaN : (parsed.options?.['min-samples'] === undefined ? undefined : Number(parsed.options['min-samples']))
   }), malformedLines: malformed };
+  if (result.blockerCode === 'invalid-repository') {
+    console.error('repokeel pr calibrate: --repo must be owner/name.');
+    return 2;
+  }
 
   if (isJson) {
     console.log(JSON.stringify(result, null, 2));
@@ -111,6 +129,7 @@ export function handlePrCalibrate(parsed, targetDir, isJson) {
   }
   const { paired } = result;
   console.log(`\n${c.cyan}${c.bold}RepoKeel Auto-Approval Shadow Calibration${c.reset}`);
+  console.log(`Scope ${result.scope} · Repositories ${result.repositoryCount} · Excluded records ${result.excludedRecords}`);
   console.log(`Paired PRs ${paired.samples} · Fast-lane proposals ${paired.fastLaneProposals} · Human change requests ${paired.humanChangeRequests}`);
   console.log(`Paired agreement ${paired.agreement} · False approvals ${paired.falseApprovals} · Missed approvals ${paired.missedApprovals}`);
   if (result.legacySamples) console.log(`Counted ${result.legacySamples} legacy diagnostic record(s).`);
@@ -134,5 +153,6 @@ Approve/Calibrate Options:
                    Use current observe receipts with policyValid set to true.
                    Use one receipt per PR from pr approve --json with pr.id in the input.
                    Use observe mode, one policy, and matching receipt and review heads.
+  --repo owner/name  Calibrate one repository (case-insensitive). Omit to pool repositories.
   --min-samples N  Minimum distinct paired PRs (default 30)`;
 }
