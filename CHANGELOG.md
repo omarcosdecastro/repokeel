@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.0
+
+- `pr artifact` compares two commits offline and prints a Markdown summary of the change size without file names or source text. (#41)
+
 ## 0.10.0
 
 - `map --json` ranks paths from `HEAD` and reports how many files it shows, omits or excludes. Use `--focus` to select a directory and `--limit` to cap each list. (#40)
