@@ -75,6 +75,15 @@ function createGitView() {
   return { scratch, checkout, objects, index };
 }
 
+// Build a fresh config-free view of the workspace root after the audit.
+export function artifactGitView(cwd) {
+  closeGitView();
+  setGitRoot(cwd, cwd);
+  view = createGitView();
+  if (!view.scratch || fs.existsSync(path.join(view.scratch, 'shallow'))) refuse();
+  return view;
+}
+
 export function execFileSync(command, args) {
   const [at, workingDir, operation, ...rest] = args;
   if (command !== 'git' || at !== '-C' || target !== workingDir) refuse();

@@ -22,7 +22,16 @@ inputs:
   scanner-coverage:
     description: Optional scanner coverage plan, relative to RUNNER_TEMP.
     required: false
+  publish-pr-artifact:
+    description: Publish a verified diff report for a trusted same-repository pull request with full history.
+    required: false
+    default: 'false'
+  github-token:
+    description: Token with pull-requests write permission. Supply only when publishing.
+    required: false
 outputs:
+  pr-artifact-status:
+    description: Set to verified after the published report and current pull request pass verification.
   scanner-coverage-status:
     description: Coverage result (complete or incomplete) when a valid plan is provided.
   score:

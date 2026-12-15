@@ -27,7 +27,7 @@ before(() => {
   fs.mkdirSync(path.join(action, 'packages/cli/src'), { recursive: true });
   for (const name of [
     'action.yml', 'package.json', 'packages/core/package.json', 'packages/governance/package.json',
-    'packages/cli/package.json', 'packages/cli/src/security-coverage.js', 'packages/cli/src/security-sarif.js'
+    'packages/cli/package.json', 'packages/cli/src/commands-pr-artifact.js', 'packages/cli/src/security-coverage.js', 'packages/cli/src/security-sarif.js'
   ]) {
     fs.copyFileSync(path.join(root, name), path.join(action, name));
   }
@@ -327,4 +327,15 @@ test('PQC summary reports bounded coverage and keeps detailed locations in the c
   assert.match(result.summary, /PQC inventory: \*\*review-needed\*\*/);
   assert.match(result.summary, /Files inspected: 1/);
   assert.doesNotMatch(result.summary + result.stdout + result.outputs, /internal-inventory|INTERNAL_CANARY|ssl_ecdh_curve/);
+});
+
+test('artifact publication requires explicit opt-in and a valid PR event', suite, () => {
+  const token = { 'INPUT_GITHUB-TOKEN': 'PRIVATE_FIXTURE' };
+  const disabled = run(token);
+  assert.equal(disabled.status, 0);
+  assert.doesNotMatch(disabled.outputs, /pr-artifact-status/);
+  invalid({ 'INPUT_PUBLISH-PR-ARTIFACT': 'yes' });
+  const enabled = run({ ...token, 'INPUT_PUBLISH-PR-ARTIFACT': 'true' });
+  assert.equal(enabled.status, 2);
+  assert.doesNotMatch(enabled.stderr + enabled.summary + enabled.outputs, /PRIVATE_FIXTURE|pr-artifact-status=verified/);
 });
