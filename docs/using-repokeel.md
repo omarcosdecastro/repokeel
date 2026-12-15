@@ -50,6 +50,16 @@ The audit reads local files. Every view uses the full audit for scoring and `--s
 
 For GitHub settings, see the [remote checks](../packages/repokeel/references/cli-commands.md#maintain).
 
+## Find files to read first
+
+For a large Git checkout, start with the [repo map](repo-map-specification.md#explore-a-committed-tree). It lists paths from the last commit without including source text.
+
+```sh
+pnpm --silent repokeel map --path "${REPO:?}" --json
+```
+
+Choose a directory from the result and repeat with `--focus DIR --limit 5`. Check `coverage.omitted` before you assume the list is complete.
+
 ## Audit Agent Instructions
 
 Run these from the RepoKeel checkout with `REPO` pointing at the project.

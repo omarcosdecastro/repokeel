@@ -216,6 +216,7 @@ ${c.bold}COMMANDS:${c.reset}
          --json --compact                 Emit one JSON line with all findings in audit order. Omit --top
   ${c.cyan}preflight${c.reset} [--json] [--stage <s>]   Run 5 hard gates and an advisory README presentation check
   ${c.cyan}map${c.reset} [--write] [--out <file>]        Generate grounded Repo Map (Start Here, Main Flow, Ignore First)
+  ${c.cyan}map${c.reset} --json [--focus DIR] [--limit N] Rank paths in local Git HEAD, read-only (default 7, range 1–100)
   ${c.cyan}compare arch <base> <head>${c.reset}         Compare architecture models for drift, topology & scope
   ${c.cyan}launch${c.reset} [--write]                    Generate multi-channel launch playbook & distribution guide
   ${c.cyan}plan${c.reset} [--preset <p>] [--stage <s>]   Inspect changes; --pqc-target nginx|openssh adds a staging fragment

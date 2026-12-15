@@ -13,6 +13,7 @@ import { renderInteractiveArchitectureHtml } from '@repokeel/identity';
 import { previewCommand, validPlanOptions, validProjectOptions } from './project-plan-options.js';
 import { compactAudit, printAudit } from './project-audit-output.js';
 import { c } from './colors.js';
+import { cmdMapJson } from './map-json.js';
 
 export async function cmdInit(parsed, targetDir) {
   if (!validPlanOptions(parsed)) return 2;
@@ -315,6 +316,7 @@ export async function cmdCompare(parsed, targetDir) {
 }
 
 export async function cmdMap(parsed, targetDir) {
+  if (parsed.rawArgs.some(arg => /^--?(?:json|focus|limit)/.test(arg))) return cmdMapJson(parsed, targetDir);
   const evidence = await detectProject(targetDir);
   const repoMapContent = generateRepoMap(evidence);
 
