@@ -17,6 +17,21 @@ With `--strict`, newly observed findings exit with code 1. An unusable or incomp
 
 Rivetmark compares a saved baseline with a later observation. RepoKeel applies that design principle to two committed revisions, using its own rules and output format. [Rivetmark baseline implementation](https://github.com/omarcosdecastro/rivetmark/blob/d7fe33fca5ce372020f3289d96e55ef6acf341a0/rivetmark/baseline.py)
 
+## Scan GitHub Actions with CodeQL
+
+The [Actions security workflow](../.github/workflows/actions-security.yml) scans workflows and action definitions on pull requests, pushes to `main` and manual runs. It uses the [GitHub Actions query pack](https://github.com/github/codeql/tree/main/actions/ql/src). The existing JavaScript and TypeScript job covers application code, including JavaScript used by actions.
+
+| Check | Reviewed set | Passing summary |
+| --- | --- | --- |
+| CodeQL Actions | Empty. Any finding requires review. | `Reviewed Actions finding identities: match` |
+| CodeQL JavaScript and TypeScript | Existing application baseline | `Reviewed finding identities: match` |
+
+The Actions baseline lives in the workflow. It cannot fall back to report-only mode when a variable is missing. Only a complete CodeQL run with the Actions query pack and zero results passes. A different result set produces `mismatch`. Missing or invalid evidence produces `inconclusive`. Both fail. A runner or initialization failure can stop the job before a verdict.
+
+To use this check in another repository, review the pinned actions and reader, then copy the workflow. Require **CodeQL Actions** alongside the existing application check in branch rules after the first successful run. Keep both checks and protect changes to their workflow files. A workflow file alone does not configure branch protection.
+
+Review unexpected findings privately. Fix the cause and rerun the check. Keep debug logging disabled and keep reports and databases on the runner. The JavaScript baseline variable and CLI candidate digests do not apply to Actions.
+
 ## Scan JavaScript or TypeScript with CodeQL
 
 GitHub CodeQL can examine application source for patterns that need security review. RepoKeel supplies the workflow and summarizes the resulting SARIF report. The native workflow-configuration checks above run independently of CodeQL.

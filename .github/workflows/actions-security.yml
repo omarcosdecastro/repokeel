@@ -1,0 +1,103 @@
+# Author: Marcos de Castro
+# X/Twitter: @oMarcosdeCastro
+name: RepoKeel Actions security
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: read
+
+jobs:
+  codeql:
+    name: CodeQL Actions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Keep a full source scan and its database on this runner.
+      CODEQL_OVERLAY_DATABASE_MODE: none
+      CODEQL_ACTION_DEBUG_COMBINED_SARIF: 'false'
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: 'false'
+      CODEQL_ACTION_QA_TELEMETRY: 'false'
+    steps:
+      - name: Require standard runner logging
+        shell: bash
+        run: |
+          if [[ "${RUNNER_DEBUG:-0}" == 1 ]]; then
+            echo 'CodeQL debug mode would upload diagnostic artifacts. Run without debug logging.' >&2
+            exit 1
+          fi
+      - name: Check out workflow source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize GitHub CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          tools: linked
+          languages: actions
+          build-mode: none
+          source-root: .
+          db-location: ${{ runner.temp }}/repokeel-codeql-db
+          trap-caching: 'false'
+          dependency-caching: 'false'
+          debug: 'false'
+      - name: Analyze workflow source
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
+        with:
+          output: ${{ runner.temp }}/repokeel-codeql-results
+          upload: never
+          upload-database: 'false'
+          wait-for-processing: 'false'
+      - name: Load the pinned RepoKeel summary reader outside the application checkout
+        working-directory: ${{ runner.temp }}
+        env:
+          REPOKEEL_REVISION: 1455405ebf1f81fe220e42442ed271b42dd36142
+        shell: bash
+        run: |
+          git init -q repokeel-summary
+          git -C repokeel-summary fetch --quiet --no-tags --depth=1 https://github.com/omarcosdecastro/repokeel.git "$REPOKEEL_REVISION"
+          git -C repokeel-summary checkout --quiet --detach "$REPOKEEL_REVISION"
+      - name: Check the empty Actions baseline
+        working-directory: ${{ runner.temp }}/repokeel-summary
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync } from 'node:fs';
+          import { readCheckedBytes } from './packages/core/src/readme-file.js';
+          import { summarizeSarif } from './packages/cli/src/security-sarif.js';
+
+          function verdict() {
+            const bytes = readCheckedBytes(process.env.RUNNER_TEMP, 'repokeel-codeql-results/actions.sarif', 8 * 1024 * 1024, true);
+            const sarif = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+            const report = summarizeSarif(sarif);
+            if (report.status !== 'reported' || report.runs.total !== 1 ||
+                report.conversions.total || !report.invocations.successful) return 'inconclusive';
+
+            const [run] = sarif.runs;
+            const packs = run.tool.extensions.filter(pack => pack.name === 'codeql/actions-queries');
+            const rules = packs[0]?.rules;
+            if (run.tool.driver.name !== 'CodeQL' || packs.length !== 1 ||
+                !Array.isArray(rules) || !rules.length ||
+                !rules.every(rule => typeof rule.id === 'string' && /^actions\/\S+$/.test(rule.id)) ||
+                run.invocations.some(inv => inv.exitCode !== undefined && inv.exitCode !== 0)) return 'inconclusive';
+
+            return report.results.total === 0 ? 'match' : 'mismatch';
+          }
+
+          let status = 'inconclusive';
+          try {
+            status = verdict();
+          } catch {
+            // Keep parser diagnostics and report contents private.
+          }
+          const line = `Reviewed Actions finding identities: ${status}`;
+          console.log(line);
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, line + '\n');
+          if (status !== 'match') process.exitCode = 1;
+          JS
