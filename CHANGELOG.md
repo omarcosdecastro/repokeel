@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- `map --json` ranks paths from `HEAD` and reports how many files it shows, omits or excludes. Use `--focus` to select a directory and `--limit` to cap each list. (#40)
+
 ## 0.9.0
 
 - `pr calibrate --repo owner/name` measures agreement for one repository. The report counts excluded records and explains when the log has no matching evidence. (#38)
