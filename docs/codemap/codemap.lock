@@ -1,22 +1,22 @@
 {
-  "commit": "b2c1e9376b91c3a75b0cc6ce8d2b3ef92c3470be",
+  "commit": "fd963b8515e078266106845f8b671d2596812361",
   "dirty": true,
-  "generated_at": "2026-12-15T22:20:50.101Z",
+  "generated_at": "2026-12-15T22:59:31.220Z",
   "ignored": [
     "docs/codemap"
   ],
   "codemap": {
-    "json_sha256": "d5e19764d0df87b3e650649072f4b62e5089b93c2d514779d41564956cbd36e3",
-    "html_sha256": "4ae577f563d4a55988187ef135522985b21250414573a1c16860ccb8d4c83b27",
+    "json_sha256": "c6f691a4ca707cce30d205e30bc4d08a464ff2921b7730aad86d4cbd64ef7350",
+    "html_sha256": "2085d3648a3347b902d2e70d5938bdd7a311555fe5ce55dba24e03dc0dab8699",
     "node_fingerprints": {
-      "cli": "f7dc8c27f5e37d2ddfa11bf4ab0bc1934faf9615b77c1d48a7d7e0cefe27433e",
-      "content": "6e403351f6f4b49ff867ae7cc2da35c76353de78ab12416eee9d5e9fe32bd856",
-      "core": "30b01d7b9d1b78e3d6e22c5a365e280dfe8af4cba1eadf6c6b20daf0e51aa97a",
-      "governance": "6d550cfa6db6010a93cb99f7930cb9ba5c24b76d43a350cfa449d6075ebd2eeb",
-      "identity": "658c415e54b04acb0019b083d45aa04575240c4207eec7f985ee426ef7af6d3e",
-      "lifecycle": "e71260d6e47d9519df78a8b3f04263eab83af76dc733ee8d30a87a2efcf8b5d4",
-      "presets": "9409b5e5fcdbfb70b0435f25e1860c490f7901f88d0be69826b533abee19d1f2",
-      "skill": "d2a72ea2352970e86b85d7a790d04b6e0cce7ba7eff096a62fb8c8adebb9cb01"
+      "cli": "7272d2ed155234fbf5d8f93d506c89a6f12a1d0463e8f24220dc094505e6f12b",
+      "content": "145a84df6333b90d926ca7a65d8ed373049e980cfa36135cd811a118130ffa1b",
+      "core": "92ecf1b2a3097e7f6e5bc915ad6fff9f4e2b0cb890ea8c54904bc0e8312933c9",
+      "governance": "35056719d97d78a345ba7235e6bdb2757aafa4457f7f7f1287a9c824bba64e2f",
+      "identity": "2b6a2f697de9f4482b0762fce32ee6de2e6b74210ae7c27ec323278a32b9bc25",
+      "lifecycle": "6a56fe047529dfd1c9b39436ca8c841a64f8fc927b57e83c66f63721b8b2ad02",
+      "presets": "f05cf7a61aebfce9ff879f0fe9313c131db5141664d675e848676d6430561438",
+      "skill": "5dcbcc15df2e1d41e2c434609d3d6df0ecf6f21d51bd6a357e82036cd275c5f6"
     },
     "generator": "repokeel codemap; staged artifacts, lock published last"
   }
