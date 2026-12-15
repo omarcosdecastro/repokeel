@@ -280,7 +280,27 @@ current=$(gh pr view "${PR_URL:?}" --json baseRefOid,headRefOid --jq '[.baseRefO
   gh pr-artifact publish "$PR_URL" --name repokeel-diff --commit "$head" --body-file "$draft/report.md"
 ```
 
-Open **Artifacts** on the PR and check the [associated commit](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts#commit-association). If the preview is unavailable, share the reviewed summary in the PR description with the same approval.
+### Verify the published artifact
+
+Open **Artifacts** on the PR and select `repokeel-diff`. If the tab is missing even after a successful publish, open your profile menu on GitHub.com. Choose **Feature preview** → **Pull Request Artifacts** → **Enable**, then reload the PR.
+
+Follow GitHub's [associated commit](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts#commit-association) link and compare its SHA with the current PR head. The SHA in the report text alone cannot confirm the association. Check the counts and commit IDs against the reviewed draft. If the base or head changed, regenerate and review the draft before publishing an update.
+
+For an optional read-only check, replace the four uppercase placeholders with the repository owner, repository name, PR number and artifact number. Run this in the same shell with `jq` installed. It checks both PR revisions, the linked commit and the exact report text, including trailing newlines. It prints only a Boolean on success or mismatch.
+
+```bash
+(
+  set -o pipefail
+  current=$(gh pr view "${PR_URL:?}" --json baseRefOid,headRefOid --jq '[.baseRefOid,.headRefOid] | join(" ")') &&
+    gh api repos/OWNER/REPO/pulls/NUMBER/artifacts/ARTIFACT_NUMBER |
+    jq -e --arg current "$current" --arg base "${base:?}" --arg head "${head:?}" \
+      --rawfile report "${draft:?}/report.md" '
+        $current == ($base + " " + $head) and
+        .artifact.commit_oid == $head and .artifact.body == $report'
+)
+```
+
+If the preview is unavailable, share the reviewed summary in the PR description with the same approval.
 
 ## Run a Recurring GitHub Audit
 
