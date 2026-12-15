@@ -259,6 +259,7 @@ Usage: repokeel pr <command> [options]
 
 Commands:
   risk             Evaluate 5-dimension weighted merge risk from git diff or files
+  artifact         Print local Markdown counts with --base SHA --head SHA [--path DIR]
   check            Check private session links in a PR description
   format           Draft a pull request description from supplied evidence${printApproveHelp()}${printNextHelp()}
 

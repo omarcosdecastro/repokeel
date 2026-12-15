@@ -251,6 +251,37 @@ gh pr create --repo "github.com/${PR_REPO:?}" --draft --base "${BASE:?}" \
 
 For an existing PR, use `pnpm repokeel pr check --pr 123 --repo owner/name` to check its description. Use `pnpm repokeel pr next --path "${REPO:?}" --pr 123` to print one next action. Use the [PR decision guide](pr-decisions.md) to inspect a rule, replay a snapshot, or compare recommendations with human reviews. A human with write access must approve an agent-authored PR before merge.
 
+## Prepare a GitHub PR artifact
+
+Use `pr artifact` to show reviewers the size of a change without publishing file names or source text. The command prints Markdown and runs offline. It does not run tests, approve the PR or contact GitHub.
+
+From the RepoKeel checkout, set `PR_URL` to the GitHub.com pull request URL and `REPO` to the root of a trusted checkout at the PR head. Both commits and their common history must be available locally. The first command reads the PR from GitHub. The shell saves the draft in a temporary directory.
+
+```bash
+revisions=$(gh pr view "${PR_URL:?}" --json baseRefOid,headRefOid --jq '[.baseRefOid,.headRefOid] | join(" ")') &&
+  read -r base head <<< "$revisions" &&
+  draft=$(mktemp -d) &&
+  pnpm --silent repokeel pr artifact --path "${REPO:?}" --base "${base:?}" --head "${head:?}" > "$draft/report.md" &&
+  cat "$draft/report.md"
+```
+
+Review the commit IDs and counts. The comparison starts at the common ancestor. A rename counts as a deletion and an addition. Keep private scanner reports, logs and credentials out of the artifact.
+
+### Publish the reviewed draft
+
+GitHub's [PR Artifacts preview](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/adding-artifacts-to-a-pull-request) uses a separate GitHub CLI extension. Publishing under the same name updates your artifact. Only run this step with permission to publish or replace it. Use the same shell and PR URL. If either commit changed, regenerate and review the draft.
+
+```bash
+current=$(gh pr view "${PR_URL:?}" --json baseRefOid,headRefOid --jq '[.baseRefOid,.headRefOid] | join(" ")') &&
+  test "$current" = "${base:?} ${head:?}" &&
+  test -s "${draft:?}/report.md" &&
+  pnpm --silent repokeel pr artifact --path "${REPO:?}" --base "$base" --head "$head" > "$draft/current.md" &&
+  cmp -s "$draft/report.md" "$draft/current.md" &&
+  gh pr-artifact publish "$PR_URL" --name repokeel-diff --commit "$head" --body-file "$draft/report.md"
+```
+
+Open **Artifacts** on the PR and check the [associated commit](https://docs.github.com/en/pull-requests/reference/pull-request-artifacts#commit-association). If the preview is unavailable, share the reviewed summary in the PR description with the same approval.
+
 ## Run a Recurring GitHub Audit
 
 Print a caller workflow with the default weekly schedule and report mode.
