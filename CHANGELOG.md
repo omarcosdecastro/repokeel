@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.12.0
+
+- Set `publish-pr-artifact` to `true` to publish a diff summary for trusted same-repository pull requests. The Action checks that the published report matches the draft exactly and that the PR commits are still current. (#44)
+
 ## 0.11.1
 
 - The guide explains how to enable GitHub’s Pull Request Artifacts preview and optionally verify a published report against the reviewed draft and current PR commits. (#42)
