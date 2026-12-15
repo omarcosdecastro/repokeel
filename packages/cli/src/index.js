@@ -5,6 +5,7 @@
  * License: MIT
  */
 
+import { handlePrArtifact } from './commands-pr-artifact.js';
 import path from 'node:path';
 import { c } from './colors.js';
 import { cmdInit, cmdAudit, cmdScore, cmdPreflight, cmdPlan, cmdApply, cmdCompare, cmdMap } from './commands-project.js';
@@ -83,6 +84,7 @@ export function parseArgs(args) {
  * @param {string[]} argv 
  */
 export async function runCli(argv) {
+  if (argv[0] === 'pr' && argv[1] === 'artifact') return handlePrArtifact(argv.slice(2));
   if (argv[0] === 'pqc') return cmdPqc(argv.slice(1));
   if (argv[0] === 'security') return cmdSecurity(argv.slice(1));
   if (argv[0] === 'skill') return cmdSkill(argv.slice(1));
@@ -245,7 +247,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}skill install${c.reset} [--scope project]     Preview personal links or project entries (see skill install --help)
   ${c.cyan}gate status | enable | disable | pass | check${c.reset}  Verification stop gate & comprehension gate
   ${c.cyan}codemap status | build | validate | stale | infer${c.reset} Evidence-checked codemap & vocabulary drift
-  ${c.cyan}pr risk | check | format | approve | calibrate | next${c.reset}  Merge risk, private session links, PR drafting and review
+  ${c.cyan}pr risk | check | artifact | format | approve | calibrate | next${c.reset}  Merge risk, private session links, PR drafting and review
   ${c.cyan}release check${c.reset} [--stage <s>] [--strict] Version vs CHANGELOG, migration notes, tags, changesets
   ${c.cyan}deps check | config | status${c.reset}       Dependency pin safety, monorepo drift & bot configs
   ${c.cyan}score${c.reset}                               Output quick score breakdown (0-100)
