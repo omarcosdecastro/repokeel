@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.11.1
+
+- The guide explains how to enable GitHub’s Pull Request Artifacts preview and optionally verify a published report against the reviewed draft and current PR commits. (#42)
+
 ## 0.11.0
 
 - `pr artifact` compares two commits offline and prints a Markdown summary of the change size without file names or source text. (#41)
