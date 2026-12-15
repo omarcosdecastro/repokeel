@@ -29,6 +29,51 @@ To preview a stricter configuration, run `node packages/cli/bin/repokeel.js inte
 
 The Action exposes numeric step outputs `score`, `errors`, `warnings` and `infos`. Its job summary identifies RepoKeel and its author. Run the local CLI with the same stage to see individual findings and their evidence directly in the project.
 
+### Publish a verified PR artifact (optional)
+
+The default audit needs only read access. To publish a Markdown diff summary on GitHub.com, use a separate job for trusted same-repository pull requests. Replace `REVIEWED_COMMIT_SHA` with a reviewed full RepoKeel commit that includes `publish-pr-artifact`. Older pins do not support it. The final step requires proof of verification.
+
+```yaml
+name: RepoKeel artifact verification
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  report:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: repokeel-artifact-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: omarcosdecastro/repokeel@REVIEWED_COMMIT_SHA
+        id: audit
+        with:
+          publish-pr-artifact: 'true'
+          github-token: ${{ github.token }}
+      - name: Require verified readback
+        env:
+          RESULT: ${{ steps.audit.outputs.pr-artifact-status }}
+        run: test "$RESULT" = verified
+```
+
+Use a fresh hosted runner. Do not run PR code, install project dependencies or use a local copy of the Action in this job. Protect workflow changes and restrict who can push branches. The same-repository check does not establish author trust. Never use `pull_request_target` or a personal token here. Keep the regular read-only audit for forks.
+
+The Action compares the event head with the checkout and checks both PR revisions before and after publication. It updates `repokeel-action-diff` with commit IDs and counts for the whole PR, even when the audit uses a subdirectory. It sends no file names, source, scanner reports or logs. Use a full SHA-1 checkout. Missing history, an empty diff or an unsupported event fails the publishing step.
+
+Only a successful readback of the linked commit and exact Markdown sets `pr-artifact-status` to `verified`. A failed enforcement check prevents publication. A failed readback can leave an artifact on the PR. Check the current revisions before retrying. [Find the Artifacts tab and verify a report](using-repokeel.md#verify-the-published-artifact). Select `repokeel-action-diff` for this job.
+
 ### What the runner inspects
 
 The Action reads project evidence from the selected directory. For a repository with a RepoKeel codemap, it uses a temporary Git view to check tracked names and commit subjects. Standard SHA-1 checkouts are supported. Linked worktrees and Git object alternates can produce an unsupported-checkout error. The Action limits full-file reads to 32 MiB. A failure to inspect required evidence fails the step in both modes.

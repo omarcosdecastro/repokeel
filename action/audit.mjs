@@ -1,5 +1,6 @@
 // Author: Marcos de Castro
 // X/Twitter: @oMarcosdeCastro
+import { publishPrArtifact } from './pr-artifact.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { registerHooks } from 'node:module';
@@ -69,6 +70,8 @@ function coverageMarkdown({ status, scanners }) {
 let failure = 'Invalid audit input. Check mode, stage and workspace-relative path.';
 let output, summary;
 try {
+  const publish = process.env['INPUT_PUBLISH-PR-ARTIFACT'] ?? 'false';
+  if (!['true', 'false'].includes(publish)) throw new Error();
   const mode = process.env.INPUT_MODE ?? 'report';
   const stage = process.env.INPUT_STAGE ?? 'public';
   const input = process.env.INPUT_PATH ?? '.';
@@ -126,6 +129,11 @@ try {
   fs.writeFileSync(output, Object.entries(entries).map(([key, value]) => key + '=' + value + '\n').join(''));
   console.log(`RepoKeel score ${metrics.score}/100, ${metrics.errors} errors, ${metrics.warnings} warnings, ${metrics.infos} informational.`);
   if (mode === 'enforce' && (metrics.errors || metrics.warnings || coverage?.status === 'incomplete')) process.exitCode = 1;
+  else if (publish === 'true') {
+    failure = 'PR artifact publication or verification failed.';
+    const status = await publishPrArtifact({ cwd: workspace });
+    fs.writeFileSync(output, 'pr-artifact-status=' + status + '\n');
+  }
 } catch {
   console.error('RepoKeel: ' + failure);
   process.exitCode = 2;

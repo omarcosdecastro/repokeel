@@ -23,13 +23,18 @@ function options(args) {
   }
 }
 
-function report({ base, head, cwd }) {
+export function report({ base, head, cwd }, view) {
   const env = {
     PATH: process.env.PATH, SystemRoot: process.env.SystemRoot, LC_ALL: 'C',
     GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_ATTR_NOSYSTEM: '1',
     GIT_ALLOW_PROTOCOL: '', GIT_NO_LAZY_FETCH: '1', GIT_NO_REPLACE_OBJECTS: '1',
     GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0'
   };
+  if (view) {
+    env.GIT_DIR = view.scratch;
+    env.GIT_OBJECT_DIRECTORY = view.objects;
+    env.GIT_WORK_TREE = cwd;
+  }
   function git(...args) {
     const result = spawnSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=' + os.devNull, ...args],
       { cwd, env, encoding: 'utf8', timeout: 10000, maxBuffer: 4 * 1024 * 1024 });
@@ -65,7 +70,7 @@ function report({ base, head, cwd }) {
     '- Changed files: ' + files, '- Text lines added: ' + added, '- Text lines removed: ' + removed,
     '- Binary files: ' + binary, '- Test paths: ' + tests, '- Workflow paths: ' + workflows, '',
     'No tests were run by this command. This report does not grant approval.'
-  ].join('\n');
+  ].join('\n') + '\n';
 }
 
 export function handlePrArtifact(args) {
@@ -79,7 +84,7 @@ export function handlePrArtifact(args) {
     return 2;
   }
   try {
-    console.log(report(parsed));
+    process.stdout.write(report(parsed));
     return 0;
   } catch {
     console.error('repokeel pr artifact: expected local commits, checked-out head, one merge base and a nonempty diff within limits.');
