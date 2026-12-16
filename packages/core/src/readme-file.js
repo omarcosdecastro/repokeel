@@ -64,3 +64,13 @@ export function readCheckedText(rootDir, name, limit, internalOnly) {
 export function readReadmeText(rootDir, name, internalOnly) {
   return readCheckedText(rootDir, name, MAX_README_BYTES, internalOnly);
 }
+
+export function readRootPackage(rootDir) {
+  try {
+    const bytes = readCheckedBytes(rootDir, 'package.json', 256 * 1024, true);
+    const pkg = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    return pkg && typeof pkg === 'object' && !Array.isArray(pkg) ? pkg : null;
+  } catch {
+    return null;
+  }
+}

@@ -8,6 +8,7 @@
 import fs from 'node:fs/promises';
 import { getRequiredFilesForStage, hasProjectScript } from '@repokeel/governance';
 import path from 'node:path';
+import { readRootPackage } from './readme-file.js';
 import { hasArchitectureDiagram, lintMermaidBlocks, lintSvgContent } from './diagram-lint.js';
 import { detectCsvFormulaInjection } from './sanitizer.js';
 import { markdownLinks, destination } from './markdown-links.js';
@@ -210,15 +211,15 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
   if (rootFiles.includes('package.json')) {
     manifestType = 'node';
     manifestPath = path.join(resolvedRoot, 'package.json');
-    try {
-      const pkg = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
-      packageJson = pkg;
+    packageJson = readRootPackage(resolvedRoot);
+    if (packageJson) {
+      const pkg = packageJson;
       if (typeof pkg.name === 'string' && pkg.name.trim()) name = pkg.name.trim().replace(/\s+/g, ' ');
       if (typeof pkg.description === 'string') description = pkg.description.trim().replace(/\s+/g, ' ');
       if (typeof pkg.version === 'string') version = pkg.version.trim() || undefined;
       if (typeof pkg.author === 'string' && pkg.author.trim()) author = pkg.author.replace(/\s*[<(].*$/, '').trim();
       else if (pkg.author && typeof pkg.author.name === 'string') author = pkg.author.name.trim();
-    } catch {}
+    }
   } else if (rootFiles.includes('pyproject.toml') || rootFiles.includes('setup.py')) {
     manifestType = 'python';
     manifestPath = path.join(resolvedRoot, rootFiles.includes('pyproject.toml') ? 'pyproject.toml' : 'setup.py');
@@ -421,6 +422,7 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
     description,
     manifestType,
     manifestPath,
+    packageUnreadable: manifestType === 'node' && !packageJson,
     version,
     license,
     hasGit,

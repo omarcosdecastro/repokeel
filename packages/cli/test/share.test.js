@@ -360,6 +360,8 @@ test('identity social --upload-snippet: only for a committed, pushed, valid card
     g('add', '-A'); g('commit', '-qm', 'card');
     g('remote', 'add', 'origin', 'https://github.com/octo-org/demo.git');
     assert.match(run(['identity', 'social', '--upload-snippet', '--path', dir], dir).stdout, /not on the remote yet/);
+    g('update-ref', 'refs/remotes/upstream/main', 'HEAD');
+    assert.strictEqual(run(['identity', 'social', '--upload-snippet', '--path', dir], dir).status, 1);
     g('remote', 'set-url', '--push', 'origin', remote); g('push', '-q', 'origin', 'main');
     g('update-ref', 'refs/remotes/origin/main', 'HEAD');
     const ok = run(['identity', 'social', '--upload-snippet', '--path', dir], dir);

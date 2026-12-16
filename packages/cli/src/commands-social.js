@@ -16,13 +16,9 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { detectProject } from '@repokeel/core';
 import { extractTheme, renderSocialPreviewSvg, checkSocialPreviewPng, rasterizerCandidates, deriveProofSignals } from '@repokeel/identity';
+import { parseGithubRemote } from '@repokeel/lifecycle';
 import { c } from './colors.js';
 import { cmdSocialUploadSnippet } from './commands-social-upload.js';
-
-function ownerOf(remote) {
-  const m = /github\.com[:/]([^/]+)\/[^/]+?(?:\.git)?$/.exec(remote || '');
-  return m ? m[1] : '';
-}
 
 export async function cmdIdentitySocial(parsed, targetDir) {
   if (parsed.flags['upload-snippet']) return cmdSocialUploadSnippet(parsed, targetDir);
@@ -33,7 +29,7 @@ export async function cmdIdentitySocial(parsed, targetDir) {
   const svg = renderSocialPreviewSvg({
     title: name,
     tagline: evidence.description || '',
-    owner: ownerOf(evidence.gitRemote),
+    owner: parseGithubRemote(evidence.gitRemote)?.owner ?? '',
     facts,
     theme: extractTheme(evidence)
   });

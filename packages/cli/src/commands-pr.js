@@ -111,10 +111,9 @@ export async function cmdPr(parsed, targetDir) {
     case 'next':
       return handlePrNext(parsed, targetDir, isJson);
 
-    case 'help':
     default:
-      printPrHelp();
-      return 0;
+      console.error('Unknown pr command. Use repokeel pr --help.');
+      return 2;
   }
 }
 

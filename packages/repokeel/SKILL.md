@@ -109,7 +109,8 @@ Keep sensitive details private. Review any proposed patch through the project's 
 1. Run `repokeel audit --json --compact` for all six layers. Read the top-level `findings` once. Use `repokeel audit --json` if a reader needs nested lists. For a shortlist, use `repokeel audit --top 3 --json` and report `omittedFindings`.
 2. For `requirements.txt` and `uv.lock` without `pyproject.toml`, [compare pins read-only](references/cli-commands.md#dependency-evidence).
 3. For agent instructions, run `repokeel agents inventory --json` and `repokeel agents check --strict`. Report paths and coverage. Leave file contents out of the inventory report.
-4. Report severity (`error`, `warning`, `info`), paths and fixes. Leave files unchanged.
+4. Only when the user requests deeper assurance for a repository, project, workflow or skill, [verify a specific rule](references/maintenance-floor.md#verify-a-specific-rule).
+5. Report severity (`error`, `warning`, `info`), paths and fixes. Leave files unchanged.
 
 ### Recipe 2: Redesign README Homepage from Evidence (Preview First)
 

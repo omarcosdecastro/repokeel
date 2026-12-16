@@ -29,7 +29,10 @@ function checked(file) {
 
 function lstat(file, options) {
   if (file !== root) checked(path.dirname(file));
-  return fs.lstatSync(file, options);
+  const stat = fs.lstatSync(file, options);
+  // The bounded manifest reader can skip an unsafe entry before openRead sees it.
+  if (stat && file === path.join(root, 'package.json') && (!stat.isFile() || stat.size > maxBytes)) refuse();
+  return stat;
 }
 
 const maxBytes = 32 * 1024 * 1024; // Same ceiling as core codemap artifacts.

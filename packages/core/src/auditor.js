@@ -33,6 +33,13 @@ export function auditRepository(evidence, stage = 'public', preset = 'library') 
     ...auditSignal(evidence, preset),
     ...auditGovernance(evidence, stage),
     ...auditArchitecture(evidence, stage, preset),
+    ...(evidence.packageUnreadable ? [{
+      id: 'ARCH_PACKAGE_UNREADABLE', layer: 'architecture', severity: 'warning',
+      title: 'Cannot inspect package.json', evidencePath: 'package.json',
+      message: 'RepoKeel could not verify the root package metadata.',
+      fixHint: 'Use a regular UTF-8 file containing a JSON object of at most 256 KiB.',
+      autoFixable: false
+    }] : []),
     ...auditLifecycle(evidence, stage),
     ...auditPqc(evidence, preset),
     ...(evidence.readmeContent

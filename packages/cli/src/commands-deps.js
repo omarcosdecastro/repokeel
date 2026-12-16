@@ -33,8 +33,10 @@ export async function cmdDeps(parsed, targetDir) {
       return handleDepsConfig(parsed, targetDir, isJson);
 
     case 'status':
-    default:
       return handleDepsStatus(parsed, targetDir, isJson);
+    default:
+      console.error('Use deps check, config or status.');
+      return 2;
   }
 }
 

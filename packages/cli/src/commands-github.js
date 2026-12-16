@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  parseRepoSlug, getGitRemoteUrl, collectGithubSettings, checkGithubSettings, unknownSettings,
+  parseRepoSlug, parseGithubRemote, getGitRemoteUrl, collectGithubSettings, checkGithubSettings, unknownSettings,
   collectContribFacts, checkContribution, buildPrBody
 } from '@repokeel/lifecycle';
 import { c } from './colors.js';
@@ -23,7 +23,8 @@ const wantJson = (p) => Boolean(p.flags?.json || p.options?.json);
 
 function resolveSlug(parsed, targetDir) {
   if (parsed.options.repo) return parseRepoSlug(parsed.options.repo);
-  return parseRepoSlug(getGitRemoteUrl(targetDir) || '');
+  const remote = parseGithubRemote(getGitRemoteUrl(targetDir));
+  return remote ? `${remote.owner}/${remote.repo}` : null;
 }
 
 export function cmdGithubCheck(parsed, targetDir) {

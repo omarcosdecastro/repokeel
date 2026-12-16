@@ -14,14 +14,21 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { checkSocialPreviewPng, renderSocialUploadSnippet, SOCIAL_UPLOAD_VERIFY_QUERY } from '@repokeel/identity';
+import { parseGithubRemote } from '@repokeel/lifecycle';
 import { c } from './colors.js';
 
 const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
-/** @returns {{owner: string, repo: string} | null} */
-export function parseGithubRemote(url) {
-  const m = /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/.exec(String(url || ''));
-  return m ? { owner: m[1], repo: m[2] } : null;
+export { parseGithubRemote };
+
+export function originContainsCommit(targetDir, commit) {
+  try {
+    return Boolean(git(targetDir, [
+      'for-each-ref', '--count=1', '--format=%(refname)', '--contains', commit, 'refs/remotes/origin/'
+    ]));
+  } catch {
+    return false;
+  }
 }
 
 export function cmdSocialUploadSnippet(parsed, targetDir) {
@@ -46,9 +53,9 @@ export function cmdSocialUploadSnippet(parsed, targetDir) {
     return fail(`${file} is not committed in a git repository with an origin remote`);
   }
   if (!remote) return fail('origin is not a github.com repository');
-  let pushed = '';
-  try { pushed = git(targetDir, ['branch', '-r', '--contains', commit]); } catch { /* unknown counts as not pushed */ }
-  if (!pushed) return fail(`commit ${commit.slice(0, 7)} is not on the remote yet; push it, then fetch`);
+  if (!originContainsCommit(targetDir, commit)) {
+    return fail(`commit ${commit.slice(0, 7)} is not on the remote yet or origin could not be verified. Fetch origin and retry.`);
+  }
 
   const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
   const snippet = renderSocialUploadSnippet({ ...remote, commit, file, sha256 });

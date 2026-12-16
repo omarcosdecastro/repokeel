@@ -14,9 +14,21 @@ export const OWNER_REPO = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,
 export function parseRepoSlug(input) {
   const s = String(input || '').trim();
   if (!s || s.length > 300) return null;
-  const m = /github\.com[:/]([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(?:[/#?].*)?$/i.exec(s);
-  const slug = m ? `${m[1]}/${m[2]}` : s;
-  return OWNER_REPO.test(slug) && !slug.includes('..') ? slug : null;
+  if (OWNER_REPO.test(s)) return validSlug(s) ? s : null;
+  const url = s.replace(/^(https?:\/\/github\.com\/[^/\s]+\/[^/\s#?]+)[/#?].*$/i, '$1');
+  const remote = parseGithubRemote(url);
+  return remote ? `${remote.owner}/${remote.repo}` : null;
+}
+
+function validSlug(slug) {
+  return OWNER_REPO.test(slug) && !slug.includes('..') && !slug.endsWith('/.');
+}
+
+export function parseGithubRemote(input) {
+  if (typeof input !== 'string' || input.length > 300) return null;
+  const match = /^(?:(?:https?:\/\/|ssh:\/\/(?:git@)?)github\.com\/|git@github\.com:)([^/]+)\/([^/]+?)(?:\.git)?\/?$/i.exec(input);
+  if (!match || !validSlug(`${match[1]}/${match[2]}`)) return null;
+  return { owner: match[1], repo: match[2] };
 }
 
 /**
