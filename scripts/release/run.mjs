@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareMetadata, versionAt } from './metadata.mjs';
 import { review } from './review.mjs';
 import { verifyChecks } from './checks.mjs';
-import { confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
+import { checkRepository, confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 function run(tool, ...args) {
@@ -19,6 +19,7 @@ function run(tool, ...args) {
 }
 const gh = (...args) => run('gh', ...args);
 const git = (...args) => run('git', ...args).trim();
+const checkout = () => checkRepository((...args) => run('git', ...args).replace(/\r?\n$/, ''), process.env.GITHUB_REPOSITORY);
 const hub = github(gh);
 const cli = (...args) => run(process.execPath, 'packages/cli/bin/repokeel.js', ...args);
 const tagAt = () => 'v' + versionAt(root);
@@ -47,8 +48,6 @@ async function prepare(next, base, previous) {
     requireState(/<[^<>\s]+@users\.noreply\.github\.com>/.test(git('var', identity)),
       'Use GitHub noreply identities for public metadata commits.');
   }
-  requireState(['https://github.com/' + repo, 'git@github.com:' + repo].includes(
-    git('remote', 'get-url', '--push', '--all', 'origin').replace(/\.git$/, '')), 'Check the origin push URL.');
   const available = () => {
     requireState(hub.main() === base, 'Main advanced. Start again on main.');
     noOverlap(hub.pulls());
@@ -80,6 +79,7 @@ async function prepare(next, base, previous) {
   const risk = JSON.parse(cli('pr','risk','--base',base,'--two-way','--json'));
   requireState(Number.isFinite(risk.score), 'Review merge risk manually.');
   available();
+  checkout();
   // Concurrent candidates for the same predecessor share one ref. Never force or overwrite.
   git('push','--no-follow-tags','--recurse-submodules=no','origin','HEAD:refs/heads/' + branch);
   const body = ['Promote reviewed Unreleased notes and align package versions.',
@@ -110,6 +110,7 @@ try {
   requireState(!extra.length && ['prepare','publish','verify'].includes(mode) && stable.test(tag) && tag.length <= 65,
     'Usage: node scripts/release/run.mjs prepare|publish|verify vX.Y.Z');
   phase = 'checkout';
+  checkout();
   clean();
   const sha = git('rev-parse', 'HEAD');
   requireState(sha === hub.main(), 'Use the current main commit.');

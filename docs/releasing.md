@@ -2,6 +2,8 @@
 
 This procedure is for maintainers of this repository. It does not grant publication rights to the audit Action.
 
+For `prepare`, `publish` and `verify`, use a single fetch URL and a single push URL for `origin`. Both must point to `https://github.com/omarcosdecastro/repokeel` or `git@github.com:omarcosdecastro/repokeel`. The `.git` suffix is optional. If set, `GITHUB_REPOSITORY` must equal `omarcosdecastro/repokeel`.
+
 ## Prepare one draft
 
 1. Merge the user-facing changes and their notes under `## Unreleased`. Start in a clean, disposable checkout of current `main` with Node 22, pnpm and GitHub CLI authenticated as a maintainer. Use GitHub noreply addresses for the Git author and committer. Run `pnpm install --frozen-lockfile --ignore-scripts`.
@@ -14,6 +16,8 @@ This procedure is for maintainers of this repository. It does not grant publicat
 Wait for CI, Application security and RepoKeel Actions security on the merge. In Actions, run **RepoKeel release** on `main`, enter the reviewed tag and select **publish**. Alternatively, in a fresh checkout of that merge, run `node scripts/release/run.mjs publish v0.13.2` with the actual version.
 
 The job requires the latest successful push runs for that SHA, both exact identity verdicts and zero CodeQL artifacts. If attempts are mixed, rerun all jobs of the affected workflow. The job never prints raw logs. A tag at a different commit blocks publication. A retry can reuse a matching tag after an interrupted release.
+
+Before each write, the publisher rechecks main, competing release PRs, the candidate tag and the previous release ID, target and tag. These reads are separate from the writes. If a check stops publication after tag creation, inspect the tag and previous release before retrying.
 
 ## Confirm the public listing
 
