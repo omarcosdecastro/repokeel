@@ -1,6 +1,6 @@
 {
   "name": "@repokeel/content",
-  "version": "0.12.0",
+  "version": "0.13.1",
   "description": "RepoKeel Content — README section contract, hub assembler, jargon filter, and docs synchronization",
   "type": "module",
   "main": "./src/index.js",
