@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareMetadata, versionAt } from './metadata.mjs';
 import { review } from './review.mjs';
 import { verifyChecks } from './checks.mjs';
-import { github, listing, marketplace, noOverlap, publish, repo, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
+import { confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 function run(tool, ...args) {
@@ -23,10 +23,14 @@ const hub = github(gh);
 const cli = (...args) => run(process.execPath, 'packages/cli/bin/repokeel.js', ...args);
 const tagAt = () => 'v' + versionAt(root);
 
-async function listed(tag) {
+async function listed(tag, attempt = 1) {
   // No credentials, cookies or redirects. A changed page format blocks confirmation.
-  const html = run('curl', '-q', '-fsS', '--max-filesize', '4194304', '--max-time', '30', listing);
-  return marketplace(html, tag);
+  const request = attempt === 1 ? [listing] :
+    ['-H', 'Cache-Control: no-cache', listing + '?check=' + Date.now() + '-' + attempt];
+  const response = run('curl', '-q', '-fsS', '--max-filesize', '4194304', '--max-time', '30',
+    '--write-out', '%{http_code}', ...request);
+  requireState(response.endsWith('200'), 'Marketplace request failed.');
+  return marketplace(response.slice(0, -3), tag);
 }
 
 function clean() {
@@ -122,11 +126,13 @@ try {
     if (old && mode === 'verify') {
       // The last release before this process used a PR tag. Never move it.
       const prior = hub.tag(tag);
-      validPrevious(tag, prior, hub.latest());
+      const latest = hub.latest();
+      validPrevious(tag, prior, latest);
       requireState(prior === '40a5100bb26fa8485a07714ef19c665acc8d7e76' &&
         hub.api('git/commits/' + prior).tree.sha === hub.api('git/commits/3e98c6213a1fe096ba56824f1fc34f38b93916e7').tree.sha,
       'Legacy tree mismatch.');
-      result = { tag, sha, legacyTreeOnly: true, runs: verifyChecks(sha, gh), marketplace: await listed(tag) ? 'verified' : 'pending' };
+      result = { tag, sha, legacyTreeOnly: true, runs: verifyChecks(sha, gh),
+        ...await confirmMarketplace({ hub, tag, sha, tagSha: prior, releaseId: latest.id, listed }) };
     } else {
       if (mode === 'publish') preflight();
       result = await publish({ hub, tag, sha, previous, checks: s => verifyChecks(s, gh), listed, write: mode === 'publish' });

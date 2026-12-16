@@ -1,6 +1,8 @@
 // Author: Marcos de Castro
 // X/Twitter: @oMarcosdeCastro
 // Release state belongs to this repository, never to repositories the Action audits.
+import { setTimeout as delay } from 'node:timers/promises';
+
 export const repo = 'omarcosdecastro/repokeel';
 export const listing = 'https://github.com/marketplace/actions/repokeel-repository-audit';
 export const stable = /^v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
@@ -12,13 +14,16 @@ export function requireState(condition, message) {
 }
 
 export function marketplace(html, tag) {
+  requireState(typeof html === 'string' && Buffer.byteLength(html) <= 4194304, 'Marketplace page unavailable.');
   const match = /data-target="react-app.embeddedData">([^<]+)<\/script>/.exec(html);
   requireState(match, 'Marketplace format unavailable.');
-  const { loggedIn, action, releaseData } = JSON.parse(match[1]).payload;
-  requireState(loggedIn === false && action.ownerLogin === 'omarcosdecastro' &&
-    action.slug === 'repokeel-repository-audit' && Array.isArray(releaseData.releases),
+  const { loggedIn, action, releaseData } = JSON.parse(match[1])?.payload ?? {};
+  const valid = r => typeof r?.tagName === 'string' && !!r.tagName.trim() && typeof r.isPrerelease === 'boolean';
+  requireState(loggedIn === false && action?.ownerLogin === 'omarcosdecastro' &&
+    action.slug === 'repokeel-repository-audit' && valid(releaseData?.latestRelease) &&
+    Array.isArray(releaseData.releases) && releaseData.releases.every(valid),
   'Marketplace identity or history unavailable.');
-  return releaseData.latestRelease?.tagName === tag && releaseData.latestRelease.isPrerelease === false &&
+  return releaseData.latestRelease.tagName === tag && releaseData.latestRelease.isPrerelease === false &&
     releaseData.releases.some(r => r.tagName === tag && r.isPrerelease === false);
 }
 
@@ -63,12 +68,34 @@ export function validPrevious(tag, sha, latest) {
   'Previous release and tag disagree. Finish the previous release first.');
 }
 
+export async function confirmMarketplace({ hub, tag, sha, tagSha = sha, releaseId, listed, sleep = delay }) {
+  requireState(Number.isSafeInteger(releaseId) && releaseId > 0, 'Missing release ID.');
+  function unchanged() {
+    requireState(hub.main() === sha && hub.tag(tag) === tagSha, 'Main or tag changed.');
+    const latest = hub.latest();
+    validPrevious(tag, tagSha, latest);
+    requireState(latest.id === releaseId, 'Release ID changed.');
+  }
+
+  let marketplaceAttempts = 0;
+  for (const wait of [0, 5000, 10000, 20000]) {
+    if (wait) await sleep(wait);
+    unchanged();
+    const visible = await listed(tag, ++marketplaceAttempts);
+    unchanged();
+    requireState(typeof visible === 'boolean', 'Marketplace status unavailable.');
+    if (visible) return { marketplace: 'verified', marketplaceAttempts };
+  }
+  return { marketplace: 'pending', marketplaceAttempts };
+}
+
 // No retries may move a tag, republish a different commit or silently promote an older release.
-export async function publish({ hub, tag, sha, previous, checks, listed, write }) {
+export async function publish({ hub, tag, sha, previous, checks, listed, write, sleep }) {
   const current = () => requireState(hub.main() === sha, 'Main changed. Restart from the current main.');
   current();
   noOverlap(hub.pulls());
   const latest = hub.latest();
+  let releaseId = latest.id;
   const existing = hub.tag(tag);
   requireState(!existing || existing === sha, 'Tag conflict. Published tags are immutable.');
   if (latest.tag_name !== tag) {
@@ -88,13 +115,12 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write }
     if (!existing) hub.api('git/refs', '-X', 'POST', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
     requireState(hub.tag(tag) === sha && hub.latest().tag_name === previous, 'Release changed. Recheck tag and latest.');
     current();
-    hub.api('releases', '-X', 'POST', '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + sha,
+    const created = hub.api('releases', '-X', 'POST', '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + sha,
       '-f', 'name=RepoKeel ' + tag, '-f', 'make_latest=true',
       '-f', 'body=See the [release notes](https://github.com/' + repo + '/blob/' + tag +
         '/CHANGELOG.md) and [changes](https://github.com/' + repo + '/compare/' + previous + '...' + tag + ').');
+    releaseId = created.id;
   }
-  validPrevious(tag, hub.tag(tag), hub.latest());
-  const visible = await listed(tag);
-  current();
-  return { tag, sha, runs, marketplace: visible ? 'verified' : 'pending' };
+  const result = await confirmMarketplace({ hub, tag, sha, releaseId, listed, sleep });
+  return { tag, sha, runs, ...result };
 }

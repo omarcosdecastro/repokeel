@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The release workflow retries a pending Marketplace listing up to three times without republishing the release.
+
 ## 0.13.2
 
 - The maintainer release flow checks for competing PRs, verifies CI and both CodeQL verdicts on the merge, and checks public Marketplace history.
