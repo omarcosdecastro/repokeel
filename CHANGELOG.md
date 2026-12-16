@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.13.0
+
+- A separate CodeQL workflow now requires zero findings for GitHub Actions. The JavaScript and TypeScript gate remains unchanged. (#46)
+
 ## 0.12.0
 
 - Set `publish-pr-artifact` to `true` to publish a diff summary for trusted same-repository pull requests. The Action checks that the published report matches the draft exactly and that the PR commits are still current. (#44)
