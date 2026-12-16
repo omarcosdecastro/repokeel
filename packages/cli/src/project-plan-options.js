@@ -39,9 +39,22 @@ function validCompactMode(parsed) {
   return false;
 }
 
+function validAuditArgs(parsed) {
+  const args = parsed.rawArgs ?? [];
+  const switches = new Set(['--strict', '--json', '--compact']);
+  const valuedSwitch = Object.keys(parsed.options).some(key => switches.has('--' + key));
+  // Only the raw arguments retain repeated switches and single-dash spellings.
+  const validNames = args.every(arg =>
+    !arg.startsWith('-') || /^--(?:path|stage|preset|top)(?:=|$)/.test(arg) || switches.delete(arg)
+  );
+  if (!parsed.subcommand && !parsed.positionals.length && !valuedSwitch && validNames) return true;
+  console.error('Use audit with --path, --stage, --preset, --top and single, valueless --strict, --json or --compact flags.');
+  return false;
+}
+
 export function validProjectOptions(parsed) {
   return validCompactMode(parsed) && validChoice(parsed, 'stage', stages) && validChoice(parsed, 'preset', presets) &&
-    (parsed.command !== 'audit' || validChoice(parsed, 'top', limits));
+    (parsed.command !== 'audit' || (validChoice(parsed, 'top', limits) && validAuditArgs(parsed)));
 }
 
 export function validPlanOptions(parsed) {

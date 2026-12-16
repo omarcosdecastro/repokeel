@@ -70,6 +70,7 @@
  * @property {string} description
  * @property {'node' | 'python' | 'go' | 'rust' | 'polyglot' | 'unknown'} manifestType
  * @property {string} [manifestPath]
+ * @property {boolean} [packageUnreadable]
  * @property {string} [version]
  * @property {{ type?: string, path: string, content?: string }} [license]
  * @property {string} [contributingPath]

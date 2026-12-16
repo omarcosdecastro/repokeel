@@ -151,6 +151,10 @@ export async function runCli(argv) {
       return cmdGeo(parsed, targetDir);
 
     case 'github':
+      if (parsed.subcommand && !['status', 'check'].includes(parsed.subcommand)) {
+        console.error('Use github status or check.');
+        return 2;
+      }
       return parsed.subcommand === 'check' ? cmdGithubCheck(parsed, targetDir) : cmdGithub(parsed, targetDir);
 
     case 'commit':

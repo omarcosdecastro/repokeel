@@ -235,3 +235,30 @@ test('a deep chain keeps all line numbers within the document cap and abbreviate
     assert.match(check(command, { json: false }).stdout, /link lines 6 → 1 → 2 → … → 126 → 127 → 128/);
   }
 });
+
+test('front matter accepts indented and unindented sequences and preserves body lines', t => {
+  const { put, check } = project(t);
+  for (const indent of ['  ', '']) {
+    put(skill, [
+      '---', 'name: demo', 'tags:', indent + '- demo', 'description: "[Ref](references/missing.md)"',
+      '---', '# Body', '[Run](scripts/missing.py)'
+    ].join('\n'));
+    const result = check('agents');
+    assert.equal(result.status, 1);
+    assert.deepEqual(result.findings.map(f => [f.id, f.line]), [['SKILL_RESOURCE_UNAVAILABLE', 8]]);
+  }
+});
+
+test('a Markdown list after ordinary text between thematic breaks remains visible', t => {
+  const { put, check } = project(t);
+  put(guide, ['---', 'Note: try this', '- [Run](../scripts/missing.py)', '---'].join('\n'));
+  assert.deepEqual(check('agents').findings[0].linkLines, [6, 3]);
+});
+
+test('leading thematic breaks in a guide retain links and source line numbers', t => {
+  const { put, check } = project(t);
+  put(guide, ['\uFEFF---', '', '# Before setup', '', '[Run](../scripts/missing.py)', '', '---'].join('\r\n'));
+  const result = check('agents');
+  assert.equal(result.status, 1);
+  assert.deepEqual(result.findings[0].linkLines, [6, 5]);
+});

@@ -6,11 +6,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { readCheckedText } from './readme-file.js';
+import { readRootPackage } from './readme-file.js';
 import { QUICK_START } from './readme-sections.js';
 import { rawHtmlLines } from './markdown-gfm.js';
 
-const MAX_MANIFEST_BYTES = 256 * 1024;
 const SHELL = /^(?:sh|bash|shell)$/i;
 const ROOT_README = /^readme(?:\.[a-z]{2,3}(?:-[a-z\d]{2,8})*)?\.md$/i;
 const SCRIPT = /^(npm|pnpm)[ \t]+run[ \t]+([a-zA-Z\d_][a-zA-Z\d:._-]*)$/;
@@ -31,15 +30,11 @@ function headingAt(lines, i) {
 }
 
 function rootScripts(rootDir) {
-  try {
-    const pkg = JSON.parse(readCheckedText(rootDir, 'package.json', MAX_MANIFEST_BYTES, true));
-    if (!pkg || typeof pkg !== 'object' || Array.isArray(pkg)) return null;
-    if (pkg.scripts === undefined) return {};
-    if (!pkg.scripts || typeof pkg.scripts !== 'object' || Array.isArray(pkg.scripts)) return null;
-    return pkg.scripts;
-  } catch {
-    return null;
-  }
+  const pkg = readRootPackage(rootDir);
+  if (!pkg) return null;
+  if (pkg.scripts === undefined) return {};
+  if (!pkg.scripts || typeof pkg.scripts !== 'object' || Array.isArray(pkg.scripts)) return null;
+  return pkg.scripts;
 }
 
 // Strip only the root expression: another clause on the same line can still select a subdirectory.

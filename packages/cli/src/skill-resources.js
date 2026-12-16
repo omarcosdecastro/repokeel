@@ -38,7 +38,22 @@ function resourcePath(dir, target) {
 
 function markdownBody(text) {
   return text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/,
-    frontMatter => frontMatter.replace(/[^\r\n]/g, ''));
+    frontMatter => {
+      // A guide can start with thematic breaks surrounding ordinary Markdown.
+      const lines = frontMatter.trim().split(/\r?\n/).slice(1, -1);
+      let mapping = false;
+      let sequenceAllowed = false;
+      for (const line of lines) {
+        if (/^\s*(?:#|$)/.test(line)) continue;
+        if (mapping && /^\s/.test(line)) continue;
+        if (sequenceAllowed && /^-(?:\s|$)/.test(line)) continue;
+        if (!/^[\w.-]+:(?:\s|$)/.test(line)) return frontMatter;
+        // YAML allows list items at the key's indentation when it has no inline value.
+        sequenceAllowed = /^[\w.-]+:\s*(?:#.*)?$/.test(line);
+        mapping = true;
+      }
+      return mapping ? frontMatter.replace(/[^\r\n]/g, '') : frontMatter;
+    });
 }
 
 // Build a trail only for emitted findings. At most MAX_REFERENCES guides can precede a link.

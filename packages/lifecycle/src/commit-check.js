@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { parsePackageJson } from './dependencies.js';
 
 export const CONVENTIONAL_TYPES = ['feat', 'fix', 'docs', 'style', 'refactor', 'perf', 'test', 'build', 'ci', 'chore', 'revert'];
 const HEADER = /^(?<type>[a-z]+)(?:\((?<scope>[^()\r\n]+)\))?(?<bang>!)?: (?<desc>\S.*)$/;
@@ -172,8 +173,7 @@ export function detectCommitPolicy(root) {
   const read = (p) => { try { return fs.readFileSync(path.join(root, p), 'utf8'); } catch { return ''; } };
   const commitlint = ['commitlint.config.js', 'commitlint.config.cjs', 'commitlint.config.mjs', 'commitlint.config.ts', '.commitlintrc', '.commitlintrc.json', '.commitlintrc.yml', '.commitlintrc.yaml']
     .find(exists);
-  let pkg = {};
-  try { pkg = JSON.parse(read('package.json') || '{}'); } catch { pkg = {}; }
+  const pkg = parsePackageJson(path.join(root, 'package.json')) ?? {};
   const guide = ['CONTRIBUTING.md', '.github/CONTRIBUTING.md', 'docs/CONTRIBUTING.md'].map(read).join('\n');
   const workflows = (() => { try { return fs.readdirSync(path.join(root, '.github/workflows')).map((n) => read(`.github/workflows/${n}`)).join('\n'); } catch { return ''; } })();
   const conventional = Boolean(commitlint || pkg.commitlint || /conventional commits|conventionalcommits\.org/i.test(guide));
