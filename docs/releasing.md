@@ -1,0 +1,26 @@
+# Releasing RepoKeel
+
+This procedure is for maintainers of this repository. It does not grant publication rights to the audit Action.
+
+## Prepare one draft
+
+1. Merge the user-facing changes and their notes under `## Unreleased`. Start in a clean, disposable checkout of current `main` with Node 22, pnpm and GitHub CLI authenticated as a maintainer. Use GitHub noreply addresses for the Git author and committer. Run `pnpm install --frozen-lockfile --ignore-scripts`.
+2. Choose a higher stable version. For example, `node scripts/release/run.mjs prepare v0.13.2` creates a branch, updates the version fields, promotes the notes, rebuilds the codemap, runs checks, commits, pushes and opens a draft PR. Run it only with approval for those writes.
+3. Review the diff and checks. Release branches share one name per previous version, such as `codex/release-after-v0.13.1`. Update the existing draft if one exists. Mark any manually prepared release PR with the `release` label. If the push succeeded but PR creation failed, inspect the reserved branch and open the draft from it.
+4. Follow the human approval and rollback rules in AGENTS.md. Merge that PR into `main`. Keep other changes off `main` until publication finishes.
+
+## Publish the merge
+
+Wait for CI, Application security and RepoKeel Actions security on the merge. In Actions, run **RepoKeel release** on `main`, enter the reviewed tag and select **publish**. Alternatively, in a fresh checkout of that merge, run `node scripts/release/run.mjs publish v0.13.2` with the actual version.
+
+The job requires the latest successful push runs for that SHA, both exact identity verdicts and zero CodeQL artifacts. If attempts are mixed, rerun all jobs of the affected workflow. The job never prints raw logs. A tag at a different commit blocks publication. A retry can reuse a matching tag after an interrupted release.
+
+## Confirm the public listing
+
+GitHub may show the release as Latest before it appears in Marketplace history. Exit 3 means the public listing is pending. Open the printed GitHub editor link, confirm the tag and category, select **Publish this Action to the GitHub Marketplace** and save. See [GitHub's publication instructions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace).
+
+Run the workflow again with **publish** cleared, or run `node scripts/release/run.mjs verify v0.13.2`. Expect `marketplace: verified`. The check uses the anonymous listing. A page format change, missing evidence or network failure blocks confirmation. The historical v0.13.1 tag remains on its original PR commit. Its tree matched the merge, and verification reports that exception separately.
+
+## Recovery
+
+If preparation fails, preserve any work you need and start from a clean checkout. Before publication, revert a bad metadata change through review. Never move an existing tag. If main advances during publication or the release is wrong, inspect the published refs and prepare a reviewed correction. Do not publish from an unmerged branch. The workflow cannot prevent direct writes by administrators.
