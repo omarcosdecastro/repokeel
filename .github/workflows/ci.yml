@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -18,6 +19,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Check release metadata and competing release PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/run.mjs review
       - name: Verify the public CodeQL workflow pin
         env:
           GH_TOKEN: ${{ github.token }}

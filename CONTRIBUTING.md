@@ -25,3 +25,7 @@ All contributors and participants agree to abide by our [Code of Conduct](CODE_O
    node ./packages/cli/bin/repokeel.js audit
    ```
 6. Submit a pull request adhering to Conventional Commits.
+
+## Maintainers
+
+Use the [release procedure](docs/releasing.md) to prepare one version at a time. Publish only after the release PR merges and the checks on `main` pass.

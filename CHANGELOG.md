@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The maintainer release flow checks for competing PRs, verifies CI and both CodeQL verdicts on the merge, and checks public Marketplace history.
+
 ## 0.13.1
 
 - `audit` rejects misspelled or repeated flags and values on switches such as `--strict`. It warns when it cannot verify the root `package.json`. (#48)
