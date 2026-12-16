@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.3
+
 - The release workflow retries a pending Marketplace listing up to three times without republishing the release.
 
 ## 0.13.2
