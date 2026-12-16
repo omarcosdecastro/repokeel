@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.13.2
+
 - The maintainer release flow checks for competing PRs, verifies CI and both CodeQL verdicts on the merge, and checks public Marketplace history.
 
 ## 0.13.1
