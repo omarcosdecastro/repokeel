@@ -13,6 +13,15 @@ export function requireState(condition, message) {
   if (!condition) throw new Stop(message);
 }
 
+export function checkRepository(git, owner) {
+  requireState(owner === undefined || owner === repo, 'Unexpected GitHub repository.');
+  const allowed = ['https://github.com/' + repo, 'git@github.com:' + repo];
+  for (const flags of [[], ['--push']]) {
+    const url = git('remote', 'get-url', ...flags, '--all', 'origin');
+    requireState(allowed.includes(url.replace(/\.git$/, '')), 'Check the origin fetch and push URLs.');
+  }
+}
+
 export function marketplace(html, tag) {
   requireState(typeof html === 'string' && Buffer.byteLength(html) <= 4194304, 'Marketplace page unavailable.');
   const match = /data-target="react-app.embeddedData">([^<]+)<\/script>/.exec(html);
@@ -63,7 +72,7 @@ export function github(gh) {
 
 // Validate both the release record and the dereferenced tag.
 export function validPrevious(tag, sha, latest) {
-  requireState(stable.test(tag) && latest.tag_name === tag && latest.draft === false &&
+  requireState(Number.isSafeInteger(latest.id) && latest.id > 0 && stable.test(tag) && latest.tag_name === tag && latest.draft === false &&
     latest.prerelease === false && latest.target_commitish === sha && !!sha,
   'Previous release and tag disagree. Finish the previous release first.');
 }
@@ -95,13 +104,14 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
   current();
   noOverlap(hub.pulls());
   const latest = hub.latest();
+  const previousTarget = latest.target_commitish;
   let releaseId = latest.id;
   const existing = hub.tag(tag);
   requireState(!existing || existing === sha, 'Tag conflict. Published tags are immutable.');
   if (latest.tag_name !== tag) {
     validPrevious(previous, hub.tag(previous), latest);
     requireState(await listed(previous), 'Previous Marketplace publication is incomplete.');
-    requireState(write, 'Release not published.');
+    requireState(write === true, 'Release not published.');
     const prs = hub.api('commits/' + sha + '/pulls');
     requireState(prs.some(p => p.merged_at && p.merge_commit_sha === sha && p.base.ref === 'main' &&
       p.head.repo?.full_name === repo && p.head.ref === slot(previous)), 'Expected the merged release PR on main.');
@@ -110,11 +120,20 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
   requireState(Array.isArray(runs) && runs.length === 3 && new Set(runs).size === 3 &&
     runs.every(n => Number.isSafeInteger(n) && n > 0), 'Incomplete workflow proof.');
   if (latest.tag_name !== tag) {
-    noOverlap(hub.pulls());
-    current();
-    if (!existing) hub.api('git/refs', '-X', 'POST', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
-    requireState(hub.tag(tag) === sha && hub.latest().tag_name === previous, 'Release changed. Recheck tag and latest.');
-    current();
+    function beforeWrite(expectedTag) {
+      noOverlap(hub.pulls());
+      const prior = hub.latest();
+      validPrevious(previous, hub.tag(previous), prior);
+      requireState(prior.id === releaseId && prior.target_commitish === previousTarget,
+        'Previous release changed.');
+      requireState(hub.tag(tag) === expectedTag, 'Candidate tag changed.');
+      current();
+    }
+    if (existing === null) {
+      beforeWrite(null);
+      hub.api('git/refs', '-X', 'POST', '-f', 'ref=refs/tags/' + tag, '-f', 'sha=' + sha);
+    }
+    beforeWrite(sha);
     const created = hub.api('releases', '-X', 'POST', '-f', 'tag_name=' + tag, '-f', 'target_commitish=' + sha,
       '-f', 'name=RepoKeel ' + tag, '-f', 'make_latest=true',
       '-f', 'body=See the [release notes](https://github.com/' + repo + '/blob/' + tag +

@@ -2,7 +2,7 @@
 // X/Twitter: @oMarcosdeCastro
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { marketplace, noOverlap, publish, repo, slot } from '../../../scripts/release/state.mjs';
+import { checkRepository, marketplace, noOverlap, publish, repo, slot } from '../../../scripts/release/state.mjs';
 import { review } from '../../../scripts/release/review.mjs';
 
 const previous = 'v1.0.0', tag = 'v1.0.1', sha = 'a'.repeat(40);
@@ -180,4 +180,51 @@ test('transport and malformed listing failures never trigger a wait', async () =
   }
   assert.equal(waits, 0);
   assert.deepEqual(writes, ['git/refs', 'releases']);
+});
+
+test('release checkout requires canonical fetch, push and Actions repository identities', () => {
+  const url = 'https://github.com/' + repo;
+  const remote = (fetch, push) => (...args) => {
+    assert.deepEqual(args.slice(-2), ['--all', 'origin']);
+    return args.includes('--push') ? push : fetch;
+  };
+  checkRepository(remote(url, url), repo);
+  checkRepository(remote(url + '.git', 'git@github.com:' + repo + '.git'));
+  for (const invalid of ['', 'https://github.com/fork/repokeel', url + '-other', url + '\n' + url, 'a'.repeat(8192)]) {
+    assert.throws(() => checkRepository(remote(invalid, url)), /origin/);
+    assert.throws(() => checkRepository(remote(url, invalid)), /origin/);
+    assert.throws(() => checkRepository(remote(url, url), invalid), /repository/);
+  }
+});
+
+test('only explicit boolean true permits publication', async () => {
+  for (const write of [undefined, null, false, 'true', 'false', 1, {}]) {
+    const f = fixture();
+    await assert.rejects(publish({ ...f.opts, write }), /not published/);
+    assert.deepEqual(f.writes, []);
+  }
+});
+
+test('drift after workflow proof or tag creation blocks the next write', async () => {
+  for (const afterTag of [false, true]) {
+    for (const change of [
+      f => { f.hub.pulls = () => [pr]; },
+      f => { f.hub.main = () => 'd'.repeat(40); },
+      f => { f.tags[tag] = 'd'.repeat(40); },
+      f => { f.tags[previous] = 'd'.repeat(40); },
+      ...[{ id: 3 }, { id: null }, { target_commitish: sha }, { draft: true }, { prerelease: true }].map(
+        patch => f => { const prior = f.hub.latest(); f.hub.latest = () => ({ ...prior, ...patch }); })
+    ]) {
+      const f = fixture();
+      const api = f.hub.api;
+      f.hub.api = (path, ...args) => {
+        const result = api(path, ...args);
+        if (afterTag && path === 'git/refs') change(f);
+        return result;
+      };
+      if (!afterTag) f.opts.checks = () => { change(f); return [1,2,3]; };
+      await assert.rejects(publish(f.opts), /changed|disagree|#8/);
+      assert.deepEqual(f.writes, afterTag ? ['git/refs'] : []);
+    }
+  }
 });
