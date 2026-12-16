@@ -15,7 +15,7 @@ function fixture() {
   let latest = previous;
   const hub = {
     pulls: () => [], main: () => sha, tag: t => tags[t] || null,
-    latest: () => ({ tag_name: latest, target_commitish: tags[latest], prerelease: false, draft: false }),
+    latest: () => ({ id: latest === previous ? 1 : 2, tag_name: latest, target_commitish: tags[latest], prerelease: false, draft: false }),
     api(path, ...args) {
       if (path === 'commits/' + sha + '/pulls') return [pr];
       assert.deepEqual(args.slice(0, 2), ['-X','POST']);
@@ -28,10 +28,11 @@ function fixture() {
         assert.equal(path, 'releases');
         assert.ok(args.includes('tag_name=' + tag) && args.includes('target_commitish=' + sha));
         latest = tag;
+        return hub.latest();
       }
     }
   };
-  const opts = { hub, sha, tag, previous, checks: () => [11,12,13], write: true, listed: async t => t === previous };
+  const opts = { sleep: async () => {}, hub, sha, tag, previous, checks: () => [11,12,13], write: true, listed: async t => t === previous };
   return { opts, writes, tags, hub };
 }
 
@@ -109,5 +110,74 @@ test('public Latest alone is insufficient and page format drift fails closed', (
   assert.equal(marketplace(page([]),tag),false);
   assert.equal(marketplace(page([release]),tag),true);
   assert.equal(marketplace(page([release],{...release,tagName:previous}),tag),false);
-  assert.throws(() => marketplace('unavailable',tag));
+  for (const invalid of ['', 'unavailable', page([release]) + ' '.repeat(4194304),
+    page([release]).replace('omarcosdecastro', 'other'), page([]).replace('repokeel-repository-audit', 'other'),
+    page([]).replace('"loggedIn":false', '"loggedIn":true'), page([], null), page([null]),
+    page([{ ...release, isPrerelease: 'false' }]), page([], { ...release, tagName: ' ' })]) {
+    assert.throws(() => marketplace(invalid, tag));
+  }
+});
+
+test('only the listing retries until both Latest and history agree', async () => {
+  for (const successAt of [1, 2, 4, Infinity]) {
+    const { opts, writes } = fixture();
+    const waits = [], attempts = [];
+    let checks = 0;
+    opts.checks = () => { checks++; return [11,12,13]; };
+    opts.sleep = async ms => waits.push(ms);
+    opts.listed = async (t, attempt) => {
+      if (t === previous) return true;
+      assert.equal(t, tag);
+      attempts.push(attempt);
+      return attempt === successAt;
+    };
+    const result = await publish(opts);
+    const count = Math.min(4, successAt);
+    assert.equal(result.marketplaceAttempts, count);
+    assert.equal(result.marketplace, successAt <= 4 ? 'verified' : 'pending');
+    assert.deepEqual(waits, [5000,10000,20000].slice(0, count - 1));
+    assert.deepEqual(attempts, [1,2,3,4].slice(0, count));
+    assert.equal(checks, 1);
+    assert.deepEqual(writes, ['git/refs', 'releases']);
+  }
+});
+
+test('verification rejects release drift during a read or wait without publishing again', async () => {
+  for (const duringRead of [true, false]) {
+    for (const change of [
+      f => { f.hub.main = () => 'f'.repeat(40); },
+      f => { f.tags[tag] = 'f'.repeat(40); },
+      f => { const latest = f.hub.latest(); f.hub.latest = () => ({ ...latest, id: 3 }); },
+      f => { const latest = f.hub.latest(); f.hub.latest = () => ({ ...latest, tag_name: previous }); }
+    ]) {
+      const f = fixture();
+      await publish({ ...f.opts, listed: async () => true });
+      let reads = 0;
+      const listed = async () => {
+        reads++;
+        if (duringRead) change(f);
+        return duringRead;
+      };
+      await assert.rejects(publish({ ...f.opts, write: false, listed, sleep: async () => change(f) }),
+        /changed|disagree/);
+      assert.equal(reads, 1);
+      assert.deepEqual(f.writes, ['git/refs', 'releases']);
+    }
+  }
+});
+
+test('transport and malformed listing failures never trigger a wait', async () => {
+  const { opts, writes } = fixture();
+  await publish({ ...opts, listed: async () => true });
+  let waits = 0;
+  for (const listed of [
+    async () => { throw new Error('transport'); },
+    async () => marketplace('invalid', tag),
+    async () => undefined
+  ]) {
+    await assert.rejects(publish({ ...opts, write: false, listed, sleep: async () => waits++ }),
+      /transport|Marketplace/);
+  }
+  assert.equal(waits, 0);
+  assert.deepEqual(writes, ['git/refs', 'releases']);
 });

@@ -17,7 +17,9 @@ The job requires the latest successful push runs for that SHA, both exact identi
 
 ## Confirm the public listing
 
-GitHub may show the release as Latest before it appears in Marketplace history. Exit 3 means the public listing is pending. Open the printed GitHub editor link, confirm the tag and category, select **Publish this Action to the GitHub Marketplace** and save. See [GitHub's publication instructions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace).
+GitHub may show the release as Latest before it appears in Marketplace history. Both `publish` and `verify` check the public listing immediately. If it is still pending, they wait 5, 10 and 20 seconds before successive reads. Each retry requests a fresh page. The job reports the number of reads in `marketplaceAttempts`. It never repeats tag creation, release creation or workflow checks during these waits.
+
+The job checks `main`, the tag and the latest release ID and target before and after each read. A change stops confirmation. Exit 3 means the listing is still pending after four reads. Open the printed GitHub editor link, confirm the tag and category, select **Publish this Action to the GitHub Marketplace** and save. See [GitHub's publication instructions](https://docs.github.com/en/actions/how-tos/create-and-publish-actions/publish-in-github-marketplace).
 
 Run the workflow again with **publish** cleared, or run `node scripts/release/run.mjs verify v0.13.2`. Expect `marketplace: verified`. The check uses the anonymous listing. A page format change, missing evidence or network failure blocks confirmation. The historical v0.13.1 tag remains on its original PR commit. Its tree matched the merge, and verification reports that exception separately.
 
