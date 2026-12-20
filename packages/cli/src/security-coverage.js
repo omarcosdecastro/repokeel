@@ -1,5 +1,6 @@
 // Author: Marcos de Castro
 // X/Twitter: @oMarcosdeCastro
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { summarizeSarif } from './security-sarif.js';
 
@@ -36,13 +37,14 @@ function validScanner(scanner) {
       scanner.driver.trim() === scanner.driver && Boolean(scanner.driver) && !/[\x00-\x1f\x7f]/.test(scanner.driver));
 }
 
-function observe(scanner, readReport) {
+function observe(scanner, readReport, idsByDigest) {
   if (scanner.status) return { state: scanner.status, reason: 'caller-receipt' };
   if (!scanner.report) return { state: 'incomplete', reason: 'missing-evidence' };
 
-  let log, summary;
+  let bytes, log, summary;
   try {
-    log = parse(readReport(scanner.report));
+    bytes = readReport(scanner.report);
+    log = parse(bytes);
     summary = summarizeSarif(log);
   } catch {
     return { state: 'incomplete', reason: 'unusable-report' };
@@ -54,6 +56,10 @@ function observe(scanner, readReport) {
     return { state: 'failed', reason: 'scanner-execution-error' };
   }
   if (summary.status !== 'reported') return { state: 'incomplete', reason: 'partial-report' };
+
+  const digest = createHash('sha256').update(bytes).digest('hex');
+  if (!idsByDigest.has(digest)) idsByDigest.set(digest, []);
+  idsByDigest.get(digest).push(scanner.id);
   return { state: 'ran', reason: 'confirmed-invocations' };
 }
 
@@ -73,8 +79,18 @@ export function readScannerCoverage(root, file, readCheckedBytes) {
     remainingBytes -= bytes.length;
     return bytes;
   }
-  const scanners = plan.scanners.map(scanner => ({ id: scanner.id, ...observe(scanner, readReport) }));
+  const idsByDigest = new Map();
+  const scanners = plan.scanners.map(scanner => ({ id: scanner.id, ...observe(scanner, readReport, idsByDigest) }));
+  const repeatedReports = [...idsByDigest.values()].filter(ids => ids.length > 1);
   const complete = scanners.some(({ state }) => state === 'ran') &&
     scanners.every(({ state }) => state === 'ran' || state === 'no-input');
-  return { status: complete ? 'complete' : 'incomplete', scanners };
+  const coverage = { status: complete ? 'complete' : 'incomplete', scanners };
+  if (repeatedReports.length) coverage.repeatedReports = repeatedReports;
+  return coverage;
+}
+
+export function repeatedReportNotice({ repeatedReports }) {
+  if (!repeatedReports) return '';
+  const groups = repeatedReports.map(ids => `(${ids.join(', ')})`).join(', ');
+  return `Check report assignments for ${groups}. Reports within each group match byte for byte. Independent scans can produce identical reports.`;
 }

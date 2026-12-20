@@ -57,6 +57,48 @@ test('coverage accepts confirmed zero findings across runs and a no-input receip
   const human = invoke(undefined, []);
   assert.equal(human.status, 0, human.stderr);
   assert.match(human.stdout, /scanner-a: ran \(confirmed-invocations\)/);
+  assert.doesNotMatch(human.stdout, /report assignments/);
+});
+
+test('coverage groups identical report bytes in plan order without changing successful rows', () => {
+  report('original.sarif', [run()]);
+  const original = path.join(planDir, 'original.sarif');
+  fs.copyFileSync(original, path.join(planDir, 'copy.sarif'));
+  fs.copyFileSync(original, path.join(planDir, 'newline.sarif'));
+  fs.appendFileSync(path.join(planDir, 'newline.sarif'), '\n');
+  const scanners = [
+    source('z', 'original.sarif'), source('d', 'newline.sarif'), source('b', 'newline.sarif'),
+    source('a', 'copy.sarif'), source('c', 'original.sarif')
+  ];
+  plan(scanners);
+  const res = invoke();
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(res.stdout), {
+    status: 'complete', scanners: scanners.map(({ id }) => state(id, 'ran', 'confirmed-invocations')),
+    repeatedReports: [['z', 'a', 'c'], ['d', 'b']]
+  });
+  const human = invoke(undefined, []);
+  assert.equal(human.status, 0, human.stderr);
+  assert.match(human.stdout, /Check report assignments for \(z, a, c\), \(d, b\)\./);
+  plan(scanners.slice(0, 2));
+  assert.equal(Object.hasOwn(JSON.parse(invoke().stdout), 'repeatedReports'), false);
+});
+
+test('coverage excludes mismatched drivers and repeated unusable, failed or partial reports', () => {
+  report('match.sarif', [run()]);
+  fs.writeFileSync(path.join(planDir, 'broken.sarif'), '{');
+  report('failed.sarif', [run(driver, [{ executionSuccessful: false }])]);
+  report('partial.sarif', [run(driver, [])]);
+  plan([
+    source('ok', 'match.sarif'), { ...source('wrong', 'match.sarif'), driver: 'PRIVATE_FIXTURE_OTHER' },
+    ...['broken', 'failed', 'partial'].flatMap(id => [source(id, id + '.sarif'), source(id + '-copy', id + '.sarif')])
+  ]);
+  const res = invoke();
+  assert.equal(res.status, 1, res.stderr);
+  const coverage = JSON.parse(res.stdout);
+  assert.equal(Object.hasOwn(coverage, 'repeatedReports'), false);
+  assert.deepEqual(coverage.scanners.map(row => row.state),
+    ['ran', 'incomplete', 'incomplete', 'incomplete', 'failed', 'failed', 'incomplete', 'incomplete']);
 });
 
 test('coverage distinguishes scanner failure, incomplete evidence and explicit skips', () => {
@@ -138,7 +180,9 @@ test('coverage bounds report reads and refuses paths that resolve beyond the sel
     ]);
     const res = invoke();
     assert.equal(res.status, 1);
-    assert.deepEqual(JSON.parse(res.stdout).scanners, [
+    const coverage = JSON.parse(res.stdout);
+    assert.deepEqual(coverage.repeatedReports, [['within-budget-a', 'within-budget-b']]);
+    assert.deepEqual(coverage.scanners, [
       state('escape', 'incomplete', 'unusable-report'), state('link', 'incomplete', 'unusable-report'),
       state('oversized', 'incomplete', 'unusable-report'), state('within-budget-a', 'ran', 'confirmed-invocations'),
       state('within-budget-b', 'ran', 'confirmed-invocations'), state('over-budget', 'incomplete', 'unusable-report')

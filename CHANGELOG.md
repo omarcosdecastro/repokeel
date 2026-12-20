@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `security coverage` and the GitHub Action now flag byte-identical reports across successful scanner IDs without changing coverage status or enforcement.
+
 ## 0.13.3
 
 - The release workflow retries a pending Marketplace listing up to three times without republishing the release.

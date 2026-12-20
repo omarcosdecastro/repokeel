@@ -90,6 +90,8 @@ Have a trusted step record scanner outcomes and write the plan. A workflow can u
 
 The Action adds a scanner coverage table to the job summary and exposes `scanner-coverage-status` as `complete` or `incomplete`. Incomplete coverage fails the step in `enforce` mode. An invalid plan fails either mode. The table shows public scanner IDs and fixed state and reason codes. Raw reports stay in runner temp.
 
+When multiple `ran` rows have byte-identical reports, the job summary groups their public scanner IDs. Check the plan for accidental reuse. Independent scans can produce identical reports. The notice leaves `scanner-coverage-status` and enforcement unchanged.
+
 ## Operate it on GitHub
 
 - **Scheduling.** GitHub runs scheduled workflows from the default branch. High load can delay or drop a run. Public repositories can have schedules disabled after 60 days without repository activity. The manual trigger also needs the workflow on the default branch. [GitHub workflow events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)

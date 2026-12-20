@@ -217,6 +217,10 @@ Use a report path relative to the plan. The plan and reports must stay inside th
 
 The CLI exits 0 for `complete` when at least one scanner ran and every other scanner ran or has a no-input receipt. It exits 1 for `incomplete`, including plans where every scanner has no input. It exits 2 for invalid arguments or an invalid or inaccessible plan. Output contains the overall status, public scanner IDs and fixed state and reason codes. Coverage describes the supplied execution evidence. Keep scan scope, tool configuration and source revision in the trusted workflow. [GitHub Action option](github-audit.md#record-scanner-coverage-on-the-runner)
 
+If two or more `ran` rows have byte-identical reports, the CLI lists their public IDs in plan order. JSON output includes `repeatedReports` only when a match exists. Each inner array groups IDs with matching reports, for example `"repeatedReports": [["source-a", "source-b"]]`. A copy under a different filename still matches. Even a trailing newline changes the bytes.
+
+Check that each scanner ID points to the intended report. Independent scans can produce identical reports, especially with empty result lists. The notice leaves coverage status and exit codes unchanged. Each read still counts toward the 16 MiB limit.
+
 ## Report a concern about RepoKeel
 
 Use the reporting route in the [security policy](../SECURITY.md). Keep the affected version, observed behavior and evidence together. Remove credentials and unrelated personal information before sending a report. [GitHub private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) · [OpenSSF maintainer guide](https://oss-vulnerability-guide.openssf.org/maintainer-guide.html)
