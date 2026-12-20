@@ -284,6 +284,15 @@ test('standalone scanner coverage reports fixed rows and enforces incomplete pla
   assert.equal(complete.status, 0, complete.stderr + complete.summary);
   assert.equal(complete.outputs, normal.outputs + 'scanner-coverage-status=complete\n');
   assert.match(complete.summary, /\| `scanner-a` \| ran \| confirmed-invocations \|/);
+  assert.doesNotMatch(complete.summary, /report assignments/);
+
+  plan([scanner, noInput, { ...scanner, id: 'scanner-c' }]);
+  const repeated = run({ ...inputs, INPUT_MODE: 'enforce' });
+  assert.equal(repeated.status, 0, repeated.stderr + repeated.summary);
+  assert.equal(repeated.outputs, complete.outputs);
+  assert.match(repeated.summary, /Check report assignments for \(scanner-a, scanner-c\)\./);
+  assert.doesNotMatch(repeated.stdout + repeated.stderr + repeated.outputs + repeated.summary,
+    /PRIVATE_FIXTURE|\.sarif|::|[0-9a-f]{64}/);
 
   plan([scanner, noInput, { id: 'scanner-c', status: 'failed' }, { id: 'scanner-d', report: 'missing.sarif', driver }]);
   for (const [mode, status] of [['report', 0], ['enforce', 1]]) {
