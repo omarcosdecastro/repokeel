@@ -4,7 +4,10 @@
 
 ## 0.14.0
 
-- `security coverage` and the GitHub Action now flag byte-identical reports across successful scanner IDs without changing coverage status or enforcement.
+- `brief check` marks saved GitHub priorities as `unverified` when it lacks evidence that they cleared. With no saved brief, `--json` returns `prevDate: null` and empty lists. (#56)
+- Markdown repository maps list tools recognized from configuration files and root package dependencies. These declarations cannot confirm that a tool ran or that tests passed. (#56)
+- `security coverage` and the GitHub Action flag byte-identical reports from scanners marked `ran`. The CLI adds `repeatedReports` to JSON only for matches. Independent scans can produce identical reports, so the notice leaves coverage status, exit codes and enforcement unchanged. (#55)
+- The release scripts verify the fetch and push URLs for `origin`. The publisher rechecks `main`, competing release PRs, tags and the previous release before creating a tag or release. (#54)
 
 ## 0.13.3
 
