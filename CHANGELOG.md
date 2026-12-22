@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0
+
 - `security coverage` and the GitHub Action now flag byte-identical reports across successful scanner IDs without changing coverage status or enforcement.
 
 ## 0.13.3
