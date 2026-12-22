@@ -172,7 +172,8 @@ Keep sensitive details private. Review any proposed patch through the project's 
 ### Recipe 8: Daily Brief
 
 1. `repokeel brief` (or `--no-gh` offline); `--write` saves a private brief.
-2. Report the top priorities with their first move. The next morning: `repokeel brief check`.
+2. Report the top priorities and the first step for each.
+3. Run `repokeel brief check --json` the next morning. Keep `unverified` items outstanding.
    Buckets, ranking and limits: [references/repo-brief.md](references/repo-brief.md).
 
 ### Recipe 9: Clear, Accessible README

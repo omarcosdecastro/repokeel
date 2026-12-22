@@ -52,7 +52,7 @@ The source checkout has `CITATION.cff` for author credit.
 | `github status` | no | GitHub CLI and token authentication |
 | `github check [--repo o/r] [--stage S]` | no | About box, social preview, license, security reporting, rulesets, release immutability |
 | `brief [--write] [--no-gh] [--since D]` | `--write`: `.repokeel/briefs/` (self-ignoring) | At most 3 priorities from git and GitHub state |
-| `brief check` | no | Morning check: saved priorities done, still open, new risks |
+| `brief check` | no | Compare saved priorities (resolved, open, unverified) and flag new risks |
 
 `integrate github` prepares a local file. It takes a separate Git commit and push to publish the workflow.
 

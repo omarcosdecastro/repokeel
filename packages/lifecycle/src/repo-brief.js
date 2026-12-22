@@ -13,9 +13,10 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { runGh, runGit, untrustedText } from './gh-runner.js';
+import { OWNER_REPO, runGh, runGit, untrustedText } from './gh-runner.js';
 
 const LIMIT = 20;
+const MILESTONE_LIMIT = 10;
 const DAY = 86400000;
 
 /** The brief date: before 05:00 local time still belongs to the previous day. */
@@ -87,10 +88,14 @@ export function collectGitFacts(root, opts = {}, git = runGit) {
 
 const checksState = (rollup) => {
   const list = Array.isArray(rollup) ? rollup : [];
-  const states = list.map((c) => String(c.conclusion || c.state || c.status || '').toUpperCase());
+  const states = list.map((c) => {
+    const state = c?.conclusion || c?.state || c?.status;
+    return typeof state === 'string' ? state.toUpperCase() : '';
+  });
   if (states.some((s) => ['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes(s))) return 'failing';
   if (states.some((s) => ['PENDING', 'QUEUED', 'IN_PROGRESS', 'WAITING', 'EXPECTED', 'REQUESTED'].includes(s))) return 'pending';
-  return list.length ? 'passing' : 'none';
+  if (!list.length) return 'none';
+  return states.every(s => ['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(s)) ? 'passing' : 'unknown';
 };
 
 /**
@@ -101,24 +106,53 @@ export function collectGithubFacts(root, opts = {}, run = runGh) {
   const call = (args) => run(args, { cwd: root, timeout: 20000 });
   const view = call(['repo', 'view', '--json', 'nameWithOwner,defaultBranchRef']);
   if (!view.ok) return { available: false, reason: view.status };
-  const slug = view.data.nameWithOwner;
-  const base = view.data.defaultBranchRef?.name || 'main';
+  const slug = view.data?.nameWithOwner;
+  if (typeof slug !== 'string' || !OWNER_REPO.test(slug)) return { available: false, reason: 'invalid response' };
+  const branch = view.data.defaultBranchRef?.name;
+  const hasBase = typeof branch === 'string' && branch.trim().length > 0;
+  const base = hasBase ? branch : 'main';
+  const numbered = row => Number.isSafeInteger(row?.number) && row.number > 0;
+  const issue = row => numbered(row) && Array.isArray(row.labels) && row.labels.every(l => typeof l?.name === 'string');
+  const milestone = row => typeof row?.title === 'string' && Number.isSafeInteger(row.open_issues)
+    && (row.due_on === null || (typeof row.due_on === 'string' && Number.isFinite(Date.parse(row.due_on))));
+  const list = (args, valid) => {
+    const result = call(args);
+    if (!result.ok) return result;
+    if (!Array.isArray(result.data) || !result.data.every(valid)) {
+      return { ok: false, status: 'invalid response' };
+    }
+    return result;
+  };
   const prFields = 'number,title,isDraft,reviewDecision,statusCheckRollup,mergeable,updatedAt';
-  const mine = call(['pr', 'list', '--author', '@me', '--state', 'open', '--limit', String(LIMIT), '--json', prFields]);
-  const toReview = call(['pr', 'list', '--search', 'review-requested:@me', '--state', 'open', '--limit', String(LIMIT), '--json', 'number,title,author,updatedAt']);
-  const issues = call(['issue', 'list', '--assignee', '@me', '--state', 'open', '--limit', String(LIMIT), '--json', 'number,title,labels,updatedAt']);
-  const ci = call(['run', 'list', '--branch', base, '--limit', '1', '--json', 'conclusion,status,workflowName,createdAt']);
-  const ms = call(['api', `repos/${slug}/milestones?state=open&per_page=10`]);
+  const mine = list(['pr', 'list', '--author', '@me', '--state', 'open', '--limit', String(LIMIT), '--json', prFields], numbered);
+  const toReview = list(['pr', 'list', '--search', 'review-requested:@me', '--state', 'open', '--limit', String(LIMIT), '--json', 'number,title,author,updatedAt'], numbered);
+  const issues = list(['issue', 'list', '--assignee', '@me', '--state', 'open', '--limit', String(LIMIT), '--json', 'number,title,labels,updatedAt'], issue);
+  const ci = hasBase
+    ? list(['run', 'list', '--branch', base, '--limit', '1', '--json', 'conclusion,status,workflowName,createdAt'], row => typeof row?.status === 'string')
+    : { ok: false, status: 'unknown default branch' };
+  const ms = list(['api', `repos/${slug}/milestones?state=open&per_page=${MILESTONE_LIMIT}`], milestone);
   const now = opts.now || Date.now();
   return {
     available: true,
+    // A full page cannot distinguish exactly the limit from a truncated list.
+    coverage: {
+      myPrs: mine.ok && mine.data.length < LIMIT,
+      reviewRequests: toReview.ok && toReview.data.length < LIMIT,
+      assigned: issues.ok && issues.data.length < LIMIT,
+      milestones: ms.ok && ms.data.length < MILESTONE_LIMIT
+    },
     slug,
     base,
-    myPrs: (mine.ok ? mine.data : []).map((p) => ({ number: p.number, title: untrustedText(p.title, 90), draft: p.isDraft, review: p.reviewDecision || null, checks: checksState(p.statusCheckRollup), conflict: p.mergeable === 'CONFLICTING', idleDays: Math.floor((now - Date.parse(p.updatedAt)) / DAY) })),
+    myPrs: (mine.ok ? mine.data : []).map((p) => ({
+      number: p.number, title: untrustedText(p.title, 90), draft: p.isDraft, review: p.reviewDecision || null,
+      checks: checksState(p.statusCheckRollup),
+      conflict: p.mergeable === 'CONFLICTING' ? true : p.mergeable === 'MERGEABLE' ? false : null,
+      idleDays: Math.floor((now - Date.parse(p.updatedAt)) / DAY)
+    })),
     reviewRequests: (toReview.ok ? toReview.data : []).map((p) => ({ number: p.number, title: untrustedText(p.title, 90), author: untrustedText(p.author?.login || '', 40), idleDays: Math.floor((now - Date.parse(p.updatedAt)) / DAY) })),
     assigned: (issues.ok ? issues.data : []).map((i) => ({ number: i.number, title: untrustedText(i.title, 90), labels: (i.labels || []).map((l) => untrustedText(l.name, 30)) })),
     ci: ci.ok && ci.data?.[0] ? { conclusion: ci.data[0].conclusion || null, status: ci.data[0].status, workflow: untrustedText(ci.data[0].workflowName, 60) } : null,
-    milestones: (ms.ok && Array.isArray(ms.data) ? ms.data : []).filter((m) => m.due_on).map((m) => ({ title: untrustedText(m.title, 60), dueDays: Math.ceil((Date.parse(m.due_on) - now) / DAY), open: m.open_issues })),
+    milestones: (ms.ok ? ms.data : []).filter((m) => m.due_on).map((m) => ({ title: untrustedText(m.title, 60), dueDays: Math.ceil((Date.parse(m.due_on) - now) / DAY), open: m.open_issues })),
     partial: [mine, toReview, issues, ci, ms].filter((r) => !r.ok).map((r) => r.status)
   };
 }

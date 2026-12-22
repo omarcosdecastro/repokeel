@@ -16,7 +16,8 @@ evidence first, few priorities, absolute dates, private output.
 repokeel brief                 # print today's brief (local git + GitHub through gh)
 repokeel brief --no-gh         # local git only (offline, or no gh login)
 repokeel brief --write         # save .repokeel/briefs/YYYY-MM-DD.md (git ignores the folder)
-repokeel brief check           # next morning: what got done, what is still open, what is new
+repokeel brief check           # compare priorities and flag new risks
+repokeel brief check --no-gh --json  # compare offline and keep GitHub priorities unverified
 repokeel brief --json          # data for an agent
 ```
 
@@ -52,12 +53,16 @@ Each priority states **what**, **why now** (with the evidence), a **first move**
 
 ## Morning Check
 
-`repokeel brief check` reads the newest saved brief on or before today and compares its priorities
-with the state now. A priority whose item no longer appears counts as done. A risk that was not in
-the saved brief is new. The check never edits the saved brief.
+`repokeel brief check` compares the latest saved brief with current evidence. It leaves the file unchanged.
+If there is no saved brief, `--json` returns `prevDate: null` and empty lists.
+
+A review request still in the queue stays open. If the query fails, reaches its limit or runs offline,
+RepoKeel cannot confirm that a missing request left the queue. It lists the request under
+`unverified` in JSON. Retry with GitHub access or check the request directly.
 
 ## Limits
 
-- A brief covers one repository. For several, run it per repository.
-- "Done" means the item disappeared from the evidence, not that the work was good.
-- GitHub data needs `gh auth login`; without it the brief says GitHub was not checked.
+- Run the check separately for each repository.
+- A resolved item means its original condition cleared. For example, a review request can disappear
+  when someone closes the PR without a review.
+- Treat `unverified` as outstanding. Exit code 0 also covers missing data and a missing brief.

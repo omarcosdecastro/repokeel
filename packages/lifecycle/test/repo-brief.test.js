@@ -8,6 +8,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { briefDate, parseStatusV2, collectGitFacts, collectGithubFacts, readLatestBrief, writeBrief } from '../src/repo-brief.js';
 import { buildBriefItems, rankPriorities, renderBrief, compareBrief } from '../src/repo-brief-plan.js';
@@ -138,4 +139,124 @@ test('brief: render, write (self-ignoring) and the morning check', () => {
     assert.deepStrictEqual(cmp.stillOpen.map((i) => i.key), ['git-dirty']);
     assert.deepStrictEqual(cmp.newRisks.map((i) => i.key), ['git-conflicts']);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+function savedPriorities(...keys) {
+  const markers = keys.map((k) => `<!-- repokeel:item ${k} -->`);
+  return { date: '2026-01-01', text: ['## Top priorities', ...markers].join('\n') };
+}
+
+test('brief check --no-gh: CLI keeps GitHub priorities unverified in JSON and text', () => {
+  const dir = repo();
+  try {
+    const prev = savedPriorities('gh-review:#4', 'git-conflicts', 'git-unborn');
+    const cli = fileURLToPath(new URL('../../cli/bin/repokeel.js', import.meta.url));
+    const check = (...flags) => execFileSync(process.execPath, [cli, 'brief', 'check', '--no-gh', ...flags],
+      { cwd: dir, env: ENV, encoding: 'utf8' });
+    assert.deepStrictEqual(JSON.parse(check('--json')), { prevDate: null, resolved: [], unverified: [], stillOpen: [], newRisks: [] });
+    assert.match(check(), /No saved brief yet/);
+    writeBrief(dir, prev.date, prev.text);
+    const cmp = JSON.parse(check('--json'));
+    assert.deepStrictEqual(cmp.resolved, ['git-conflicts']);
+    assert.deepStrictEqual(cmp.unverified, ['gh-review:#4']);
+    assert.deepStrictEqual(cmp.stillOpen.map(i => i.key), ['git-unborn']);
+    const human = check();
+    assert.match(human, /UNVERIFIED.*gh-review:#4/);
+    assert.match(human, /1 of 3 priorities resolved/);
+    assert.strictEqual(readLatestBrief(dir, prev.date).text, prev.text);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+function checkGithub(prev, responses) {
+  const github = collectGithubFacts(os.tmpdir(), {}, (args) => {
+    const source = args[0] === 'pr' ? (args.includes('--author') ? 'mine' : 'reviews') : args[0];
+    if (source in responses) return responses[source];
+    return { ok: true, data: source === 'repo' ? { nameWithOwner: 'o/r', defaultBranchRef: { name: 'main' } } : [] };
+  });
+  return compareBrief(prev, buildBriefItems({ github }));
+}
+
+test('brief check: a failed GitHub query affects only its own priorities', () => {
+  const keys = ['gh-pr-red:#1', 'gh-review:#2', 'gh-issue:#3', 'gh-milestone:v1', 'gh-ci-red:main'];
+  const prev = savedPriorities(...keys);
+  const success = { run: { ok: true, data: [{ conclusion: 'success', status: 'completed' }] } };
+  assert.deepStrictEqual(checkGithub(prev, success).resolved, keys);
+  for (const [n, source] of ['mine', 'reviews', 'issue', 'api', 'run'].entries()) {
+    const cmp = checkGithub(prev, { ...success, [source]: { ok: false, status: 'forbidden', error: 'private detail' } });
+    assert.deepStrictEqual(cmp.unverified, [keys[n]]);
+    assert.deepStrictEqual(cmp.resolved, keys.filter(k => k !== keys[n]));
+    assert.doesNotMatch(JSON.stringify(cmp), /private detail/);
+  }
+  assert.deepStrictEqual(checkGithub(prev, { repo: { ok: false, status: 'auth' } }).unverified, keys);
+  assert.deepStrictEqual(checkGithub(prev, { repo: { ok: true, data: null } }).unverified, keys);
+  const noBase = checkGithub(prev, { ...success, repo: { ok: true, data: { nameWithOwner: 'o/r', defaultBranchRef: null } } });
+  assert.deepStrictEqual(noBase.unverified, ['gh-ci-red:main']);
+  assert.deepStrictEqual(noBase.resolved, keys.slice(0, 4));
+});
+
+test('brief check: capped lists still prove open items but cannot prove absence', () => {
+  const prev = savedPriorities('gh-pr-changes:#99', 'gh-review:#99', 'gh-issue:#99', 'gh-milestone:v1', 'gh-review:#1');
+  const rows = Array.from({ length: 20 }, (_, n) => ({ number: n + 1, title: 'item', labels: [], due_on: null, open_issues: 1 }));
+  for (const extra of [0, 1]) {
+    const list = { ok: true, data: rows.concat(extra ? [{ ...rows[0], number: 21 }] : []) };
+    const cmp = checkGithub(prev, { mine: list, reviews: list, issue: list, api: { ok: true, data: rows.slice(0, 10 + extra) } });
+    assert.deepStrictEqual(cmp.resolved, []);
+    assert.deepStrictEqual(cmp.unverified, ['gh-pr-changes:#99', 'gh-review:#99', 'gh-issue:#99', 'gh-milestone:v1']);
+    assert.deepStrictEqual(cmp.stillOpen.map(i => i.key), ['gh-review:#1']);
+  }
+});
+
+test('brief check: missing or incomplete CI cannot prove that the same branch passed', () => {
+  const prev = savedPriorities('gh-ci-red:main');
+  for (const data of [[], [{ status: 'in_progress', conclusion: null }], [{ conclusion: 'cancelled', status: 'completed' }]]) {
+    assert.deepStrictEqual(checkGithub(prev, { run: { ok: true, data } }).unverified, ['gh-ci-red:main']);
+  }
+  const old = savedPriorities('gh-ci-red:old');
+  assert.deepStrictEqual(checkGithub(old, { run: { ok: true, data: [{ conclusion: 'success', status: 'completed' }] } }).unverified, ['gh-ci-red:old']);
+});
+
+test('brief check: blank or malformed GitHub responses cannot prove absence', () => {
+  const prev = savedPriorities('gh-issue:#3');
+  for (const data of [null, '', {}, [null], [{}], [{ number: 1, labels: 'oops' }], [{ number: 1, labels: [null] }]]) {
+    assert.deepStrictEqual(checkGithub(prev, { issue: { ok: true, data } }).unverified, ['gh-issue:#3']);
+  }
+});
+
+test('brief check: an open PR needs passing checks to clear a previously red status', () => {
+  const prev = savedPriorities('gh-pr-red:#1');
+  const check = statusCheckRollup => checkGithub(prev, { mine: { ok: true, data: [{ number: 1, title: 'PR', statusCheckRollup }] } });
+  for (const rollup of [null, [], [null], [{ status: 'IN_PROGRESS' }], [{ conclusion: 'UNKNOWN' }], [{ conclusion: ['SUCCESS'] }], [{ status: 'COMPLETED' }]]) {
+    assert.deepStrictEqual(check(rollup).unverified, ['gh-pr-red:#1']);
+  }
+  assert.deepStrictEqual(check([{ conclusion: 'SUCCESS' }]).resolved, ['gh-pr-red:#1']);
+  assert.deepStrictEqual(check([{ conclusion: 'FAILURE' }]).stillOpen.map(i => i.key), ['gh-pr-red:#1']);
+});
+
+test('brief check: a milestone title with spaces round-trips through the saved marker', () => {
+  const github = { available: true, milestones: [{ title: 'Spring Release', dueDays: 1, open: 3 }] };
+  const built = buildBriefItems({ github });
+  const text = renderBrief('2026-01-01', { github }, built);
+  assert.deepStrictEqual(compareBrief({ text }, buildBriefItems({ github: noGh })).unverified, ['gh-milestone:Spring_Release']);
+});
+
+test('brief check: open PRs need confirmed mergeability and passing checks to recommend merging', () => {
+  const prev = savedPriorities('gh-pr-conflict:#1', 'gh-pr-ready:#1');
+  const check = (mergeable, statusCheckRollup) => {
+    const pr = { number: 1, title: 'PR', isDraft: false, reviewDecision: 'APPROVED', mergeable, statusCheckRollup };
+    return checkGithub(prev, { mine: { ok: true, data: [pr] } });
+  };
+  const passing = [{ conclusion: 'SUCCESS' }];
+  for (const mergeable of ['UNKNOWN', undefined]) {
+    const cmp = check(mergeable, passing);
+    assert.deepStrictEqual(cmp.stillOpen, []);
+    assert.deepStrictEqual(cmp.unverified, ['gh-pr-conflict:#1', 'gh-pr-ready:#1']);
+  }
+  for (const checks of [[], [{ status: 'IN_PROGRESS' }], [{ conclusion: 'UNKNOWN' }]]) {
+    const cmp = check('MERGEABLE', checks);
+    assert.deepStrictEqual(cmp.stillOpen, []);
+    assert.deepStrictEqual(cmp.resolved, ['gh-pr-conflict:#1']);
+    assert.deepStrictEqual(cmp.unverified, ['gh-pr-ready:#1']);
+  }
+  assert.deepStrictEqual(check('MERGEABLE', passing).stillOpen.map(i => i.key), ['gh-pr-ready:#1']);
+  assert.deepStrictEqual(check('CONFLICTING', passing).stillOpen.map(i => i.key), ['gh-pr-conflict:#1']);
 });

@@ -15,6 +15,7 @@ import { markdownLinks, destination } from './markdown-links.js';
 import { readOutline } from './readme-sections.js';
 import { headingSlugs } from './markdown-gfm.js';
 import { findBrokenRelativeLinks } from './relative-links.js';
+import { readToolingDependencies } from './stack-detector.js';
 import { readProjectTools } from './project-tooling.js';
 import { PQC_PROFILES } from './pqc-profiles.js';
 import { inspectPqc } from './pqc-inventory.js';
@@ -458,6 +459,7 @@ export async function detectProject(rootDir, { onUncheckedLink } = {}) {
     freshCloneHazards: repoSignals.freshCloneHazards,
     csvFormulaRisks: repoSignals.csvFormulaRisks,
     scripts: packageJson && packageJson.scripts && typeof packageJson.scripts === 'object' ? { ...packageJson.scripts } : {},
+    toolingDependencies: readToolingDependencies(packageJson),
     ...tools,
     topDirs,
     structure: {
