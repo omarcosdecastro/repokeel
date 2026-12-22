@@ -99,6 +99,8 @@ export function generateRepoMap(evidence, options = {}) {
   if (stack.infrastructure.length > 0) stackParts.push(`**Infrastructure:** ${stack.infrastructure.join(', ')}`);
   if (stackParts.length > 0) lines.push(stackParts.join(' | '), '');
 
+  if (stack.tooling.length > 0) lines.push(`**Tooling signals:** ${stack.tooling.join(', ')}`, '');
+
   lines.push('## Start Here', '');
   for (const { path: file } of topFiles) {
     lines.push(`- **\`${file}\`**: ${fileRole(file)}`);

@@ -70,7 +70,7 @@ function githubItems(h, out, notes) {
     if (p.checks === 'failing') out.push(item('risk', `gh-pr-red:#${p.number}`, `Fix failing checks on ${ref}`, 'A red pull request gets no review.', `gh pr checks ${p.number}`, `gh pr checks ${p.number} shows all passing`, 2));
     if (p.conflict) out.push(item('risk', `gh-pr-conflict:#${p.number}`, `Resolve merge conflicts on ${ref}`, `It conflicts with ${h.base} and cannot merge.`, `gh pr checkout ${p.number} && git rebase origin/${shellSafe(h.base)}`, 'GitHub shows the branch as mergeable', 3));
     if (p.review === 'CHANGES_REQUESTED') out.push(item('waiting', `gh-pr-changes:#${p.number}`, `Answer the requested changes on ${ref}`, 'The reviewer is waiting on you.', `gh pr view ${p.number} --comments`, 'every review thread has a reply or a fix', 2));
-    else if (p.review === 'APPROVED' && p.checks !== 'failing' && !p.conflict && !p.draft) out.push(item('flight', `gh-pr-ready:#${p.number}`, `${ref} is approved; merge it or ask a maintainer to`, 'Approved work loses value while it waits.', `gh pr view ${p.number}`, `${ref} is merged`, 1));
+    else if (p.review === 'APPROVED' && p.checks === 'passing' && p.conflict === false && p.draft === false) out.push(item('flight', `gh-pr-ready:#${p.number}`, `${ref} is approved; merge it or ask a maintainer to`, 'Approved work loses value while it waits.', `gh pr view ${p.number}`, `${ref} is merged`, 1));
     else if (p.draft && p.idleDays > 14) out.push(item('parked', `gh-pr-draft:#${p.number}`, `Finish or close draft ${ref}`, `No update for ${p.idleDays} days.`, `gh pr view ${p.number}`, 'the draft is ready or closed', 2));
     else if (!p.draft && p.checks !== 'failing' && p.idleDays >= 3) out.push(item('flight', `gh-pr-idle:#${p.number}`, `Ask for a review on ${ref}`, `No update for ${p.idleDays} days.`, `gh pr view ${p.number} --web   # then mention a reviewer`, 'a reviewer responds', 1));
   }
@@ -95,7 +95,20 @@ export function buildBriefItems(facts) {
   const notes = [];
   gitItems(facts.git, out, notes);
   githubItems(facts.github, out, notes);
-  return { items: out, notes };
+  const h = facts.github;
+  const githubCoverage = h?.available ? { ...h.coverage } : {};
+  if (h?.available) {
+    const resolved = {};
+    for (const p of h.myPrs || []) {
+      resolved[`gh-pr-red:#${p.number}`] = p.checks === 'passing';
+      resolved[`gh-pr-conflict:#${p.number}`] = p.conflict === false;
+      // A PR that stopped being ready is still open, not merged.
+      resolved[`gh-pr-ready:#${p.number}`] = false;
+    }
+    githubCoverage.prResolution = resolved;
+    if (h.ci?.status === 'completed' && h.ci.conclusion === 'success') githubCoverage.passingCI = safeKey(`gh-ci-red:${h.base}`);
+  }
+  return { items: out, notes, githubCoverage };
 }
 
 /** Top priorities: buckets risk..important only, ranked, at most `max`. */
@@ -128,7 +141,17 @@ export function renderBrief(date, facts, built, opts = {}) {
   return lines.filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
 }
 
-/** Morning check: which of yesterday's priorities are resolved, still open, and what risk is new. */
+function canVerifyAbsence(key, coverage) {
+  // Legacy callers can supply their own complete item list without a collector.
+  if (!key.startsWith('gh-') || coverage === undefined) return true;
+  if (key.startsWith('gh-pr-')) return coverage.prResolution?.[key] ?? coverage.myPrs;
+  if (key.startsWith('gh-review:')) return coverage.reviewRequests;
+  if (key.startsWith('gh-issue:')) return coverage.assigned;
+  if (key.startsWith('gh-milestone:')) return coverage.milestones;
+  return key === coverage.passingCI;
+}
+
+/** Compare priorities without counting missing GitHub evidence as resolution. */
 export function compareBrief(prev, built) {
   const topSection = (prev.text.split(/^## Top priorities/m)[1] || '').split(/^## /m)[0];
   const prevKeys = [...topSection.matchAll(/<!-- repokeel:item ([^\s]+) -->/g)].map((m) => m[1]);
@@ -136,9 +159,17 @@ export function compareBrief(prev, built) {
   const marker = '<!-- repokeel:keys ';
   const keysLine = prev.text.split(/\r?\n/).find(line => line.startsWith(marker) && line.endsWith(' -->'));
   const seen = new Set(keysLine?.slice(marker.length, -4).split(' ').filter(Boolean));
+  const resolved = [];
+  const unverified = [];
+  for (const key of prevKeys) {
+    if (now.has(key)) continue;
+    if (canVerifyAbsence(key, built.githubCoverage)) resolved.push(key);
+    else unverified.push(key);
+  }
   return {
     prevDate: prev.date,
-    resolved: prevKeys.filter((k) => !now.has(k)),
+    resolved,
+    unverified,
     stillOpen: prevKeys.filter((k) => now.has(k)).map((k) => now.get(k)),
     newRisks: built.items.filter((i) => i.bucket === 'risk' && !seen.has(i.key))
   };

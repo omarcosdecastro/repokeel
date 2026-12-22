@@ -28,6 +28,10 @@ export function cmdBrief(parsed, targetDir) {
   const prev = readLatestBrief(targetDir, date);
   if (parsed.subcommand === 'check') {
     if (!prev) {
+      if (wantJson(parsed)) {
+        console.log(JSON.stringify({ prevDate: null, resolved: [], unverified: [], stillOpen: [], newRisks: [] }, null, 2));
+        return 0;
+      }
       console.log('No saved brief yet. Run repokeel brief --write at the end of the day, then repokeel brief check the next morning.');
       return 0;
     }
@@ -40,9 +44,10 @@ export function cmdBrief(parsed, targetDir) {
     }
     console.log(`\n${c.cyan}${c.bold}RepoKeel Brief Check${c.reset} ${c.gray}(plan from ${prev.date} vs now)${c.reset}`);
     for (const k of cmp.resolved) console.log(`  ${c.green}DONE${c.reset}  ${k}`);
+    for (const k of cmp.unverified) console.log(`  ${c.yellow}UNVERIFIED${c.reset}  ${k}`);
     for (const i of cmp.stillOpen) console.log(`  ${c.yellow}OPEN${c.reset}  ${i.what}\n        ${c.gray}first move: ${i.first}${c.reset}`);
     for (const i of cmp.newRisks) console.log(`  ${c.red}NEW RISK${c.reset} ${i.what}`);
-    const total = cmp.resolved.length + cmp.stillOpen.length;
+    const total = cmp.resolved.length + cmp.stillOpen.length + cmp.unverified.length;
     console.log(`  ${total ? `${cmp.resolved.length} of ${total} priorities resolved.` : 'The saved brief had no priorities.'}\n`);
     return 0;
   }

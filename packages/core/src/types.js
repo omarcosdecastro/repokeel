@@ -75,6 +75,7 @@
  * @property {{ type?: string, path: string, content?: string }} [license]
  * @property {string} [contributingPath]
  * @property {Record<string, string>} [scripts]
+ * @property {string[]} [toolingDependencies] Known tool package names declared in the root manifest
  * @property {string} [packageManager]
  * @property {string[]} [makeTargets]
  * @property {string} [nodeVersionFile]

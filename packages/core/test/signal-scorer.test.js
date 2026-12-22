@@ -94,3 +94,14 @@ test('packages/core: detectTechStack identifies languages, package managers, and
   assert.ok(stack.tooling.includes('TypeScript'));
   assert.ok(stack.tooling.includes('Vitest'));
 });
+
+test('packages/core: tooling labels are allowlisted and deduplicated across evidence sources', () => {
+  const stack = detectTechStack({
+    toolingDependencies: ['eslint', 'eslint', 'untrusted', 'vitest-extra'],
+    packageJson: {
+      devDependencies: { eslint: '1', vitest: false, '@playwright/test': ['1'], jest: '1' },
+      dependencies: Object.create({ vitest: '1' })
+    }
+  }, ['eslint.config.js', '.changeset/config.json', 'renovate.json']);
+  assert.deepEqual(stack.tooling, ['Jest', 'ESLint', 'Changesets', 'Renovate']);
+});

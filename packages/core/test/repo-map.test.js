@@ -87,3 +87,61 @@ test('packages/core: project detection yields relative manifest and prefixed wor
   assert.ok(!map.includes(root));
   assert.doesNotMatch(map, /README\.md|AGENTS\.md|pnpm-workspace\.yaml|every pull request|default branch/);
 });
+
+test('packages/core: the map reports root tooling signals without exposing dependency values or scripts', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'repokeel-map-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({
+    dependencies: { 'axe-core': '4.99.99', '@private/internal': '1', django: '1', vitest: '3' },
+    devDependencies: {
+      '@upstash/context7-mcp': '1', 'agent-browser': '1', 'chrome-devtools-mcp': '1',
+      '@ast-grep/cli': '1', repomix: '1', lighthouse: '1', '@playwright/test': 'file:private-location', vitest: ' '
+    },
+    scripts: { postinstall: 'echo private-command' }
+  }));
+  const evidence = await detectProject(root);
+  assert.deepEqual(evidence.toolingDependencies, [
+    'vitest', '@playwright/test', 'axe-core', 'lighthouse', 'repomix', '@ast-grep/cli',
+    '@upstash/context7-mcp', 'chrome-devtools-mcp', 'agent-browser'
+  ]);
+  assert.equal(Object.hasOwn(evidence, 'packageJson'), false);
+  assert.equal(evidence.hasTests, false);
+  const map = generateRepoMap(evidence);
+  assert.match(map, /^\*\*Tooling signals:\*\* Vitest, Playwright Test, axe-core, Lighthouse, Repomix, ast-grep, Context7 MCP, Chrome DevTools MCP, agent-browser$/m);
+  assert.doesNotMatch(map, /private|4\.99\.99|Django|installed|passing|Test paths or configuration/i);
+});
+
+test('packages/core: Playwright library and MCP declarations are distinct from Playwright Test', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'repokeel-map-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'packages', 'app'), { recursive: true });
+  await writeFile(path.join(root, 'packages', 'app', 'package.json'), '{"dependencies":{"@playwright/test":"1"}}');
+  await writeFile(path.join(root, 'package.json'), JSON.stringify({
+    dependencies: {
+      playwright: '1', '@playwright/mcp': '1', 'vitest-extra': '1',
+      'context7-mcp': '1', 'chrome-devtools': '1', 'agent-browser-extra': '1'
+    },
+    devDependencies: { '@playwright/test': {}, vitest: '\t', 'axe-core': null, lighthouse: true },
+    peerDependencies: { '@playwright/test': '1' },
+    scripts: { lint: 'vitest && playwright test' }
+  }));
+  const evidence = await detectProject(root);
+  assert.deepEqual(evidence.toolingDependencies, ['playwright', '@playwright/mcp']);
+  const map = generateRepoMap(evidence);
+  assert.match(map, /^\*\*Tooling signals:\*\* Playwright \(library\), Playwright MCP$/m);
+  assert.doesNotMatch(map, /Playwright Test|Vitest|axe-core|Lighthouse/);
+});
+
+test('packages/core: blank, malformed and oversized manifests supply no tooling signals', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'repokeel-map-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const content of [
+    '', '{"dependencies":{"vitest":"1"}', '{"dependencies":["vitest"],"devDependencies":"vitest"}',
+    '{"dependencies":{"__proto__":{"vitest":"1"},"vitest":""}}',
+    '{"dependencies":{"vitest":"1"}}' + ' '.repeat(256 * 1024)
+  ]) {
+    await writeFile(path.join(root, 'package.json'), content);
+    const map = generateRepoMap(await detectProject(root));
+    assert.doesNotMatch(map, /Tooling signals|Vitest/);
+  }
+});

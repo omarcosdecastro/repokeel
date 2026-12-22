@@ -6,6 +6,38 @@
  * License: MIT
  */
 
+// Package name, display label and optional configuration paths, in map order.
+const TOOLING = [
+  ['typescript', 'TypeScript', 'tsconfig.json'],
+  ['jest', 'Jest'],
+  ['vitest', 'Vitest'],
+  ['@playwright/test', 'Playwright Test'],
+  ['playwright', 'Playwright (library)'],
+  ['@playwright/mcp', 'Playwright MCP'],
+  ['axe-core', 'axe-core'],
+  ['lighthouse', 'Lighthouse'],
+  ['repomix', 'Repomix'],
+  ['@ast-grep/cli', 'ast-grep'],
+  ['@upstash/context7-mcp', 'Context7 MCP'],
+  ['chrome-devtools-mcp', 'Chrome DevTools MCP'],
+  ['agent-browser', 'agent-browser'],
+  ['eslint', 'ESLint', '.eslintrc.json', 'eslint.config.js'],
+  ['@changesets/cli', 'Changesets', '.changeset/config.json'],
+  ['renovate', 'Renovate', 'renovate.json', '.github/renovate.json']
+];
+
+function declaresDependency(pkg, name) {
+  return [pkg?.dependencies, pkg?.devDependencies].some(group =>
+    group && typeof group === 'object' && !Array.isArray(group) &&
+    Object.hasOwn(group, name) && typeof group[name] === 'string' && group[name].trim()
+  );
+}
+
+/** Keep only known names. Dependency values may contain private URLs or paths. */
+export function readToolingDependencies(pkg) {
+  return TOOLING.map(([name]) => name).filter(name => declaresDependency(pkg, name));
+}
+
 /**
  * @typedef {Object} TechStackReport
  * @property {string[]} languages
@@ -101,13 +133,7 @@ export function detectTechStack(evidence = {}, allPaths = []) {
   if (pathSet.has('netlify.toml')) report.infrastructure.push('Netlify');
 
   // 4. Frameworks, Databases & Tooling from dependency contents
-  const deps = {};
-  if (evidence.packageJson) {
-    Object.assign(deps, evidence.packageJson.dependencies || {});
-    Object.assign(deps, evidence.packageJson.devDependencies || {});
-  }
-
-  const hasDep = (name) => Object.prototype.hasOwnProperty.call(deps, name);
+  const hasDep = name => declaresDependency(evidence.packageJson, name);
 
   // Frameworks
   if (hasDep('react') || pathSet.has('next.config.js') || pathSet.has('next.config.mjs')) {
@@ -133,13 +159,13 @@ export function detectTechStack(evidence = {}, allPaths = []) {
   if (hasDep('redis') || hasDep('ioredis')) report.databases.push('Redis');
   if (hasDep('better-sqlite3') || hasDep('sqlite3')) report.databases.push('SQLite');
 
-  // Tooling
-  if (hasDep('typescript') || pathSet.has('tsconfig.json')) report.tooling.push('TypeScript');
-  if (hasDep('jest')) report.tooling.push('Jest');
-  if (hasDep('vitest')) report.tooling.push('Vitest');
-  if (hasDep('eslint') || pathSet.has('.eslintrc.json') || pathSet.has('eslint.config.js')) report.tooling.push('ESLint');
-  if (hasDep('@changesets/cli') || pathSet.has('.changeset/config.json')) report.tooling.push('Changesets');
-  if (pathSet.has('renovate.json') || pathSet.has('.github/renovate.json')) report.tooling.push('Renovate');
+  // Only static labels enter the map, including for caller-supplied evidence.
+  const declared = Array.isArray(evidence.toolingDependencies) ? evidence.toolingDependencies : [];
+  for (const [name, label, ...configs] of TOOLING) {
+    if (declared.includes(name) || hasDep(name) || configs.some(file => pathSet.has(file))) {
+      report.tooling.push(label);
+    }
+  }
 
   return report;
 }
