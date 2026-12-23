@@ -1,6 +1,6 @@
 ---
 name: "repokeel"
-description: "Use when auditing, organizing or preparing a GitHub repository for release. Compare GitHub Actions security changes between commits, summarize private SARIF reports or use the optional CodeQL workflow for JavaScript and TypeScript. Covers README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contributions, scheduled GitHub audits and PR follow-up. RepoKeel never merges a PR or changes repository settings."
+description: "Use when auditing, organizing or preparing a GitHub repository for release. Triage existing security evidence, compare GitHub Actions security changes between commits, summarize private SARIF reports or use the optional CodeQL workflow for JavaScript and TypeScript. Covers README clarity and accessible visuals, translations, governance, settings checks, commit hygiene, safe publication, repository priorities, third-party contributions, scheduled GitHub audits and PR follow-up. RepoKeel never merges a PR or changes repository settings."
 license: "MIT"
 compatibility: "Codex GUI, OpenCode, Antigravity, Claude Code, Gemini CLI, Cursor, Windsurf, and other Agent Skills runtimes. Needs Node.js >= 20 for the CLI; the PR fallback needs only Python 3.9+; gh for PR reads."
 metadata:
@@ -99,7 +99,9 @@ get the PR number and count loop pushes since the last human event.
 
 Collect evidence and preview before any change, and never decide a merge.
 
-For a security finding, inspect the source at the reported revision. Record whether the evidence supports a fix, rules out the finding or leaves it open.
+For existing findings, check the affected revision and [triage the evidence](references/cli-commands.md#finding-triage).
+Keep scope, impact and prior reports separate. Stop operational work when scope is missing, excluded or contradictory.
+Neither a repository checkout nor a triage result authorizes live testing, scanner installation or disclosure.
 Keep sensitive details private. Review any proposed patch through the project's usual process and run its checks on the patched revision.
 
 ## Workflow

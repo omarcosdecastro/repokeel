@@ -109,7 +109,10 @@ test('packages/governance: public generator separates private security reports f
   assert.match(security, /If the repository's Security tab offers/);
   assert.match(security, /ask a maintainer for a private contact without sharing the details/);
   assert.match(security, /private route to share the affected version or revision/);
-  assert.match(security, /sanitized evidence/);
+  assert.match(security, /does not authorize testing on live systems/);
+  assert.match(security, /sanitized evidence you already have/);
+  assert.match(security, /preconditions.*expected and observed behavior/);
+  assert.match(security, /potential impact and what you could not verify/);
   assert.match(security, /Do not post vulnerability details, raw scan reports, diagnostic bundles, patches/);
   assert.match(security, /before sharing it privately too/);
   assert.match(bug, /Use this form for ordinary bugs/);

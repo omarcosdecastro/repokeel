@@ -1,5 +1,50 @@
 # Review security changes and scanner reports
 
+## Triage an existing finding
+
+Use this offline check to decide what a reviewer still needs. It classifies your assessment.
+It cannot verify consent, prove an impact or submit a report.
+
+Before any live work, confirm the owner, exact assets and revisions, exclusions, permitted methods,
+time window and evidence retention rules. Stop if permission is unclear or an exclusion applies.
+Review tool provenance, permissions and data destinations separately before running any scanner.
+
+Keep the underlying evidence in an access-controlled location outside the checkout.
+Save only these five fields in a UTF-8 JSON file named `case.json` there (16 KiB maximum).
+
+```json
+{
+  "version": 1,
+  "scope": "in-scope",
+  "evidence": "independent",
+  "impact": "demonstrated",
+  "history": "similar"
+}
+```
+
+```sh
+repokeel security triage --path "${PRIVATE_DIR:?}" --file case.json --json
+```
+
+The example returns `supported`, `duplicate-risk` and `human-review`. A similar title cannot settle whether two reports share a cause.
+The CLI always returns `authorized: false`. Exit 0 means a supported claim within the stated scope needs review.
+Exit 1 covers other assessments. Exit 2 indicates invalid arguments or input.
+
+| Field | Allowed values and decision |
+| --- | --- |
+| `scope` | Use `in-scope` only with explicit coverage. Use `out-of-scope` for exclusions, `unknown` for missing or placeholder scope and `conflict` for contradictory terms. These last three set `nextStep` to `stop`. |
+| `evidence` | Use `reproduced` for a controlled observation or `independent` for corroborating evidence. A failed control or intermittent result stays `inconclusive`. Reserve `refuted` for positive counterevidence. |
+| `impact` | Use `demonstrated` for an observed security consequence, `none` for an informational observation or `unknown` when impact needs evidence. A refutation with demonstrated impact is inconclusive. |
+| `history` | Use `unknown` without history, `similar` for a possible match, `different` for a separate cause, `same-open` for a confirmed duplicate or `verified-return` for a regression. |
+
+Compare the component, revision, root cause and consequence against the prior record.
+Link a confirmed duplicate once and preserve both sets of evidence. Identical scanner files alone cannot establish a duplicate finding.
+For a regression, document the verified fix and the affected later revision. A changelog alone is insufficient.
+
+Keep preconditions, expected and observed behavior, the strongest alternative explanation, working controls,
+impact, remediation and uncertainty in the private case record. Follow the project's private reporting policy
+and obtain permission before sharing. Never paste raw reports, tokens or personal data into an issue.
+
 ## Compare committed workflow configurations
 
 Use this native check when a pull request updates GitHub Actions. From the RepoKeel checkout, give the checker the target Git repository and two complete commit IDs. This example compares the latest commit with its first parent in a project with at least two commits.

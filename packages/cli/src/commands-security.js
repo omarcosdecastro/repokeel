@@ -1,5 +1,5 @@
 /**
- * @fileoverview Route the offline Git comparison and local SARIF summary.
+ * @fileoverview Route offline security commands.
  * Author: Marcos de Castro
  * X/Twitter: @oMarcosdeCastro
  * License: MIT
@@ -10,6 +10,7 @@ import { readCheckedBytes } from '@repokeel/core';
 import { reviewCommits } from '@repokeel/lifecycle';
 import { coverageUsage, runScannerCoverage } from './commands-security-coverage.js';
 import { reviewUsage, runSecurityReview } from './commands-security-review.js';
+import { triageUsage, runSecurityTriage } from './commands-security-triage.js';
 import { codeqlCandidate, matchesReviewedBaseline } from './codeql-baseline.js';
 import { summarizeSarif } from './security-sarif.js';
 
@@ -53,11 +54,12 @@ function invalid(json, error) {
 }
 
 export function cmdSecurity(args) {
+  if (args[0] === 'triage') return runSecurityTriage(args.slice(1));
   if (args[0] === 'coverage') return runScannerCoverage(args.slice(1));
   if (args[0] === 'review') return runSecurityReview(args.slice(1), reviewCommits);
   if (['--help', '-h', 'help'].includes(args.at(-1)) &&
       (args.length === 1 || (args.length === 2 && args[0] === 'summarize'))) {
-    console.log(args.length === 1 ? [usage, reviewUsage, coverageUsage].join('\n') : usage);
+    console.log(args.length === 1 ? [usage, reviewUsage, coverageUsage, triageUsage].join('\n') : usage);
     return 0;
   }
   const json = args.includes('--json');
