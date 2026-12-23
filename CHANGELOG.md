@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.15.0
+
 - `security triage` classifies an existing finding offline using the reviewer’s assessment of scope, evidence, impact and prior reports. It never authorizes testing or submits a report. (#58)
 - The security policy clarifies that fixes target the latest stable release and explains how to report findings privately without sharing raw scanner reports. (#58)
 
