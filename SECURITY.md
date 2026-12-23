@@ -5,15 +5,17 @@ X/Twitter: @oMarcosdeCastro
 # Security Policy
 
 ## Supported Versions
-Security updates are actively applied to the latest version.
+We apply security fixes to the [latest stable release](https://github.com/omarcosdecastro/repokeel/releases/latest).
+Include the affected version or commit even if you observed the problem on an older release.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 0.1.x   | :white_check_mark: |
+This policy explains how to report an issue. It grants no permission to test a live service,
+access another person's data or run a scanner against someone else's infrastructure.
 
 ## Reporting a Vulnerability
 To report a potential vulnerability in RepoKeel, please do not file a public issue.
 
-Use [the private vulnerability reporting form](https://github.com/omarcosdecastro/repokeel/security/advisories/new) or email **security@oMarcosdeCastro.dev**. Include the affected revision, the observed behavior and the potential impact. Remove credentials and unrelated personal data from any evidence.
+Use [the private vulnerability reporting form](https://github.com/omarcosdecastro/repokeel/security/advisories/new) or email **security@oMarcosdeCastro.dev**. Describe the preconditions, expected and observed behavior, security impact and any uncertainty.
+Use a minimal synthetic example when possible. Remove credentials, personal data and private paths.
+Keep raw scanner reports private. A failed reproduction alone does not disprove a report.
 
 We will respond within 48 hours and coordinate disclosure.

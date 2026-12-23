@@ -202,7 +202,9 @@ export function getSecurityTemplate(info) {
 
 ${route}
 
-Use the private route to share the affected version or revision, the observed behavior, and the potential impact. Share only the sanitized evidence needed to explain the finding.
+This policy does not authorize testing on live systems. Use only the sanitized evidence you already have.
+
+Use the private route to share the affected version or revision, any preconditions, and the expected and observed behavior. Describe the potential impact and what you could not verify.
 
 Do not post vulnerability details, raw scan reports, diagnostic bundles, patches that reveal a vulnerability, credentials, or private data in public issues or pull requests. Review and redact sensitive material before sharing it privately too.
 `;

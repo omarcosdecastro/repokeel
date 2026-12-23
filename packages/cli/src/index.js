@@ -244,6 +244,7 @@ ${c.bold}COMMANDS:${c.reset}
   ${c.cyan}pqc check | migrate | prioritize${c.reset}  Inspect crypto use, preview a migration or rank recorded observations
   ${c.cyan}security review${c.reset} --base SHA --head SHA [--strict]  Compare committed GitHub Actions bindings offline
   ${c.cyan}security coverage${c.reset} --file PLAN [--path DIR] [--json]  Verify local scanner coverage evidence
+  ${c.cyan}security triage${c.reset} --file RECORD [--path DIR] [--json]  Classify one local record for human review
   ${c.cyan}security summarize${c.reset} --file REPORT [--baseline FILE | --candidate-digests] [--json]  Summarize local SARIF 2.1.0 records offline
   ${c.cyan}share check${c.reset}                        All of the above plus translations, private files, home paths, secrets and your private terms
   ${c.cyan}share push-check${c.reset} --help           Check a literal Git push plan against local evidence
