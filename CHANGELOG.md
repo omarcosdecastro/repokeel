@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `security triage` classifies an existing finding offline using the reviewer’s assessment of scope, evidence, impact and prior reports. It never authorizes testing or submits a report. (#58)
+- The security policy clarifies that fixes target the latest stable release and explains how to report findings privately without sharing raw scanner reports. (#58)
+
 ## 0.14.0
 
 - `brief check` marks saved GitHub priorities as `unverified` when it lacks evidence that they cleared. With no saved brief, `--json` returns `prevDate: null` and empty lists. (#56)
