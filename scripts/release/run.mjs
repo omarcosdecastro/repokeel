@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareMetadata, versionAt } from './metadata.mjs';
 import { review } from './review.mjs';
 import { verifyEvidence } from './evidence.mjs';
+import { verifyReleaseMap } from './codemap.mjs';
 import { verifyChecks } from './checks.mjs';
 import { checkRepository, confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requirePreviousEvidence, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
 
@@ -64,6 +65,7 @@ async function prepare(next, base, previous) {
   git('switch', '-c', branch);
   prepareMetadata(root, next.slice(1));
   cli('codemap', 'build');
+  verifyReleaseMap(root);
   const files = git('diff','--name-only').split('\n');
   requireState(files.length === 15 && files.every(file =>
     /^(?:(?:packages\/[-a-z]+\/)?package\.json|packages\/cli\/src\/index\.js|packages\/repokeel\/SKILL\.md|CHANGELOG\.md|docs\/codemap\/codemap\.(?:json|lock|html))$/.test(file)),
@@ -99,6 +101,7 @@ let phase = 'arguments';
 try {
   const [mode, tag, ...extra] = process.argv.slice(2);
   if (mode === 'review' && !tag && !extra.length) {
+    verifyReleaseMap(root);
     if (process.env.GITHUB_EVENT_NAME === 'push') {
       tagAt();
       process.exit(0);
@@ -128,6 +131,7 @@ try {
     const previous = 'v' + log.match(/^## (\d+\.\d+\.\d+)\r?$/gm)?.[1]?.slice(3).trim();
     requireState(stable.test(previous), 'Missing previous stable release.');
     const old = tag === 'v0.13.1';
+    verifyReleaseMap(root);
     if (old && mode === 'verify') {
       // The last release before this process used a PR tag. Never move it.
       const prior = hub.tag(tag);

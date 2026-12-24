@@ -58,6 +58,8 @@ The source checkout has `CITATION.cff` for author credit.
 
 `codemap infer` maps local packages and their declared `workspace:` dependencies. It leaves runtime flows and documentation aliases empty until they have source evidence.
 
+`codemap build` displays the declared name from the root `package.json` when it can verify that name. Otherwise it displays `Repository`. Check that the declared name is suitable for publication. Rebuild older maps before sharing them.
+
 Before relying on a saved map, run `repokeel codemap status --json`. Require a successful exit, `exists: true`, `valid: true` and `stale: false`. A valid map can be out of date. The `repo` field uses `.` for the selected root. Keep your own project label when comparing runs. A fresh map describes static evidence only. Run the relevant tests before claiming a feature works.
 
 An interrupted codemap build can leave a `.repokeel-codemap-write` directory under `docs/codemap/`. It holds recovery files. Inspect it before starting another build. The `stale` command compares both the map data and its HTML with the lock.

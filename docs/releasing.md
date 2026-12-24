@@ -4,6 +4,10 @@ This procedure is for maintainers of this repository. It does not grant publicat
 
 For `prepare`, `publish` and `verify`, use a single fetch URL and a single push URL for `origin`. Both must point to `https://github.com/omarcosdecastro/repokeel` or `git@github.com:omarcosdecastro/repokeel`. The `.git` suffix is optional. If set, `GITHUB_REPOSITORY` must equal `omarcosdecastro/repokeel`.
 
+## Check the codemap before sharing
+
+The release tool renders the expected HTML using the public repository name, `repokeel`. It compares the complete page during preparation, CI review, publication and verification. If the check fails, inspect the root package name, rebuild with `pnpm repokeel codemap build` and review the three files together. Renaming the checkout is unnecessary.
+
 ## Prepare one draft
 
 1. Merge the user-facing changes and their notes under `## Unreleased`. Start in a clean, disposable checkout of current `main` with Node 22, pnpm and GitHub CLI authenticated as a maintainer. Use GitHub noreply addresses for the Git author and committer. Run `pnpm install --frozen-lockfile --ignore-scripts`.
