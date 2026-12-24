@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `codemap status --json` now returns JSON and exits with code 1 when it cannot read or parse the map. It omits parser diagnostics and filters lock metadata. (#61)
+- The `repo` field in `codemap status --json` changed from an absolute path to `.`. If you collect results across projects, store a separate project ID with each result. (#61)
+
 ## 0.15.0
 
 - `security triage` classifies an existing finding offline using the reviewer’s assessment of scope, evidence, impact and prior reports. It never authorizes testing or submits a report. (#58)
