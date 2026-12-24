@@ -49,6 +49,8 @@ jobs:
             status=$?
             if [ "$status" = 3 ]; then
               echo '::error::Release published. Confirm the Marketplace checkbox in the release editor, then run verification.'
+            elif [ "$status" = 4 ]; then
+              echo '::error::Downstream validation pending. Wait for RepoKeel release coverage on main, then verify without publishing.'
             fi
             exit "$status"
           }

@@ -98,8 +98,30 @@ export async function confirmMarketplace({ hub, tag, sha, tagSha = sha, releaseI
   return { marketplace: 'pending', marketplaceAttempts };
 }
 
+// The combined scanner and codemap contract starts at v0.16.0.
+export function releaseEvidence(tag, sha, releaseId, evidence) {
+  requireState(stable.test(tag) && tag.length <= 65 && /^[a-f0-9]{40}$/.test(sha) &&
+    Number.isSafeInteger(releaseId) && releaseId > 0, 'Invalid validation target.');
+  const [major, minor] = tag.slice(1).split('.').map(BigInt);
+  if (major === 0n && minor < 16n) return { validation: 'not-applicable' };
+  let run;
+  try {
+    run = evidence({ tag, sha, releaseId });
+  } catch {
+    throw new Stop('Cannot verify downstream release evidence. Check the validation workflow and release identity.');
+  }
+  if (run === null) return { validation: 'pending' };
+  requireState(Number.isSafeInteger(run) && run > 0, 'Invalid downstream run.');
+  return { validation: 'verified', validationRun: run };
+}
+
+export function requirePreviousEvidence(latest, evidence) {
+  const proof = releaseEvidence(latest.tag_name, latest.target_commitish, latest.id, evidence);
+  requireState(proof.validation !== 'pending', 'Previous release validation is pending.');
+}
+
 // No retries may move a tag, republish a different commit or silently promote an older release.
-export async function publish({ hub, tag, sha, previous, checks, listed, write, sleep }) {
+export async function publish({ hub, tag, sha, previous, checks, listed, write, sleep, evidence }) {
   const current = () => requireState(hub.main() === sha, 'Main changed. Restart from the current main.');
   current();
   noOverlap(hub.pulls());
@@ -112,6 +134,7 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
     validPrevious(previous, hub.tag(previous), latest);
     requireState(await listed(previous), 'Previous Marketplace publication is incomplete.');
     requireState(write === true, 'Release not published.');
+    requirePreviousEvidence(latest, evidence);
     const prs = hub.api('commits/' + sha + '/pulls');
     requireState(prs.some(p => p.merged_at && p.merge_commit_sha === sha && p.base.ref === 'main' &&
       p.head.repo?.full_name === repo && p.head.ref === slot(previous)), 'Expected the merged release PR on main.');
@@ -141,5 +164,18 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
     releaseId = created.id;
   }
   const result = await confirmMarketplace({ hub, tag, sha, releaseId, listed, sleep });
-  return { tag, sha, runs, ...result };
+  // Give a running probe time to finish. Never wait on the editor or repeat writes.
+  const waits = result.marketplace === 'verified' ? [0, 10000, 20000, 40000] : [0];
+  let proof, validationAttempts = 0;
+  for (const wait of waits) {
+    if (wait) await (sleep ?? delay)(wait);
+    proof = releaseEvidence(tag, sha, releaseId, evidence);
+    validationAttempts++;
+    const final = hub.latest();
+    validPrevious(tag, hub.tag(tag), final);
+    requireState(final.id === releaseId && final.target_commitish === sha, 'Release changed during validation.');
+    current();
+    if (proof.validation !== 'pending') break;
+  }
+  return { tag, sha, runs, ...result, ...proof, validationAttempts };
 }

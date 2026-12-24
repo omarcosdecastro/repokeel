@@ -27,6 +27,14 @@ The job checks `main`, the tag and the latest release ID and target before and a
 
 Run the workflow again with **publish** cleared, or run `node scripts/release/run.mjs verify v0.13.2`. Expect `marketplace: verified`. The check uses the anonymous listing. A page format change, missing evidence or network failure blocks confirmation. The historical v0.13.1 tag remains on its original PR commit. Its tree matched the merge, and verification reports that exception separately.
 
+## Confirm downstream validation
+
+From v0.16.0, check for both `marketplace: verified` and `validation: verified`. The [test repository](https://github.com/omarcosdecastro/repokeel-codeql-validation/actions/workflows/release-coverage.yml) discovers published releases every three hours. To check sooner, run **RepoKeel release coverage** on its `main` branch. The publisher reads public evidence without requesting write access to the test repository.
+
+The test repository runs the scanner and codemap checks against the published commit. The release ID, tag and full commit SHA must match the receipt and the successful workflow jobs. The workflow itself runs on the test repository's commit. `validationRun` identifies that run. An older scanner-only receipt cannot satisfy this check.
+
+If the listing is ready and the receipt is pending, the publisher retries after 10, 20 and 40 seconds. Exit 4 means validation is still pending. Check the test run, then use **verify** with publication disabled. Exit 3 takes precedence when the listing also needs attention. A mismatch stops verification. Both preparation and publication of the next version require the previous release's evidence.
+
 ## Recovery
 
 If preparation fails, preserve any work you need and start from a clean checkout. Before publication, revert a bad metadata change through review. Never move an existing tag. If main advances during publication or the release is wrong, inspect the published refs and prepare a reviewed correction. Do not publish from an unmerged branch. The workflow cannot prevent direct writes by administrators.
