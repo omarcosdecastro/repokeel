@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Release verification now checks that the test repository ran the scanner and codemap checks against the exact published commit. A missing receipt blocks the next release. Maintainers can retry verification without republishing. (#64)
+
 ## 0.16.0
 
 - `codemap status --json` now returns JSON and exits with code 1 when it cannot read or parse the map. It omits parser diagnostics and filters lock metadata. (#61)
