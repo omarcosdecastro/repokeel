@@ -15,7 +15,7 @@ import { embedJsonSafe, renderCodemapHtml } from './codemap-render.js';
 import { sha256, computeNodeFingerprints, readCodemapRevision, buildCodemapLock, checkCodemapStale } from './codemap-lock.js';
 import { codemapFolder, readCodemapFile } from './codemap-storage.js';
 import { safePath } from './codemap-path.js';
-import { inferCodemap } from './codemap-infer.js';
+import { codemapRepositoryName, inferCodemap } from './codemap-infer.js';
 
 export {
   computeCodemapLayout,
@@ -27,6 +27,7 @@ export {
   buildCodemapLock,
   checkCodemapStale,
   safePath,
+  codemapRepositoryName,
   inferCodemap
 };
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `codemap build` uses the root package name or `Repository` for the page title and embedded project label. Rebuild existing maps to remove checkout folder names.
+- Release checks now reject a codemap that differs from the page rendered with RepoKeel’s canonical name.
+
 ## 0.16.1
 
 - Release verification now checks that the test repository ran the scanner and codemap checks against the exact published commit. A missing receipt blocks the next release. Maintainers can retry verification without republishing. (#64)

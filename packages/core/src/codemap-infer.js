@@ -11,17 +11,18 @@ import { safePath } from './codemap-path.js';
 
 const MAX_MODULES = 12;
 const MAX_SOURCE_BYTES = 256 * 1024;
-const PACKAGE_NAME = /^(?:@[a-z\d._-]+\/)?[a-z\d._-]+$/i;
+const PACKAGE_NAME = /^(?:@[a-z\d_-][a-z\d._-]*\/)?[a-z\d_-][a-z\d._-]*$/i;
 const WORKSPACE_RANGE = /^workspace:(?:[*^~]|[~^]?\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)$/;
 
 function readText(repoDir, relative) {
-  const file = safePath(repoDir, relative);
+  const rootManifest = relative === 'package.json';
+  const file = rootManifest ? path.join(repoDir, 'package.json') : safePath(repoDir, relative);
   if (!file) return null;
   let fd;
   try {
-    const stat = fs.statSync(file);
+    const stat = rootManifest ? fs.lstatSync(file) : fs.statSync(file);
     if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) return null;
-    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
+    fd = fs.openSync(file, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK | (rootManifest ? fs.constants.O_NOFOLLOW : 0));
     if (!fs.fstatSync(fd).isFile()) return null;
     const bytes = Buffer.alloc(stat.size + 1);
     let offset = 0;
@@ -58,6 +59,11 @@ function manifestRecord(repoDir, directory) {
   if (typeof name !== 'string' || name.length > 214 || !PACKAGE_NAME.test(name)) return null;
   const symbol = memberEvidence(text, 'name', name);
   return symbol ? { directory, file, text, manifest, name, symbol } : null;
+}
+
+/** Never publish the local checkout name as a repository label. */
+export function codemapRepositoryName(repoDir) {
+  return manifestRecord(repoDir, '.')?.name ?? 'Repository';
 }
 
 function regularFile(repoDir, relative) {

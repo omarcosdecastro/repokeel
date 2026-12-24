@@ -241,3 +241,41 @@ test('codemap status JSON separates validity from freshness and filters lock dat
   fs.writeFileSync(file, 'PRIVATE');
   assert.equal(statusJson(dir).stale, true);
 });
+
+function checkPublishedLabel(dir, expected) {
+  expectExit(cli(dir, ['codemap', 'build']), 0);
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(dir, 'docs', 'codemap', file), 'utf8');
+    assert.ok(!text.includes(path.basename(dir)), `checkout name leaked into ${file}`);
+    if (file === 'codemap.html') {
+      assert.ok(text.includes(`<title>${expected} codemap</title>`));
+      assert.ok(text.includes(`"repo": "${expected}"`));
+    }
+  }
+}
+
+test('codemap uses the declared package name across differently named checkouts', t => {
+  for (const dir of [fixture(t), fixture(t)]) {
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: '@example/widget' }));
+    expectExit(cli(dir, ['codemap', 'infer', '--write']), 0);
+    checkPublishedLabel(dir, '@example/widget');
+  }
+});
+
+test('codemap uses a neutral title without a valid, bounded, regular root manifest', t => {
+  const dir = fixture(t, false);
+  fs.writeFileSync(path.join(dir, 'index.js'), 'export const widget = 1;');
+  expectExit(cli(dir, ['codemap', 'infer', '--write']), 0);
+  checkPublishedLabel(dir, 'Repository');
+  const manifest = path.join(dir, 'package.json');
+  const valid = JSON.stringify({ name: 'private-canary' });
+  for (const text of ['', '{', '{}', '{"name":""}', '{"name":"../private"}', '{"name":".."}',
+    JSON.stringify({ name: 'a'.repeat(215) }), valid + ' '.repeat(256 * 1024)]) {
+    fs.writeFileSync(manifest, text);
+    checkPublishedLabel(dir, 'Repository');
+  }
+  fs.unlinkSync(manifest);
+  fs.writeFileSync(path.join(dir, 'linked.json'), valid);
+  fs.symlinkSync('linked.json', manifest);
+  checkPublishedLabel(dir, 'Repository');
+});

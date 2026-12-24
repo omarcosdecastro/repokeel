@@ -11,6 +11,7 @@ import path from 'node:path';
 import {
   CODEMAP_DIR,
   codemapFolder,
+  codemapRepositoryName,
   readCodemapFile,
   readCodemapRevision,
   publishCodemap,
@@ -162,7 +163,7 @@ export async function cmdCodemap(parsed, targetDir) {
 
       const derived = deriveMismatches(data);
       const jsonText = JSON.stringify(data, null, 2) + '\n';
-      const repoName = path.basename(targetDir);
+      const repoName = codemapRepositoryName(targetDir);
 
       // Render HTML
       const { page: htmlText } = renderCodemapHtml(data, derived, revision, repoName);
