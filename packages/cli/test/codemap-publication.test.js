@@ -183,3 +183,61 @@ test('audit retains report mode and applies strict exit codes in JSON and termin
   expectExit(cli(good, ['audit']), 0);
   expectExit(cli(good, ['audit', '--strict']), 1);
 });
+
+function statusJson(dir, code = 0) {
+  const result = cli(dir, ['codemap', 'status', '--json']);
+  expectExit(result, code);
+  assert.equal(result.stderr, '');
+  assert.ok(!result.stdout.includes(dir));
+  assert.doesNotMatch(result.stdout, /PRIVATE/);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.repo, '.');
+  return report;
+}
+
+test('codemap status JSON contains no local paths or parser diagnostics', t => {
+  const dir = fixture(t, false);
+  const map = path.join(dir, 'docs', 'codemap');
+  const file = path.join(map, 'codemap.json');
+  assert.equal(statusJson(dir).exists, false);
+  fs.mkdirSync(map, { recursive: true });
+  function invalid(code) {
+    const report = statusJson(dir, code);
+    assert.equal(report.valid, false);
+    assert.equal(report.stale, true);
+    return report;
+  }
+  for (const source of ['', 'PRIVATE{', ' '.repeat(33 * 1024 * 1024)]) {
+    fs.writeFileSync(file, source);
+    invalid(1);
+  }
+  for (const source of ['null', '{"nodes":{"length":"PRIVATE"},"edges":"PRIVATE","flows":null}']) {
+    fs.writeFileSync(file, source);
+    const report = invalid(0);
+    assert.deepEqual([report.nodesCount, report.edgesCount, report.flowsCount], [0, 0, 0]);
+  }
+  fs.unlinkSync(file);
+  fs.symlinkSync('PRIVATE', file);
+  invalid(1);
+  fs.rmSync(map, { recursive: true });
+  fs.symlinkSync(dir, map);
+  invalid(1);
+});
+
+test('codemap status JSON separates validity from freshness and filters lock data', t => {
+  const { dir, map } = built(t);
+  const file = path.join(map, 'codemap.lock');
+  const lock = JSON.parse(fs.readFileSync(file));
+  const fresh = statusJson(dir);
+  assert.equal(fresh.valid, true);
+  assert.equal(fresh.stale, false);
+  assert.equal(fresh.lockGeneratedAt, lock.generated_at);
+  lock.codemap.node_fingerprints['/PRIVATE'] = 'PRIVATE';
+  fs.writeFileSync(file, JSON.stringify({ ...lock, commit: 'PRIVATE', dirty: {}, generated_at: 'PRIVATE' }));
+  const report = statusJson(dir);
+  assert.equal(report.valid, true);
+  assert.equal(report.stale, true);
+  assert.deepEqual([report.lockCommit, report.lockDirty, report.lockGeneratedAt], [null, null, null]);
+  fs.writeFileSync(file, 'PRIVATE');
+  assert.equal(statusJson(dir).stale, true);
+});

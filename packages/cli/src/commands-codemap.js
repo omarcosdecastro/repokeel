@@ -26,6 +26,19 @@ import { c } from './colors.js';
 
 export async function cmdCodemap(parsed, targetDir) {
   const sub = parsed.subcommand || parsed.positionals[0] || 'status';
+  if (sub === 'status' && (parsed.flags?.json || parsed.options?.json)) {
+    let exists = false;
+    try {
+      const dir = codemapFolder(targetDir);
+      exists = Boolean(fs.lstatSync(path.join(dir, 'codemap.json'), { throwIfNoEntry: false }));
+      const report = exists ? codemapReport(readStatus(dir, targetDir)) : {};
+      console.log(JSON.stringify({ repo: '.', exists, valid: false, stale: true, ...report }, null, 2));
+    } catch {
+      console.log(JSON.stringify({ repo: '.', exists, valid: false, stale: true }, null, 2));
+      return 1;
+    }
+    return;
+  }
   const codemapDirPath = codemapFolder(targetDir);
   const jsonPath = path.join(codemapDirPath, 'codemap.json');
   const htmlPath = path.join(codemapDirPath, 'codemap.html');
@@ -34,54 +47,19 @@ export async function cmdCodemap(parsed, targetDir) {
   switch (sub) {
     case 'status': {
       if (!fs.existsSync(jsonPath)) {
-        if (parsed.flags?.json || parsed.options?.json) {
-          console.log(JSON.stringify({ exists: false, stale: true, repo: targetDir }, null, 2));
-        } else {
-          console.log(`\n${c.yellow}No codemap found in ${CODEMAP_DIR}/.${c.reset}`);
-          console.log(`Run ${c.cyan}repokeel codemap infer --write${c.reset} to scaffold a grounded starter map.\n`);
-        }
+        console.log(`\n${c.yellow}No codemap found in ${CODEMAP_DIR}/.${c.reset}`);
+        console.log(`Run ${c.cyan}repokeel codemap infer --write${c.reset} to scaffold a grounded starter map.\n`);
         return;
       }
 
-      let source;
-      let data;
+      let status;
       try {
-        source = readCodemapFile(codemapDirPath, 'codemap.json');
-        data = JSON.parse(source);
+        status = readStatus(codemapDirPath, targetDir);
       } catch (err) {
         console.error(`Error reading codemap.json: ${err.message}`);
-        process.exit(1);
+        return 1;
       }
-
-      const val = validateCodemap(data, targetDir);
-      const stale = checkCodemapStale(targetDir, source);
-
-      let lockData = null;
-      if (fs.existsSync(lockPath)) {
-        try {
-          lockData = JSON.parse(readCodemapFile(codemapDirPath, 'codemap.lock'));
-        } catch {}
-      }
-
-      if (parsed.flags?.json || parsed.options?.json) {
-        console.log(JSON.stringify({
-          repo: targetDir,
-          exists: true,
-          valid: val.ok,
-          stale: stale.stale,
-          reason: stale.reason,
-          changedNodes: stale.changedNodes,
-          nodesCount: (data?.nodes || []).length,
-          edgesCount: (data?.edges || []).length,
-          flowsCount: (data?.flows || []).length,
-          redWordsCount: Object.values(val.red || {}).flat().length,
-          mismatchesCount: (val.ranked_mismatches || []).length,
-          lockCommit: lockData?.commit || null,
-          lockDirty: lockData?.dirty ?? null,
-          lockGeneratedAt: lockData?.generated_at || null
-        }, null, 2));
-        return;
-      }
+      const { data, val, stale, lockData } = status;
 
       console.log(`\n${c.cyan}${c.bold}RepoKeel Codemap & Vocabulary Drift Status${c.reset}`);
       console.log(`${c.gray}════════════════════════════════════════════════════════════${c.reset}`);
@@ -229,4 +207,43 @@ export async function cmdCodemap(parsed, targetDir) {
       process.exit(1);
     }
   }
+}
+
+function readStatus(dir, targetDir) {
+  const source = readCodemapFile(dir, 'codemap.json');
+  const data = JSON.parse(source);
+  const val = validateCodemap(data, targetDir);
+  const stale = checkCodemapStale(targetDir, source);
+  let lockData = null;
+  try {
+    lockData = JSON.parse(readCodemapFile(dir, 'codemap.lock'));
+  } catch {
+    // A missing or unreadable lock affects freshness only.
+  }
+  return { data, val, stale, lockData };
+}
+
+function codemapReport({ data, val, stale, lockData }) {
+  const { nodes, edges, flows } = data ?? {};
+  const shaped = [nodes, edges, flows].every(Array.isArray);
+  const count = items => Array.isArray(items) ? items.length : 0;
+  const ids = new Set(Array.isArray(nodes) ? nodes.map(node => node?.id) : []);
+  const { commit, dirty, generated_at } = lockData ?? {};
+  // Lock-only IDs and raw freshness errors can contain arbitrary file contents or paths.
+  return {
+    valid: shaped && val.ok,
+    stale: !shaped || stale.stale,
+    reason: !shaped ? 'invalid codemap' : stale.stale
+      ? (stale.changedNodes.length ? 'nodes changed' : 'codemap artifacts out of date') : undefined,
+    changedNodes: stale.changedNodes.filter(id => ids.has(id) && /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(id)),
+    nodesCount: count(nodes),
+    edgesCount: count(edges),
+    flowsCount: count(flows),
+    redWordsCount: Object.values(val.red || {}).flat().length,
+    mismatchesCount: count(val.ranked_mismatches),
+    lockCommit: typeof commit === 'string' && /^(?:none|[a-f0-9]{40}|[a-f0-9]{64})$/.test(commit) ? commit : null,
+    lockDirty: typeof dirty === 'boolean' ? dirty : null,
+    lockGeneratedAt: typeof generated_at === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(generated_at)
+      ? generated_at : null
+  };
 }
