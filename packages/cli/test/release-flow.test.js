@@ -32,7 +32,7 @@ function fixture() {
       }
     }
   };
-  const opts = { sleep: async () => {}, hub, sha, tag, previous, checks: () => [11,12,13], write: true, listed: async t => t === previous };
+  const opts = { evidence: () => 42, sleep: async () => {}, hub, sha, tag, previous, checks: () => [11,12,13], write: true, listed: async t => t === previous };
   return { opts, writes, tags, hub };
 }
 
@@ -227,4 +227,66 @@ test('drift after workflow proof or tag creation blocks the next write', async (
       assert.deepEqual(f.writes, afterTag ? ['git/refs'] : []);
     }
   }
+});
+
+test('combined validation binds both generations and never republishes while waiting', async () => {
+  const { opts, writes } = fixture();
+  const seen = [];
+  opts.listed = async () => true;
+  opts.evidence = target => {
+    seen.push(target);
+    return target.tag === previous ? 41 : null;
+  };
+  const result = await publish(opts);
+  assert.equal(result.validation, 'pending');
+  assert.equal(result.validationAttempts, 4);
+  assert.deepEqual(seen, [{ tag: previous, sha: 'b'.repeat(40), releaseId: 1 },
+    ...Array(4).fill({ tag, sha, releaseId: 2 })]);
+  assert.equal((await publish(opts)).validation, 'pending');
+  const verified = await publish({ ...opts, write: false, evidence: () => 42 });
+  assert.equal(verified.validation, 'verified');
+  assert.equal(verified.validationRun, 42);
+  assert.deepEqual(writes, ['git/refs', 'releases']);
+});
+
+test('missing or invalid prior evidence blocks writes and keeps API errors private', async () => {
+  for (const evidence of [undefined, () => null, () => false, () => 0, () => '42',
+    () => { throw new Error('PRIVATE'); }]) {
+    const { opts, writes } = fixture();
+    await assert.rejects(publish({ ...opts, evidence }), /downstream|validation is pending/);
+    assert.deepEqual(writes, []);
+  }
+});
+
+test('a valid external receipt cannot hide release drift during verification', async () => {
+  for (const change of [
+    f => { f.hub.main = () => 'c'.repeat(40); },
+    f => { f.tags[tag] = 'd'.repeat(40); },
+    f => { const latest = f.hub.latest(); f.hub.latest = () => ({ ...latest, id: 4 }); }
+  ]) {
+    const f = fixture();
+    f.opts.listed = async () => true;
+    await publish(f.opts);
+    await assert.rejects(publish({ ...f.opts, write: false, evidence: () => {
+      change(f);
+      return 42;
+    }}), /changed|disagree/);
+    assert.deepEqual(f.writes, ['git/refs', 'releases']);
+  }
+});
+
+test('one bounded read loop covers delayed validation and stops on identity errors', async () => {
+  const { opts, writes } = fixture();
+  const waits = [];
+  opts.sleep = async ms => waits.push(ms);
+  opts.listed = async () => true;
+  opts.evidence = target => target.tag === previous || waits.length === 2 ? 53 : null;
+  const result = await publish(opts);
+  assert.equal(result.validationRun, 53);
+  assert.deepEqual(waits, [10000, 20000]);
+  await assert.rejects(publish({ ...opts, write: false, evidence: () => {
+    throw new Error('PRIVATE');
+  }}), /Cannot verify downstream/);
+  assert.equal(waits.length, 2);
+  assert.deepEqual(writes, ['git/refs', 'releases']);
 });

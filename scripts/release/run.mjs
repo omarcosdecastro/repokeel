@@ -6,8 +6,9 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { prepareMetadata, versionAt } from './metadata.mjs';
 import { review } from './review.mjs';
+import { verifyEvidence } from './evidence.mjs';
 import { verifyChecks } from './checks.mjs';
-import { checkRepository, confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
+import { checkRepository, confirmMarketplace, github, listing, marketplace, noOverlap, publish, repo, requirePreviousEvidence, requireState, slot, stable, Stop, validPrevious } from './state.mjs';
 
 const root = realpathSync(fileURLToPath(new URL('../../', import.meta.url)));
 function run(tool, ...args) {
@@ -21,6 +22,7 @@ const gh = (...args) => run('gh', ...args);
 const git = (...args) => run('git', ...args).trim();
 const checkout = () => checkRepository((...args) => run('git', ...args).replace(/\r?\n$/, ''), process.env.GITHUB_REPOSITORY);
 const hub = github(gh);
+const evidence = target => verifyEvidence(target, gh);
 const cli = (...args) => run(process.execPath, 'packages/cli/bin/repokeel.js', ...args);
 const tagAt = () => 'v' + versionAt(root);
 
@@ -51,7 +53,9 @@ async function prepare(next, base, previous) {
   const available = () => {
     requireState(hub.main() === base, 'Main advanced. Start again on main.');
     noOverlap(hub.pulls());
-    validPrevious(previous, hub.tag(previous), hub.latest());
+    const latest = hub.latest();
+    validPrevious(previous, hub.tag(previous), latest);
+    requirePreviousEvidence(latest, evidence);
     requireState(!hub.tag(next), 'Version already tagged.');
   };
   available();
@@ -136,11 +140,13 @@ try {
         ...await confirmMarketplace({ hub, tag, sha, tagSha: prior, releaseId: latest.id, listed }) };
     } else {
       if (mode === 'publish') preflight();
-      result = await publish({ hub, tag, sha, previous, checks: s => verifyChecks(s, gh), listed, write: mode === 'publish' });
+      result = await publish({ hub, tag, sha, previous, evidence, checks: s => verifyChecks(s, gh), listed, write: mode === 'publish' });
     }
     if (result.marketplace === 'pending') {
       result.editor = 'https://github.com/' + repo + '/releases/edit/' + tag;
       process.exitCode = 3;
+    } else if (result.validation === 'pending') {
+      process.exitCode = 4;
     }
   }
   console.log(JSON.stringify(result));
