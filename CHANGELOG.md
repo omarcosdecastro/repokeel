@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.1
+
 - Release verification now checks that the test repository ran the scanner and codemap checks against the exact published commit. A missing receipt blocks the next release. Maintainers can retry verification without republishing. (#64)
 
 ## 0.16.0
