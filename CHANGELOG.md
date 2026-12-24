@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.0
+
 - `codemap status --json` now returns JSON and exits with code 1 when it cannot read or parse the map. It omits parser diagnostics and filters lock metadata. (#61)
 - The `repo` field in `codemap status --json` changed from an absolute path to `.`. If you collect results across projects, store a separate project ID with each result. (#61)
 
