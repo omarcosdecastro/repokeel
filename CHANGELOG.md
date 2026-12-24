@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.16.2
+
 - `codemap build` uses the root package name or `Repository` for the page title and embedded project label. Rebuild existing maps to remove checkout folder names.
 - Release checks now reject a codemap that differs from the page rendered with RepoKeel’s canonical name.
 
