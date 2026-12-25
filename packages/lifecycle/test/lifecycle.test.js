@@ -63,15 +63,15 @@ test('packages/lifecycle: consumer workflow runs only pinned actions with read a
   }
 });
 
-test('packages/lifecycle: getAgentApprovalWorkflow generates secure base-branch gated workflow', () => {
+test('packages/lifecycle: agent approval stays opt-in and checks the base branch without checkout', () => {
   const defaultWF = getAgentApprovalWorkflow();
-  assert.ok(defaultWF.includes('pull_request_target:'));
-  assert.ok(defaultWF.includes('issue_comment:'));
-  assert.ok(defaultWF.includes('pull-requests: write'));
-  assert.ok(defaultWF.includes('statuses: write'));
-  assert.ok(defaultWF.includes('anthropics/claude-code-action/agent-approval-check@4411a9e9b0283becf4b924f7bce360fd7756c78c'));
-  assert.ok(defaultWF.includes('required_approvals: 1'));
-  assert.ok(defaultWF.includes('claude[bot]'));
+  assert.doesNotMatch(getCIWorkflow('node'), /agent-approval-check/);
+  assert.doesNotMatch(getRepoKeelAuditWorkflow(), /agent-approval-check/);
+  assert.ok(defaultWF.includes('name: agent-approval-check'));
+  assert.ok(defaultWF.includes('required_approvals: 1\n'));
+  assert.ok(defaultWF.includes('agent_logins: claude[bot],claude-code[bot],github-actions[bot],copilot[bot]'));
+  assert.ok(defaultWF.includes('agent_emails: noreply@anthropic.com,actions@github.com'));
+  assert.ok(defaultWF.includes('protected_bases: main,master,release'));
 
   const customWF = getAgentApprovalWorkflow({
     requiredApprovals: 2,
@@ -80,6 +80,16 @@ test('packages/lifecycle: getAgentApprovalWorkflow generates secure base-branch 
     protectedBases: ['main', 'production'],
     workflowName: 'custom-agent-gate'
   });
+  for (const workflow of [defaultWF, customWF]) {
+    assert.ok(workflow.includes('on:\n  pull_request_target:\n    types: [opened, synchronize, reopened, ready_for_review]\n' +
+      '  issue_comment:\n    types: [created]\n\n'));
+    assert.ok(workflow.includes("if: github.event_name != 'issue_comment' || github.event.issue.pull_request"));
+    assert.match(workflow, /^permissions:\n  contents: read\n  pull-requests: write\n  statuses: write\n\n/m);
+    assert.doesNotMatch(workflow, /^ +permissions:|\brun:|actions\/checkout/m);
+    assert.deepStrictEqual([...workflow.matchAll(/\buses: (.+)/g)].map(match => match[1]), [
+      'anthropics/claude-code-action/agent-approval-check@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298'
+    ]);
+  }
   assert.ok(customWF.includes('name: custom-agent-gate'));
   assert.ok(customWF.includes('required_approvals: 2'));
   assert.ok(customWF.includes('agent_logins: my-bot[bot]'));

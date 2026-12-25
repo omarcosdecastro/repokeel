@@ -106,6 +106,8 @@ The [workflow security review example](../examples/workflows/repokeel-security-r
 
 The workflow runs a version of the auditor pinned to a full commit in the RepoKeel repository. The auditor does not execute scripts from the proposed change. It returns three numeric outputs: `introduced`, `persisting` and `removed`. Inspect the private Git diff to locate the changes. Keep report mode while evaluating a project's existing configuration. Set `strict: 'true'` to fail on newly observed findings. Missing commits, unsupported input and incomplete reads fail the step in either mode.
 
+For [Claude Code Action input checks](security-reports.md#review-a-claude-code-action-step), pin `repokeel/security-review` to a reviewed RepoKeel commit that contains those rules. The example’s older pin predates them. RepoKeel reads workflow settings without invoking Claude or posting PR comments.
+
 Check the [native rule coverage](security-reports.md#compare-committed-workflow-configurations) before making this job a required check. GitHub only provides a test merge commit where it can prepare one. Follow your repository's rules for conflicted pull requests.
 
 ## Post-quantum inventory

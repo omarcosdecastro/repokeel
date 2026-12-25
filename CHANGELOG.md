@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `security review` and the workflow review Action now flag five [Claude Code Action settings](docs/security-reports.md#review-a-claude-code-action-step) that can widen access or expose tool output. New findings count in strict mode even when the total stays the same.
+- The optional agent approval template now pins the approval check to the commit for v1.0.298. The approval code and permissions are unchanged.
+
 ## 0.16.2
 
 - `codemap build` uses the root package name or `Repository` for the page title and embedded project label. Rebuild existing maps to remove checkout folder names.
