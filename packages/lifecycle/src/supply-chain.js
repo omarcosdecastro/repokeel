@@ -21,7 +21,7 @@ export function actionPinKind(ref) {
 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'vendor', 'dist', 'build', '.repokeel', 'coverage', '.venv', 'venv', '__pycache__']);
-const TEXT_EXT = /\.(md|markdown|mdx|sh|bash|zsh|ps1|ya?ml|txt|mk)$/i;
+const TEXT_EXT = /\.(md|markdown|mdx|sh|bash|zsh|psm?1|ya?ml|txt|mk)$/i;
 const TEXT_NAMES = new Set(['Makefile', 'Dockerfile', 'Justfile', 'install', 'setup']);
 const MAX_FILES = 3000;
 const MAX_BYTES = 1024 * 1024;
@@ -94,13 +94,13 @@ export function scanText(rel, text) {
         }
       }
     }
-    if (/\b(curl|wget|iwr|Invoke-WebRequest)\b[^|\n]*\bhttps?:\/\/[^|\n]*\|\s*(sudo\s+)?((ba|z|k)?sh|iex|Invoke-Expression)\b/i.test(line)) {
+    if (/\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b[^|\n]*\bhttps?:\/\/[^|\n]*\|\s*(sudo\s+)?((ba|z|k)?sh|iex|Invoke-Expression)\b/i.test(line)) {
       out.push(finding('SC_PIPE_TO_SHELL', 'warning', 'Download piped into a shell',
         'A script runs straight from the network, unseen and unpinned.',
         'Tell readers to download the script, read it, check a checksum, then run it; or use a package manager.', rel, n));
     }
     for (const m of line.matchAll(/https:\/\/raw\.githubusercontent\.com\/[^/\s]+\/[^/\s]+\/([^/\s)"'`]+)\//g)) {
-      if (!SHA40.test(m[1]) && /\b(curl|wget|source|bash|sh|import|fetch|uses|script)\b|\.(sh|ps1|py|js)\b/i.test(line)) {
+      if (!SHA40.test(m[1]) && /\b(curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|source|bash|sh|import|fetch|uses|script)\b|\.(sh|psm?1|py|js)\b/i.test(line)) {
         out.push(finding('SC_REMOTE_REF_MUTABLE', 'warning', 'Remote code fetched from a movable ref',
           `raw.githubusercontent.com/.../${m[1]}/ can change after you review it.`,
           'Replace the branch or tag with the full commit SHA you reviewed.', rel, n));
