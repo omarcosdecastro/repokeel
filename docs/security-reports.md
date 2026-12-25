@@ -56,9 +56,35 @@ head=$(git -C "$project" rev-parse --verify 'HEAD^{commit}')
 node bin/security-review.mjs --path "$project" --base "$base" --head "$head" --json
 ```
 
-The checker reads the Git objects for those revisions. It identifies remote actions referenced by a mutable tag or container image and explicit broad write permissions on workflows or jobs. Remote references are compared as written. A commit pin records immutability, while a separate review establishes whether you trust the pinned code. The checker compares findings within each file and counts newly observed, persisting and no-longer-observed records. The output identifies both revisions. Use the Git diff between them to inspect the source privately.
+RepoKeel reads Git objects without running the proposed changes. It flags remote actions and container images with mutable references, plus explicit `write-all` permissions on workflows or jobs. It compares remote references as written. Inspect the private Git diff to locate a finding.
 
-With `--strict`, newly observed findings exit with code 1. An unusable or incomplete comparison exits with code 2. The comparison reads supported literal block mappings in root workflow files under `.github/workflows/` and in `action.yml` or `action.yaml` manifests. A `compared` result describes the recognized bindings. Use a workflow validator to check overall YAML syntax and the GitHub Actions schema. Unsupported bindings, unavailable Git objects, and reads beyond the limits produce an incomplete result. Use a Git checkout with its own object store. Linked worktrees and object alternates are unsupported. Each commit can contain up to 256 selected manifests. Each manifest can be up to 256 KiB, with a combined limit of 4 MiB across the two snapshots. They do not execute project code or establish whether an application vulnerability is exploitable. [GitHub Actions integration](github-audit.md#review-security-changes-in-pull-requests) · [GitHub guidance on secure use](https://docs.github.com/en/actions/reference/security/secure-use)
+### Review a Claude Code Action step
+
+A PR can keep the same pinned Action and still change who can trigger it or what appears in logs. RepoKeel checks these literal `with` inputs on steps that use `anthropics/claude-code-action@…`. It runs offline without a model or an API key.
+
+| CLI rule | Setting | What to review |
+| --- | --- | --- |
+| `CLAUDE_ALL_BOTS` | `allowed_bots: '*'` | Limit triggers to bots you trust. |
+| `CLAUDE_ALL_NON_WRITERS` | `allowed_non_write_users: '*'` | With an explicit GitHub token, this can skip the write-access check. Remove the wildcard. |
+| `CLAUDE_FORK_PRS` | `allow_fork_prs: true` | Check whether fork contributions need this workflow and which credentials the event provides. |
+| `CLAUDE_UNRESTRICTED_PRS` | `restrict_untrusted_prs: false` | Keep the default command restrictions for contributors without write access. |
+| `CLAUDE_FULL_OUTPUT` | `show_full_output: true` | Full logs can contain sensitive tool output. Leave this off for routine reviews. |
+
+For example, removing full output and allowing all bots in the same job yields one removed finding and one introduced finding. The total stays the same. Strict mode still fails.
+
+The CLI reports counts for each observed setting. It compares occurrences by file, job and rule. Composite actions use the file and rule. The GitHub Action returns only totals. Neither output includes prompt text or input values.
+
+These checks describe configuration. They cannot determine who actually invoked Claude, which permissions took effect or whether runner debugging enabled extra logging. They exclude other actions and subpaths such as `agent-approval-check`. Compare your pinned version with [Anthropic’s input definitions](https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/action.yml) and [security guidance](https://github.com/anthropics/claude-code-action/blob/bbf0250c9672175517039bce8e01e0ec1dfc7b23/docs/security.md).
+
+### Interpret the result
+
+With `--strict`, newly observed findings exit with code 1. Invalid input or an incomplete comparison exits with code 2. For example, an expression in a tracked Claude input needs manual review. The reader does not evaluate it.
+
+The comparison supports literal block mappings in workflow files directly under `.github/workflows/` and in `action.yml` or `action.yaml` manifests. Use a workflow validator to check YAML syntax and the GitHub Actions schema. A `compared` result covers recognized bindings only.
+
+Use a Git checkout with its own object store. Linked worktrees and object alternates are unsupported. Each commit can contain up to 256 selected manifests. Each manifest can be up to 256 KiB, with a combined limit of 4 MiB across both snapshots. Unsupported bindings, unavailable objects and reads beyond these limits produce an incomplete result.
+
+[GitHub Actions integration](github-audit.md#review-security-changes-in-pull-requests) · [GitHub guidance on secure use](https://docs.github.com/en/actions/reference/security/secure-use)
 
 Rivetmark compares a saved baseline with a later observation. RepoKeel applies that design principle to two committed revisions, using its own rules and output format. [Rivetmark baseline implementation](https://github.com/omarcosdecastro/rivetmark/blob/d7fe33fca5ce372020f3289d96e55ef6acf341a0/rivetmark/baseline.py)
 

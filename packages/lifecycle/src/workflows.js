@@ -164,7 +164,7 @@ jobs:
     if: github.event_name != 'issue_comment' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     steps:
-      - uses: anthropics/claude-code-action/agent-approval-check@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1.0.290
+      - uses: anthropics/claude-code-action/agent-approval-check@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
         with:
           required_approvals: ${requiredApprovals}
           agent_emails: ${emails}

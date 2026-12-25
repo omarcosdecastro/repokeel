@@ -182,3 +182,45 @@ test('reads packed SHA-256 commits from a shallow-style store, ignoring target c
   assert.match(human.stdout, /SC_ACTION_UNPINNED: 1 introduced, 0 persisting, 0 no longer observed/);
   assert.doesNotMatch(human.stdout, /private-token|remote\/action/);
 });
+
+test('a pinned Claude step can replace a risky setting without changing the total', t => {
+  const { write, commit, run } = fixture(t);
+  const flow = (last, job = 'review') => [
+    'on: pull_request', 'jobs:', '  ' + job + ':', '    runs-on: ubuntu-latest',
+    '    steps:', '      - uses: anthropics/claude-code-action@' + pinned,
+    '        with:', '          prompt: |', '            private-token',
+    '            allowed_non_write_users: "*"','          allowed_bots: "*"',
+    '          allow_fork_prs: true', '          restrict_untrusted_prs: false', '          ' + last
+  ].join('\n');
+  const empty = commit();
+  write(flowPath, flow('show_full_output: true'));
+  const base = commit();
+  write(flowPath, flow("allowed_non_write_users: '*'"));
+  const head = commit();
+  const added = { ...zero, introduced: 1 };
+  const kept = { ...zero, persisting: 1 };
+  const gone = { ...zero, removed: 1 };
+  for (const binary of [standalone, cli]) {
+    const report = run(empty, base, [], binary);
+    assert.equal(report.status, 0);
+    assert.deepEqual(JSON.parse(report.stdout).totals, { ...zero, introduced: 4 });
+    const diff = run(base, head, ['--strict'], binary);
+    assert.equal(diff.status, 1);
+    assert.doesNotMatch(report.stdout + report.stderr + diff.stdout + diff.stderr, /private-token|claude-code-action/);
+    const { rules, totals } = JSON.parse(diff.stdout);
+    assert.deepEqual(totals, { introduced: 1, persisting: 3, removed: 1 });
+    assert.deepEqual(rules.CLAUDE_ALL_BOTS, kept);
+    assert.deepEqual(rules.CLAUDE_FORK_PRS, kept);
+    assert.deepEqual(rules.CLAUDE_UNRESTRICTED_PRS, kept);
+    assert.deepEqual(rules.CLAUDE_FULL_OUTPUT, gone);
+    assert.deepEqual(rules.CLAUDE_ALL_NON_WRITERS, added);
+    assert.equal(run(head, head, ['--strict'], binary).status, 0);
+  }
+  write(flowPath, flow("allowed_non_write_users: '*'", 'another_job'));
+  assert.deepEqual(JSON.parse(run(head, commit()).stdout).totals, { introduced: 4, persisting: 0, removed: 4 });
+  write(flowPath, flow('show_full_output: ${{ vars.PRIVATE_MARKER }}'));
+  const incomplete = run(head, commit());
+  assert.equal(incomplete.status, 2);
+  assert.deepEqual(JSON.parse(incomplete.stdout), { status: 'incomplete', reason: 'unsupported_yaml' });
+  assert.doesNotMatch(incomplete.stdout + incomplete.stderr, /PRIVATE_MARKER|private-token/);
+});
