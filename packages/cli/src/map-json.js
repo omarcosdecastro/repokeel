@@ -14,12 +14,18 @@ function safePath(path) {
     !SECRET_PATTERNS.some(({ pattern }) => pattern.test(path));
 }
 
+function validTerm(term) {
+  return term.length > 0 && Buffer.byteLength(term) <= 128 && term.trim() === term &&
+    !/[/\\\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(term);
+}
+
 function validArgs({ rawArgs, options, flags, subcommand, positionals }) {
   // The shared parser collapses repeated options. Check the original spellings too.
   const keys = rawArgs.filter(arg => arg.startsWith('-')).map(arg => arg.split('=', 1)[0]);
   return flags.json && !subcommand && !positionals.length && keys.includes('--json') &&
-    keys.length === new Set(keys).size && keys.every(k => ['--json', '--path', '--limit', '--focus'].includes(k)) &&
+    keys.length === new Set(keys).size && keys.every(k => ['--json', '--path', '--limit', '--focus', '--match'].includes(k)) &&
     Object.keys(flags).length === 1 && options.json === undefined &&
+    (options.match === undefined || validTerm(options.match)) &&
     (options.focus === undefined || options.focus === '.' || safePath(options.focus)) &&
     (options.limit === undefined || /^(?:[1-9]\d?|100)$/.test(options.limit));
 }
@@ -51,12 +57,21 @@ function comparePath(a, b) {
   return a.path < b.path ? -1 : a.path > b.path ? 1 : 0;
 }
 
-function report(cwd, focus, limit) {
+function matchRank(path, term) {
+  const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
+  if (name === term) return 4;
+  // A stem match ends exactly where the final extension begins.
+  if (name.startsWith(term)) return name.lastIndexOf('.') === term.length ? 3 : 2;
+  return name.includes(term) ? 1 : 0;
+}
+
+function report(cwd, focus, limit, term) {
   const prefix = focus === '.' ? '' : focus + '/';
   const { commit, tree, excludedRoot } = snapshot(cwd, prefix);
   const files = [];
   const counts = new Map();
   let total = 0;
+  let eligible = 0;
   for (const record of tree.split('\0')) {
     if (!record) continue;
     const path = record.slice(record.indexOf('\t') + 1);
@@ -65,7 +80,10 @@ function report(cwd, focus, limit) {
     if (excludedRoot || !/^100(?:644|755) blob /.test(record) || !safePath(path)) continue;
     const score = scoreFilePath(path);
     if (!score) continue;
-    files.push({ path, score });
+    eligible++;
+    const rank = term === undefined ? 1 : matchRank(path, term);
+    if (!rank) continue;
+    files.push({ path, score, rank });
     const slash = path.indexOf('/', prefix.length);
     if (slash !== -1) {
       const dir = path.slice(0, slash);
@@ -73,24 +91,29 @@ function report(cwd, focus, limit) {
     }
   }
   const directories = Array.from(counts, ([path, count]) => ({ path, count }));
-  files.sort((a, b) => b.score - a.score || comparePath(a, b));
+  files.sort((a, b) => b.rank - a.rank || b.score - a.score || comparePath(a, b));
   directories.sort((a, b) => b.count - a.count || comparePath(a, b));
-  const eligible = files.length;
-  const shown = Math.min(eligible, limit);
+  const shown = Math.min(files.length, limit);
+  const coverage = { total, excluded: total - eligible, eligible, shown, omitted: files.length - shown };
+  if (term !== undefined) coverage.unmatched = eligible - files.length;
   return {
-    commit, focus, coverage: { total, excluded: total - eligible, eligible, shown, omitted: eligible - shown },
-    files: files.slice(0, limit), directories: directories.slice(0, limit),
+    commit, focus, coverage,
+    files: files.slice(0, limit).map(({ path, score }) => ({ path, score })),
+    directories: directories.slice(0, limit),
     omittedDirectories: Math.max(0, directories.length - limit)
   };
 }
 
 export function cmdMapJson(parsed, cwd) {
   if (!validArgs(parsed)) {
-    console.error(JSON.stringify({ error: 'Use map --json [--focus DIR] [--limit 1..100] [--path DIR] once per option, without --write or --out.' }));
+    const error = 'Use map --json [--focus DIR] [--match TERM] [--limit 1..100] [--path DIR] once per option, without --write or --out. ' +
+      'TERM takes 1-128 bytes without slashes, controls or padding.';
+    console.error(JSON.stringify({ error }));
     return 2;
   }
   try {
-    console.log(JSON.stringify(report(cwd, parsed.options.focus ?? '.', Number(parsed.options.limit ?? 7))));
+    const { focus = '.', limit = 7, match } = parsed.options;
+    console.log(JSON.stringify(report(cwd, focus, Number(limit), match?.toLowerCase())));
     return 0;
   } catch {
     console.error(JSON.stringify({ error: 'Cannot list this directory in local Git HEAD within the map limits.' }));

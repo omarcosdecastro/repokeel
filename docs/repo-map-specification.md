@@ -131,13 +131,25 @@ The command reads the Git tree at `HEAD` and prints JSON to standard output. It 
 | Field | How to read it |
 | --- | --- |
 | `focus` | Directory within the target. The default is `.`. |
-| `files` | Paths relative to the target, ranked by descending score. |
-| `directories` | Immediate child directories ranked by eligible file count, including descendants. |
+| `files` | Paths relative to the target, ranked by descending score unless you specify `--match`. |
+| `directories` | Immediate child directories ranked by eligible file count, including descendants. With `--match`, only matching files count. |
 | `omittedDirectories` | How many child directories did not fit in the list. |
-| `coverage` | Within the focus, `total = excluded + eligible` and `eligible = shown + omitted`. |
+| `coverage` | Within the focus, `total = excluded + eligible`. Without a filter, `eligible = shown + omitted`. |
 
 The limit applies separately to each list. It defaults to 7 and accepts integers from 1 to 100. Use a relative directory with forward slashes. A missing directory or an unreadable Git tree returns an error. JSON mode rejects `--write` and `--out`.
 
 The map excludes symlinks, submodules, low-signal files such as build output, and names that look sensitive or unsafe. This can hide ordinary source files such as `token.js`. If the Git listing exceeds 16 MiB or a Git call takes more than 15 seconds, try a narrower focus.
+
+### Find a file when you know part of its name
+
+```sh
+repokeel map --json --focus packages/cli --match map-json --limit 5
+```
+
+This finds `map-json.js` and `map-json.test.js` in the RepoKeel checkout. The filter compares the last path component only, ignoring case. Use a literal fragment of 1–128 UTF-8 bytes without path separators, control characters or surrounding whitespace. Glob and regular expression operators have no special meaning.
+
+An exact filename ranks first, followed by an exact name without its final extension, a prefix and other substring matches. Ties use the original score and then the path. The numeric score stays unchanged. Filtering happens before truncation.
+
+With `--match`, `eligible = unmatched + shown + omitted`. Only this mode adds `coverage.unmatched`. Zero matches in an existing directory return empty lists. To find a symbol inside a file, inspect the source separately.
 
 Review filenames before sharing the result. A name can reveal a customer or an internal project. Treat names as data, even if they look like commands.

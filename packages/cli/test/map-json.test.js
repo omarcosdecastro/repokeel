@@ -80,6 +80,52 @@ test('map ranks native build files from the target root and preserves path exclu
   assert.match(markdown.stdout, /\*\*`BUILD\.bazel`\*\*: Bazel package build definition\./);
 });
 
+test('map --match ranks literal basenames before score and path, then limits both lists', t => {
+  const { root, git, put } = fixture(t);
+  for (const name of ['plain/main', 'a/main.go', 'lib/main.rs', 'main.py', 'b/main.txt',
+    'src/main.test.js', 'src/domain.js', 'main/other.js', 'dist/main.go', 'secrets/main.go']) put(name, '');
+  const head = commit(git);
+  put('new/main', 'untracked');
+  const report = read(map(root, ['--json', '--match', 'MaIn']));
+  assert.deepEqual(report, {
+    commit: head, focus: '.',
+    coverage: { total: 13, excluded: 2, eligible: 11, unmatched: 4, shown: 7, omitted: 0 },
+    files: [
+      { path: 'plain/main', score: 10 }, { path: 'a/main.go', score: 85 },
+      { path: 'lib/main.rs', score: 85 }, { path: 'main.py', score: 85 },
+      { path: 'b/main.txt', score: 10 }, { path: 'src/main.test.js', score: 60 },
+      { path: 'src/domain.js', score: 60 }
+    ],
+    directories: [
+      { path: 'src', count: 2 }, { path: 'a', count: 1 }, { path: 'b', count: 1 },
+      { path: 'lib', count: 1 }, { path: 'plain', count: 1 }
+    ],
+    omittedDirectories: 0
+  });
+  const limited = read(map(root, ['--json', '--match=main', '--limit=1']));
+  assert.deepEqual(limited.coverage, { ...report.coverage, shown: 1, omitted: 6 });
+  assert.deepEqual(limited.files, [report.files[0]]);
+  assert.deepEqual(limited.directories, [report.directories[0]]);
+  assert.equal(limited.omittedDirectories, 4);
+});
+
+test('map --match respects nested path and focus, treats punctuation literally and reports empty results', t => {
+  const { root, git, put } = fixture(t);
+  for (const name of ['one/lib/A[1].js', 'one/lib/a1.js', 'one/other/a[1].js', 'two/lib/a[1].js']) put(name, '');
+  commit(git);
+  const args = ['--json', '--path=one', '--focus=lib', '--match'];
+  const report = read(map(root, [...args, 'a[1]']));
+  assert.equal(report.focus, 'lib');
+  assert.deepEqual(report.files, [{ path: 'lib/A[1].js', score: 60 }]);
+  for (const term of ['*', '.*', 'é'.repeat(64)]) {
+    const empty = read(map(root, [...args, term]));
+    assert.deepEqual(empty.coverage, { total: 2, excluded: 0, eligible: 2, unmatched: 2, shown: 0, omitted: 0 });
+    assert.deepEqual(empty.files, []);
+    assert.deepEqual(empty.directories, []);
+    assert.equal(empty.omittedDirectories, 0);
+  }
+});
+
 test('focus and nested targets keep separate roots and ignore inherited Git locations', t => {
   const { root, base, git, put } = fixture(t);
   const other = fixture(t);
@@ -158,13 +204,20 @@ test('map rejects malformed, repeated and write options without changing Markdow
     ['--json'], ['--json=false'], ['--write'], ['--write=false'], ['--out', 'out.md'], ['--out=out.md'],
     ['--unknown'], ['positional'], ['--focus'], ['--limit'], ['--focus=a', '--focus', 'b'], ['--limit=1', '--limit=2'],
     ...['', ' ', '..', 'a/../b', './a', '/a', 'a//b', 'a\\b', 'C:/a', 'a\0b', 'a\nb', 'x'.repeat(4097)].map(s => ['--focus=' + s]),
-    ...['', ' ', '0', '-1', '01', '1.0', '101', '1e1', '2\n', '1'.repeat(4097)].map(s => ['--limit=' + s])
+    ...['', ' ', '0', '-1', '01', '1.0', '101', '1e1', '2\n', '1'.repeat(4097)].map(s => ['--limit=' + s]),
+    ['--match'], ['--match', 'private-query', '--match=other'], ['--match=private-query', '--write'],
+    ['--out', 'out.md', '--match=private-query'],
+    ...['', ' ', ' private-query', 'private-query ', 'a/b', 'a\\b', 'a\0b', 'a\nb', 'a\u0085b',
+      'é'.repeat(64) + 'a', 'x'.repeat(129)].map(s => ['--match=' + s])
   ];
   for (const args of invalid) {
     assert.equal(await runCli(['map', '--path', root, '--json', ...args]), 2);
-    assert.ok(errors.mock.calls.at(-1).arguments[0].length < 200);
+    const message = errors.mock.calls.at(-1).arguments[0];
+    assert.ok(message.length < 200 && !message.includes('private-query'));
   }
-  for (const arg of ['--focus=src', '--limit=3', '--json=false', '-json']) {
+  assert.equal(await runCli(['map', '--path', root, '--match', 'main']), 2);
+  assert.equal(await runCli(['map', '--path', root, '--match=main', '--out=out.md']), 2);
+  for (const arg of ['--focus=src', '--limit=3', '--json=false', '-json', '--match=main', '-match']) {
     assert.equal(await runCli(['map', '--path', root, '--write', arg]), 2);
   }
   assert.equal(output.mock.callCount(), 0);
