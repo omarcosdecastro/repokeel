@@ -57,7 +57,27 @@ test('coverage accepts confirmed zero findings across runs and a no-input receip
   const human = invoke(undefined, []);
   assert.equal(human.status, 0, human.stderr);
   assert.match(human.stdout, /scanner-a: ran \(confirmed-invocations\)/);
-  assert.doesNotMatch(human.stdout, /report assignments/);
+  assert.match(human.stdout, /Coverage checks execution evidence only\. Review any findings privately\. Complete coverage does not approve a release\./);
+  assert.doesNotMatch(human.stdout, /report assignments|Never assume a clean scan/);
+
+  const finding = { level: 'error', message: { text: 'PRIVATE_FIXTURE_RESULT::' } };
+  report('PRIVATE_FIXTURE_PASS.sarif', [run(driver, [successful], [finding]), run()]);
+  for (const [args, expected] of [[[], human], [['--json'], res]]) {
+    const actual = invoke(undefined, args);
+    assert.equal(actual.status, expected.status);
+    assert.equal(actual.stdout, expected.stdout);
+    assert.equal(actual.stderr, expected.stderr);
+  }
+});
+
+test('coverage explains missing invocation evidence once per partial plan', () => {
+  const { tool, results } = run();
+  report('partial.sarif', [{ tool, results }]);
+  plan([source('scanner-a', 'partial.sarif'), source('scanner-b', 'partial.sarif')]);
+  const human = invoke(undefined, []);
+  assert.equal(human.status, 1);
+  assert.match(human.stdout, /scanner-a: incomplete \(partial-report\)/);
+  assert.equal(human.stdout.match(/Check each run for successful invocations and a results array\. Never assume a clean scan\./g)?.length, 1);
 });
 
 test('coverage groups identical report bytes in plan order without changing successful rows', () => {

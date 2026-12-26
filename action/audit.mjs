@@ -54,18 +54,19 @@ async function scannerCoverage(input, workspace) {
   if (contains(workspace, root) || contains(root, workspace) || !fs.statSync(root).isDirectory()) throw new Error();
   setAuditRoot(root);
   const { readCheckedBytes } = await import('../packages/core/src/readme-file.js');
-  const { readScannerCoverage, repeatedReportNotice } = await import('../packages/cli/src/security-coverage.js');
+  const { coverageGuidance, readScannerCoverage, repeatedReportNotice } = await import('../packages/cli/src/security-coverage.js');
   const coverage = readScannerCoverage(root, input, readCheckedBytes);
-  return { ...coverage, notice: repeatedReportNotice(coverage) };
+  return { ...coverage, notice: repeatedReportNotice(coverage), guidance: coverageGuidance(coverage) };
 }
 
-function coverageMarkdown({ status, scanners, notice }) {
+function coverageMarkdown({ status, scanners, notice, guidance }) {
   return [
     '', '## RepoKeel scanner coverage', '',
     `Status: **${status}**`, '',
     '| Scanner | State | Reason |', '| --- | --- | --- |',
     ...scanners.map(({ id, state, reason }) => `| \`${id}\` | ${state} | ${reason} |`), '',
-    ...(notice ? [notice, ''] : [])
+    ...(notice ? [notice, ''] : []),
+    guidance, ''
   ].join('\n');
 }
 

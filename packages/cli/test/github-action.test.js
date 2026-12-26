@@ -269,22 +269,36 @@ test('standalone scanner coverage reports fixed rows and enforces incomplete pla
   const scanner = { id: 'scanner-a', report, driver };
   const noInput = { id: 'scanner-b', status: 'no-input' };
   const plan = scanners => fs.writeFileSync(path.join(evidence, filename), JSON.stringify({ version: 1, scanners }));
-  fs.writeFileSync(path.join(evidence, report), JSON.stringify({ version: '2.1.0', runs: [{
-    tool: { driver: { name: driver, version: 'PRIVATE_FIXTURE_VERSION' } },
-    results: [], invocations: [{ executionSuccessful: true }]
-  }] }));
+  const writeReport = data => fs.writeFileSync(path.join(evidence, report), JSON.stringify({ version: '2.1.0',
+    runs: [{ tool: { driver: { name: driver, version: 'PRIVATE_FIXTURE_VERSION' } }, ...data }]
+  }));
+  const invocations = [{ executionSuccessful: true }];
+  writeReport({ results: [], invocations });
   const auditInputs = { INPUT_PATH: fixture, RUNNER_TEMP: runnerTemp };
   const inputs = { ...auditInputs, 'INPUT_SCANNER-COVERAGE': 'evidence/' + filename };
   const normal = run({ ...auditInputs, INPUT_MODE: 'enforce' });
   assert.equal(normal.status, 0, normal.stderr + normal.summary);
-  assert.doesNotMatch(normal.outputs + normal.summary, /scanner.coverage/i);
+  assert.doesNotMatch(normal.outputs + normal.summary, /scanner.coverage|execution evidence/i);
 
   plan([scanner, noInput]);
   const complete = run({ ...inputs, INPUT_MODE: 'enforce' });
   assert.equal(complete.status, 0, complete.stderr + complete.summary);
   assert.equal(complete.outputs, normal.outputs + 'scanner-coverage-status=complete\n');
   assert.match(complete.summary, /\| `scanner-a` \| ran \| confirmed-invocations \|/);
-  assert.doesNotMatch(complete.summary, /report assignments/);
+  assert.match(complete.summary, /Coverage checks execution evidence only\. Review any findings privately\. Complete coverage does not approve a release\./);
+  assert.doesNotMatch(complete.summary, /report assignments|Never assume a clean scan/);
+
+  writeReport({ results: [] });
+  const partial = run({ ...inputs, INPUT_MODE: 'enforce' });
+  assert.equal(partial.status, 1);
+  assert.equal(partial.outputs, normal.outputs + 'scanner-coverage-status=incomplete\n');
+  assert.match(partial.summary, /\| `scanner-a` \| incomplete \| partial-report \|/);
+  assert.match(partial.summary, /Check each run for successful invocations and a results array\. Never assume a clean scan\./);
+  assert.doesNotMatch(partial.stdout + partial.stderr + partial.outputs + partial.summary, /PRIVATE_FIXTURE|\.sarif|::|[0-9a-f]{64}/);
+
+  writeReport({ results: [{ level: 'error', message: { text: 'PRIVATE_FIXTURE_RESULT::' } }], invocations });
+  const withFinding = run({ ...inputs, INPUT_MODE: 'enforce' });
+  for (const key of ['status', 'summary', 'outputs', 'stdout', 'stderr']) assert.equal(withFinding[key], complete[key]);
 
   plan([scanner, noInput, { ...scanner, id: 'scanner-c' }]);
   const repeated = run({ ...inputs, INPUT_MODE: 'enforce' });

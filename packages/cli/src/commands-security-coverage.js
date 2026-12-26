@@ -2,7 +2,7 @@
 // X/Twitter: @oMarcosdeCastro
 import { parseArgs } from 'node:util';
 import { readCheckedBytes } from '@repokeel/core';
-import { readScannerCoverage, repeatedReportNotice } from './security-coverage.js';
+import { coverageGuidance, readScannerCoverage, repeatedReportNotice } from './security-coverage.js';
 
 export const coverageUsage = 'Usage: repokeel security coverage --file PLAN [--path DIR] [--json]';
 
@@ -34,6 +34,7 @@ export function runScannerCoverage(args) {
     for (const { id, state, reason } of report.scanners) console.log(`${id}: ${state} (${reason})`);
     const notice = repeatedReportNotice(report);
     if (notice) console.log(notice);
+    console.log(coverageGuidance(report));
   }
   return report.status === 'complete' ? 0 : 1;
 }

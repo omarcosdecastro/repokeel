@@ -89,6 +89,12 @@ export function readScannerCoverage(root, file, readCheckedBytes) {
   return coverage;
 }
 
+export function coverageGuidance({ scanners }) {
+  const guidance = 'Coverage checks execution evidence only. Review any findings privately. Complete coverage does not approve a release.';
+  if (!scanners.some(({ reason }) => reason === 'partial-report')) return guidance;
+  return guidance + '\n\nFor partial-report, inspect the report privately. Check each run for successful invocations and a results array. Never assume a clean scan.';
+}
+
 export function repeatedReportNotice({ repeatedReports }) {
   if (!repeatedReports) return '';
   const groups = repeatedReports.map(ids => `(${ids.join(', ')})`).join(', ');
