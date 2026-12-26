@@ -316,7 +316,7 @@ export async function cmdCompare(parsed, targetDir) {
 }
 
 export async function cmdMap(parsed, targetDir) {
-  if (parsed.rawArgs.some(arg => /^--?(?:json|focus|limit)/.test(arg))) return cmdMapJson(parsed, targetDir);
+  if (parsed.rawArgs.some(arg => /^--?(?:json|focus|limit|match)/.test(arg))) return cmdMapJson(parsed, targetDir);
   const evidence = await detectProject(targetDir);
   const repoMapContent = generateRepoMap(evidence);
 

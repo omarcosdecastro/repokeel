@@ -58,7 +58,13 @@ For a large Git checkout, start with the [repo map](repo-map-specification.md#ex
 pnpm --silent repokeel map --path "${REPO:?}" --json
 ```
 
-Choose a directory from the result and repeat with `--focus DIR --limit 5`. Check `coverage.omitted` before you assume the list is complete.
+Choose a directory from the result and repeat with `--focus DIR --limit 5`. If you know part of a filename, add `--match`. For example, this command looks for files such as `router.ts` and `router.test.ts` anywhere under the target.
+
+```sh
+pnpm --silent repokeel map --path "${REPO:?}" --json --match router --limit 5
+```
+
+Check `coverage.omitted` for matches beyond the limit. A filename alone cannot tell you which symbols a file defines.
 
 ## Audit Agent Instructions
 

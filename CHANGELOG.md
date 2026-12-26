@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `map --json --match NAME` finds committed files by part of their filename. Combine it with `--focus` to narrow the search before applying the result limit.
+
 ## 0.18.0
 
 - `map` and `map --json` now prioritize root CMake and Bazel files. Nested build files rank below the README.
