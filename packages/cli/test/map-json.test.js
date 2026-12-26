@@ -58,6 +58,28 @@ test('map --json ranks only HEAD paths, counts immediate directories and bounds 
   assert.equal(fs.existsSync(path.join(root, 'REPO_MAP.md')), false);
 });
 
+test('map ranks native build files from the target root and preserves path exclusions', t => {
+  const { root, git, put } = fixture(t);
+  for (const name of ['BUILD.bazel', 'CMakeLists.txt', 'MODULE.bazel']) put(name, 'unused');
+  for (let i = 0; i < 12; i++) put('lib/' + i + '/BUILD.bazel', '');
+  put('dist/CMakeLists.txt', '');
+  put('secrets/MODULE.bazel', '');
+  commit(git);
+
+  const report = read(map(root, ['--json']));
+  assert.equal(report.coverage.excluded, 2);
+  assert.deepEqual(report.files.slice(0, 5), [
+    { path: 'BUILD.bazel', score: 100 }, { path: 'CMakeLists.txt', score: 100 },
+    { path: 'MODULE.bazel', score: 100 }, { path: 'AGENTS.md', score: 90 },
+    { path: 'README.md', score: 90 }
+  ]);
+  assert.deepEqual(read(map(root, ['--json', '--focus=lib/0'])).files, [{ path: 'lib/0/BUILD.bazel', score: 75 }]);
+  assert.deepEqual(read(map(root, ['--json', '--path=lib/0'])).files, [{ path: 'BUILD.bazel', score: 100 }]);
+  const markdown = map(root);
+  assert.equal(markdown.status, 0, markdown.stderr);
+  assert.match(markdown.stdout, /\*\*`BUILD\.bazel`\*\*: Bazel package build definition\./);
+});
+
 test('focus and nested targets keep separate roots and ignore inherited Git locations', t => {
   const { root, base, git, put } = fixture(t);
   const other = fixture(t);
