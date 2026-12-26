@@ -240,7 +240,7 @@ test('combined validation binds both generations and never republishes while wai
   const result = await publish(opts);
   assert.equal(result.validation, 'pending');
   assert.equal(result.validationAttempts, 4);
-  assert.deepEqual(seen, [{ tag: previous, sha: 'b'.repeat(40), releaseId: 1 },
+  assert.deepEqual(seen, [...Array(3).fill({ tag: previous, sha: 'b'.repeat(40), releaseId: 1 }),
     ...Array(4).fill({ tag, sha, releaseId: 2 })]);
   assert.equal((await publish(opts)).validation, 'pending');
   const verified = await publish({ ...opts, write: false, evidence: () => 42 });
@@ -289,4 +289,55 @@ test('one bounded read loop covers delayed validation and stops on identity erro
   }}), /Cannot verify downstream/);
   assert.equal(waits.length, 2);
   assert.deepEqual(writes, ['git/refs', 'releases']);
+});
+
+test('recheck the previous validation run before each write, including tag recovery', async () => {
+  for (const stage of ['before-tag', 'after-tag', 'existing-tag']) {
+    for (const replacement of [null, 77, 'failed']) {
+      const { opts, writes, tags } = fixture();
+      if (stage === 'existing-tag') tags[tag] = sha;
+      let changed = false;
+      opts.checks = () => { changed = stage !== 'after-tag'; return [1, 2, 3]; };
+      opts.evidence = target => {
+        if (target.tag !== previous || (!changed && !writes.length)) return 42;
+        if (replacement === 'failed') throw new Error('PRIVATE');
+        return replacement;
+      };
+      await assert.rejects(publish(opts), /validation is pending|Cannot verify downstream|validation run changed/);
+      assert.deepEqual(writes, stage === 'after-tag' ? ['git/refs'] : []);
+      assert.equal(tags[tag], stage === 'before-tag' ? undefined : sha);
+      // A retry uses the same tag, and the false start never published a release.
+      await publish({ ...opts, evidence: () => 77 });
+      assert.deepEqual(writes, stage === 'existing-tag' ? ['releases'] : ['git/refs', 'releases']);
+    }
+  }
+});
+
+test('a lost write response reconciles remote state on restart without repeating a mutation', async () => {
+  for (const interrupted of ['git/refs', 'releases']) {
+    for (const drift of [false, true]) {
+      const { opts, hub, writes, tags } = fixture();
+      const api = hub.api;
+      opts.listed = async () => true;
+      hub.api = (path, ...args) => {
+        const result = api(path, ...args);
+        if (path === interrupted) throw new Error('Simulated lost response');
+        return result;
+      };
+      await assert.rejects(publish(opts), /Simulated lost response/);
+      const committed = interrupted === 'git/refs' ? ['git/refs'] : ['git/refs', 'releases'];
+      assert.deepEqual(writes, committed);
+      hub.api = api;
+      if (drift) {
+        tags[tag] = 'd'.repeat(40);
+        await assert.rejects(publish(opts), /Tag conflict/);
+        assert.deepEqual(writes, committed);
+      } else {
+        const resumed = await publish(opts);
+        assert.equal(resumed.validation, 'verified');
+        assert.equal(resumed.sha, sha);
+        assert.deepEqual(writes, ['git/refs', 'releases']);
+      }
+    }
+  }
 });

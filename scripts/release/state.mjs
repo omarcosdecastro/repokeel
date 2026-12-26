@@ -118,6 +118,7 @@ export function releaseEvidence(tag, sha, releaseId, evidence) {
 export function requirePreviousEvidence(latest, evidence) {
   const proof = releaseEvidence(latest.tag_name, latest.target_commitish, latest.id, evidence);
   requireState(proof.validation !== 'pending', 'Previous release validation is pending.');
+  return proof.validationRun;
 }
 
 // No retries may move a tag, republish a different commit or silently promote an older release.
@@ -128,13 +129,14 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
   const latest = hub.latest();
   const previousTarget = latest.target_commitish;
   let releaseId = latest.id;
+  let previousRun;
   const existing = hub.tag(tag);
   requireState(!existing || existing === sha, 'Tag conflict. Published tags are immutable.');
   if (latest.tag_name !== tag) {
     validPrevious(previous, hub.tag(previous), latest);
     requireState(await listed(previous), 'Previous Marketplace publication is incomplete.');
     requireState(write === true, 'Release not published.');
-    requirePreviousEvidence(latest, evidence);
+    previousRun = requirePreviousEvidence(latest, evidence);
     const prs = hub.api('commits/' + sha + '/pulls');
     requireState(prs.some(p => p.merged_at && p.merge_commit_sha === sha && p.base.ref === 'main' &&
       p.head.repo?.full_name === repo && p.head.ref === slot(previous)), 'Expected the merged release PR on main.');
@@ -144,6 +146,9 @@ export async function publish({ hub, tag, sha, previous, checks, listed, write, 
     runs.every(n => Number.isSafeInteger(n) && n > 0), 'Incomplete workflow proof.');
   if (latest.tag_name !== tag) {
     function beforeWrite(expectedTag) {
+      // The checks and the tag write can outlive a downstream rerun.
+      requireState(requirePreviousEvidence(latest, evidence) === previousRun,
+        'Previous validation run changed. Verify again before publishing.');
       noOverlap(hub.pulls());
       const prior = hub.latest();
       validPrevious(previous, hub.tag(previous), prior);

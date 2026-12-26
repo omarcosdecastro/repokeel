@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The release verifier now requires both downstream checks for v0.18.0 and later. It rejects receipts from different runs and rechecks the preceding release before each publication write.
+
 ## 0.18.0
 
 - `map` and `map --json` now prioritize root CMake and Bazel files. Nested build files rank below the README.
