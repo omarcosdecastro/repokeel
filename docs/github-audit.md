@@ -90,6 +90,8 @@ Have a trusted step record scanner outcomes and write the plan. A workflow can u
 
 The Action adds a scanner coverage table to the job summary and exposes `scanner-coverage-status` as `complete` or `incomplete`. Incomplete coverage fails the step in `enforce` mode. An invalid plan fails either mode. The table shows public scanner IDs and fixed state and reason codes. Raw reports stay in runner temp.
 
+A passing coverage step can include reports with findings. Keep your scanner’s findings check enabled separately. [Review incomplete reports privately](security-reports.md#can-a-complete-scan-still-have-findings).
+
 When multiple `ran` rows have byte-identical reports, the job summary groups their public scanner IDs. Check the plan for accidental reuse. Independent scans can produce identical reports. The notice leaves `scanner-coverage-status` and enforcement unchanged.
 
 ## Operate it on GitHub

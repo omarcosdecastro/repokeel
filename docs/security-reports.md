@@ -292,6 +292,14 @@ If two or more `ran` rows have byte-identical reports, the CLI lists their publi
 
 Check that each scanner ID points to the intended report. Independent scans can produce identical reports, especially with empty result lists. The notice leaves coverage status and exit codes unchanged. Each read still counts toward the 16 MiB limit.
 
+### Can a complete scan still have findings?
+
+Yes. A scanner can report a finding and finish successfully. For example, [Semgrep scan](https://docs.semgrep.dev/customize-semgrep-ce) exits 0 by default in that case. RepoKeel can show `ran` and `complete` for both an empty list and a list with findings. Apply your findings policy separately before approving a release.
+
+If a scanner shows `partial-report`, [summarize the report privately](#read-the-report). Check each run for invocation evidence and a results list. Review notifications and any conversion failures. If the exporter omits execution details, keep coverage incomplete. Never add a success flag by hand or mark the scanner `no-input` to clear the check.
+
+Keep runtime monitoring separate. A quiet period in Wazuh or Falco cannot confirm that a scanner checked a particular commit.
+
 ## Report a concern about RepoKeel
 
 Use the reporting route in the [security policy](../SECURITY.md). Keep the affected version, observed behavior and evidence together. Remove credentials and unrelated personal information before sending a report. [GitHub private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) · [OpenSSF maintainer guide](https://oss-vulnerability-guide.openssf.org/maintainer-guide.html)

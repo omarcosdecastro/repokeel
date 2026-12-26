@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `share check` now flags PowerShell downloads piped to expression evaluation through `irm` or `Invoke-RestMethod`. It also scans `.psm1` modules and checks PowerShell downloads from movable GitHub refs.
+- `security coverage` and the GitHub Action summary now explain why a complete scan can still have findings and what to check for `partial-report`. JSON, Action outputs and exit codes stay the same.
 
 ## 0.17.0
 
