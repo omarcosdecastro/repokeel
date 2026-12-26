@@ -38,6 +38,20 @@ test('packages/core: scoreFilePath prioritizes manifests, entrypoints, and confi
   assert.strictEqual(scoreFilePath('assets/banner.png'), 0); // noise
 });
 
+test('packages/core: CMake and Bazel descriptors use exact normalized names and respect noise', () => {
+  for (const name of ['CMakeLists.txt', 'MODULE.bazel', 'BUILD.bazel']) {
+    assert.strictEqual(scoreFilePath(name), 100);
+    assert.strictEqual(scoreFilePath('packages/lib/' + name), 75);
+    assert.strictEqual(scoreFilePath('src\\' + name.toUpperCase()), 75);
+    assert.strictEqual(scoreFilePath('app/build/' + name), 0);
+    assert.strictEqual(scoreFilePath('old-' + name), 10);
+    assert.strictEqual(scoreFilePath(name + '.bak'), 10);
+  }
+  assert.strictEqual(scoreFilePath('MODULE.bazel.lock'), 0);
+  assert.strictEqual(scoreFilePath('BUILD'), 0); // Existing build directory noise rule.
+  assert.strictEqual(scoreFilePath('rules.bazel'), 10);
+});
+
 test('packages/core: pickHighSignalFiles selects top files sorted by significance', () => {
   const paths = [
     'assets/hero.png',

@@ -7,7 +7,7 @@
  */
 
 import path from 'node:path';
-import { pickHighSignalFiles } from './signal-scorer.js';
+import { nativeBuildRole, pickHighSignalFiles } from './signal-scorer.js';
 import { detectTechStack } from './stack-detector.js';
 
 const WORKSPACE_CONFIGS = ['pnpm-workspace.yaml', 'lerna.json', 'nx.json', 'turbo.json'];
@@ -35,6 +35,8 @@ function inDirectory(file, directory) {
 
 function fileRole(file) {
   const basename = path.posix.basename(file.toLowerCase());
+  const buildRole = nativeBuildRole(basename);
+  if (buildRole) return buildRole;
   if (basename === 'package.json') return 'Node.js package manifest.';
   if (basename === 'pnpm-workspace.yaml') return 'pnpm workspace configuration.';
   if (basename === 'pyproject.toml') return 'Python project configuration.';
@@ -79,8 +81,12 @@ export function generateRepoMap(evidence, options = {}) {
 
   const pathList = [...inventory];
   const directories = new Set([...topDirs, ...packageDirs]);
-  const topFiles = pickHighSignalFiles(pathList.filter(file => !directories.has(file)), 7);
-  const workspaceConfigs = WORKSPACE_CONFIGS.filter(file => inventory.has(file));
+  const files = pathList.filter(file => !directories.has(file));
+  const topFiles = pickHighSignalFiles(files, 7);
+  const workspaceConfigs = [
+    ...WORKSPACE_CONFIGS.filter(file => inventory.has(file)),
+    ...files.filter(file => nativeBuildRole(file))
+  ];
   const hasDirectory = dir => directories.has(dir) || pathList.some(file => file.startsWith(dir + '/'));
   const sourceDirs = SOURCE_DIRS.filter(hasDirectory);
   const readmeFile = readme ?? pathList.find(file => /^readme(?:\.md|\.markdown)?$/i.test(file));

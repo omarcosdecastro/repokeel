@@ -49,6 +49,23 @@ test('packages/core: generateRepoMap produces canonical sections from known path
   assert.doesNotMatch(map, /node_modules\/vendor\/index\.js|^.*\*\*`ci\.yml`/m);
 });
 
+test('packages/core: Markdown describes build files and keeps the README above nested packages', () => {
+  const map = generateRepoMap({
+    structure: { rootFiles: ['CMakeLists.txt', 'MODULE.bazel', 'README.md'] }
+  }, {
+    allPaths: [
+      ...Array.from({ length: 12 }, (_, i) => 'lib/' + i + '/BUILD.bazel'),
+      'dist/BUILD.bazel', '../MODULE.bazel'
+    ]
+  });
+  const start = map.split('## Main Flow')[0];
+  assert.match(start, /\*\*`CMakeLists\.txt`\*\*: CMake build configuration\./);
+  assert.match(start, /\*\*`MODULE\.bazel`\*\*: Bazel module definition\./);
+  assert.match(start, /\*\*`README\.md`\*\*: Repository documentation\./);
+  assert.match(start, /\*\*`lib\/0\/BUILD\.bazel`\*\*: Bazel package build definition\./);
+  assert.doesNotMatch(map, /dist\/BUILD|\.\.\/MODULE|No project manifest or workspace configuration/);
+});
+
 test('packages/core: generateRepoMap marks sparse evidence without inventing files', () => {
   const evidence = {
     name: 'sparse-repo',

@@ -58,13 +58,22 @@ export function isNoisePath(filePath) {
   return false;
 }
 
+/** Return the static role of a CMake or Bazel file by basename. */
+export function nativeBuildRole(basename) {
+  switch (basename.toLowerCase()) {
+    case 'cmakelists.txt': return 'CMake build configuration.';
+    case 'module.bazel': return 'Bazel module definition.';
+    case 'build.bazel': return 'Bazel package build definition.';
+  }
+}
+
 /**
  * Scores a file path by empirical architectural importance (0 to 100).
- * Manifests & Schemas: 100
+ * Manifests, Schemas & Root Build Files: 100
  * Documentation Roots: 90
  * Primary Entrypoints: 85
  * Servers & Applications: 80
- * Orchestration & CI: 75
+ * Orchestration, CI & Nested Build Files: 75
  * Tooling & Configs: 70
  * Core Source Modules: 60
  * Tests: 40
@@ -79,6 +88,9 @@ export function scoreFilePath(filePath) {
 
   const p = filePath.toLowerCase().replace(/\\/g, '/');
   const basename = p.split('/').pop() || '';
+
+  // Large native workspaces can have a build file in every package.
+  if (nativeBuildRole(basename)) return p === basename ? 100 : 75;
 
   // 1. Primary Manifests (Score: 100)
   if (

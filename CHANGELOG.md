@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `map` and `map --json` now prioritize root CMake and Bazel files. Nested build files rank below the README.
 - `share check` now flags PowerShell downloads piped to expression evaluation through `irm` or `Invoke-RestMethod`. It also scans `.psm1` modules and checks PowerShell downloads from movable GitHub refs.
 - `security coverage` and the GitHub Action summary now explain why a complete scan can still have findings and what to check for `partial-report`. JSON, Action outputs and exit codes stay the same.
 

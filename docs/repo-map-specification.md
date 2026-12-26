@@ -90,6 +90,14 @@ The scorer ranks paths from the project detector or the Git tree. The first matc
 | **Automated Tests** | 40 | `test/`, `tests/`, `*.test.js`, `*.spec.ts` |
 | **Noise & Ephemera** | 0 | `dist/`, `node_modules/`, `*.png`, `*.lock`, `*.min.js` |
 
+### Find CMake and Bazel build files
+
+Look for `CMakeLists.txt` to see how CMake configures the project. In a Bazel repository, start with `MODULE.bazel` for module declarations and `BUILD.bazel` for package targets.
+
+These filenames score 100 at the target root and 75 in subdirectories. This keeps nested build files below the README in the reading order. With `map --json`, `--focus` filters paths within the target. It leaves their scores unchanged. Use `--path` to select a different root.
+
+RepoKeel ranks filenames without running either build system. Check the build files and CI configuration to see which targets the project uses.
+
 ---
 
 ## 4. CLI Usage
