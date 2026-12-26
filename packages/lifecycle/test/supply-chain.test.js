@@ -53,6 +53,25 @@ test('pipe to shell, mutable raw URLs and unpinned npx', () => {
   assert.deepEqual(ids('README.md', 'The npx installer pulls skills.'), [], 'prose is not a command');
 });
 
+test('PowerShell downloads distinguish execution from saving a pinned file', () => {
+  const raw = 'https://raw.githubusercontent.com/o/r';
+  for (const command of ['IrM', 'Invoke-RestMethod', 'IWR', 'Invoke-WebRequest']) {
+    const pinned = `${command} ${raw}/${SHA}/bootstrap`;
+    assert.deepEqual(ids('setup.ps1', `${pinned} | iEx`), ['SC_PIPE_TO_SHELL']);
+    assert.deepEqual(ids('setup.ps1', `${pinned} -OutFile local.ps1`), []);
+    assert.deepEqual(ids('setup.ps1', `${command} ${raw}/main/bootstrap`), ['SC_REMOTE_REF_MUTABLE']);
+  }
+  assert.deepEqual(ids('README.md', `${raw}/main/module.psm1`), ['SC_REMOTE_REF_MUTABLE']);
+  assert.deepEqual(ids('setup.ps1', 'irm | iex'), []);
+});
+
+test('scanSupplyChain checks PowerShell scripts and modules', () => {
+  const files = ['setup.ps1', 'module.PSM1'];
+  const readText = (rel) => files.includes(rel) ? 'iNvOkE-ReStMeThOd https://example.invalid/setup | Invoke-Expression' : null;
+  const { findings } = scanSupplyChain('.', { files, readText });
+  assert.deepEqual(findings.map(f => [f.id, f.evidencePath]), files.map(file => ['SC_PIPE_TO_SHELL', file]));
+});
+
 test('scanSupplyChain walks files, skips node_modules and symlinks, handles blank input', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'repokeel-supply-'));
   fs.mkdirSync(path.join(dir, '.github/workflows'), { recursive: true });

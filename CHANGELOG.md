@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `share check` now flags PowerShell downloads piped to expression evaluation through `irm` or `Invoke-RestMethod`. It also scans `.psm1` modules and checks PowerShell downloads from movable GitHub refs.
+
 ## 0.17.0
 
 - `security review` and the workflow review Action now flag five [Claude Code Action settings](docs/security-reports.md#review-a-claude-code-action-step) that can widen access or expose tool output. New findings count in strict mode even when the total stays the same.
