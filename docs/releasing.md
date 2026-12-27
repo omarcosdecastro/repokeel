@@ -35,10 +35,21 @@ Run the workflow again with **publish** cleared, or run `node scripts/release/ru
 
 From v0.16.0, check for both `marketplace: verified` and `validation: verified`. The [test repository](https://github.com/omarcosdecastro/repokeel-codeql-validation/actions/workflows/release-coverage.yml) discovers published releases every three hours. To check sooner, run **RepoKeel release coverage** on its `main` branch. The publisher reads public evidence without requesting write access to the test repository.
 
-The test repository runs the scanner and codemap checks against the published commit. The release ID, tag and full commit SHA must match the receipt and the successful workflow jobs. The workflow itself runs on the test repository's commit. `validationRun` identifies that run. An older scanner-only receipt cannot satisfy this check.
+The test workflow runs on the test repository's own commit. It checks out the published RepoKeel SHA separately. Each receipt binds the release ID to that full SHA. `validationRun` identifies the test run.
 
-If the listing is ready and the receipt is pending, the publisher retries after 10, 20 and 40 seconds. Exit 4 means validation is still pending. Check the test run, then use **verify** with publication disabled. Exit 3 takes precedence when the listing also needs attention. A mismatch stops verification. Both preparation and publication of the next version require the previous release's evidence.
+| Stable version | Required GitHub status contexts |
+| --- | --- |
+| v0.16.x and v0.17.x | `repokeel/coverage-codemap/<tag>` |
+| v0.18.0 and later | `repokeel/coverage-codemap/<tag>` and `repokeel/release-contract-v18/<tag>` |
+
+The second receipt covers PowerShell download checks, scanner guidance and native build maps. Both receipts must come from the GitHub Actions bot and point to the same successful run. The verifier checks the extended step and both receipt timestamps against the current attempt. A newer failure blocks verification even if an older attempt passed.
+
+Before writing the tag and again before creating the release, the publisher rechecks the previous release's evidence. If the validation run changes, inspect it and restart the publication check. Keep any matching tag in place.
+
+If the listing is ready and a required receipt is pending, the publisher retries after 10, 20 and 40 seconds. Exit 4 means validation is still pending. Check the test run, then use **verify** with publication disabled. Exit 3 takes precedence when the listing also needs attention. A mismatch stops verification. Both preparation and publication of the next version require the previous release's evidence.
 
 ## Recovery
+
+If a write times out, check the remote tag, release ID and target before retrying. If the release exists at the reviewed SHA, use `verify`. If only the matching tag exists, rerun `publish` from the same merge. Stop on any conflicting target.
 
 If preparation fails, preserve any work you need and start from a clean checkout. Before publication, revert a bad metadata change through review. Never move an existing tag. If main advances during publication or the release is wrong, inspect the published refs and prepare a reviewed correction. Do not publish from an unmerged branch. The workflow cannot prevent direct writes by administrators.

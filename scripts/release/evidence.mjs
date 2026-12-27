@@ -7,24 +7,36 @@ const anchor = 'f61998280ac5f838dad0f4597c2b42035c6c4884';
 const runs = 'https://github.com/' + lab + '/actions/runs/';
 const validId = id => Number.isSafeInteger(id) && id > 0;
 const validSha = sha => typeof sha === 'string' && /^[a-f0-9]{40}$/.test(sha);
+const timestamp = value => typeof value === 'string' ? Date.parse(value) : NaN;
 const successful = item => item?.status === 'completed' && item.conclusion === 'success';
 const trusted = repo => repo?.id === 1479879961 && repo.full_name === lab;
 
-function receipt(read, { tag, sha, releaseId }) {
-  // GitHub returns statuses newest first. Never fall back past a failed replacement.
+function receipt(status, { sha, releaseId }) {
+  const runId = typeof status.target_url === 'string' ? Number(status.target_url.slice(runs.length)) : null;
+  const created = timestamp(status.created_at);
+  requireState(validId(status.id) && status.creator?.id === 41898282 &&
+    status.creator.login === 'github-actions[bot]' && status.creator.type === 'Bot' &&
+    status.description === releaseId + '@' + sha && validId(runId) && status.target_url === runs + runId &&
+    Number.isFinite(created),
+  'Validation receipt identity mismatch.');
+  requireState(['success', 'pending'].includes(status.state), 'Release validation failed.');
+  return { runId, statusId: status.id, created, pending: status.state === 'pending' };
+}
+
+function receipts(read, release, contexts) {
   const pages = read('commits/' + anchor + '/statuses?per_page=100', '--paginate', '--slurp');
   requireState(Array.isArray(pages) && pages.length && pages.every(Array.isArray),
     'Invalid validation status response.');
-  const status = pages.flat().find(item => item?.context === 'repokeel/coverage-codemap/' + tag);
-  if (!status) return null;
-  const id = typeof status.target_url === 'string' ? Number(status.target_url.slice(runs.length)) : null;
-  requireState(validId(status.id) && status.creator?.id === 41898282 &&
-    status.creator.login === 'github-actions[bot]' && status.creator.type === 'Bot' &&
-    status.description === releaseId + '@' + sha && validId(id) && status.target_url === runs + id,
-  'Validation receipt identity mismatch.');
-  if (status.state === 'pending') return null;
-  requireState(status.state === 'success', 'Release validation failed.');
-  return { id, statusId: status.id, created: Date.parse(status.created_at) };
+  // GitHub returns statuses newest first. Validate each latest match before reporting a partial pair.
+  const statuses = pages.flat();
+  const found = contexts.map(context => statuses.find(item => item?.context === context))
+    .filter(Boolean).map(status => receipt(status, release));
+  if (found.length === 2) {
+    requireState(found[0].runId === found[1].runId && found[0].statusId !== found[1].statusId,
+      'Validation receipts do not identify one run with distinct statuses.');
+  }
+  if (found.length !== contexts.length || found.some(item => item.pending)) return null;
+  return found;
 }
 
 function workflow(read, id) {
@@ -40,7 +52,7 @@ function workflow(read, id) {
   return run;
 }
 
-function checkJobs(read, run, { tag, sha, releaseId }, created) {
+function checkJobs(read, run, { tag, sha, releaseId }, proof) {
   const data = read('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
   requireState(Array.isArray(data?.jobs) && data.total_count === data.jobs.length,
     'Incomplete validation job list.');
@@ -68,31 +80,38 @@ function checkJobs(read, run, { tag, sha, releaseId }, created) {
     'Verify enforcement on a clean example', 'Check the release summary and privacy contract',
     'Remove synthetic reports'
   ]) step(probe, name);
-  // The target URL omits the attempt. Bind the receipt to this recording step.
+  if (proof.length === 2) step(probe, 'Verify PowerShell sharing, scanner guidance and native maps');
+  // The target URL omits the attempt. Bind every receipt to this recording step.
   const writer = step(record, 'Run python3 -IB scripts/releases.py record');
-  requireState(probe.id !== record.id && Date.parse(writer.started_at) <= created &&
-    created <= Date.parse(writer.completed_at), 'Validation receipt does not match this attempt.');
+  const start = timestamp(writer.started_at);
+  const end = timestamp(writer.completed_at);
+  requireState(probe.id !== record.id && proof.every(({ created }) => start <= created && created <= end),
+    'Validation receipt does not match this attempt.');
 }
 
 export function verifyEvidence(release, gh) {
-  requireState(typeof release?.tag === 'string' && release.tag.length <= 100 && stable.test(release.tag) &&
+  requireState(typeof release?.tag === 'string' && release.tag.length <= 65 && stable.test(release.tag) &&
     validSha(release.sha) && validId(release.releaseId), 'Invalid release identity.');
+  const [major, minor] = release.tag.slice(1).split('.').map(BigInt);
+  const contexts = ['repokeel/coverage-codemap/' + release.tag];
+  if (major > 0n || minor >= 18n) contexts.push('repokeel/release-contract-v18/' + release.tag);
   function read(path, ...args) {
     try { return JSON.parse(gh('api', 'repos/' + lab + '/' + path, ...args)); }
     catch { throw new Stop('Could not read release validation metadata.'); }
   }
-  const initial = receipt(read, release);
+  const initial = receipts(read, release, contexts);
   if (!initial) return null;
-  const run = workflow(read, initial.id);
+  const run = workflow(read, initial[0].runId);
   if (!run) return null;
-  checkJobs(read, run, release, initial.created);
+  checkJobs(read, run, release, initial);
   const artifacts = read('actions/runs/' + run.id + '/artifacts');
   requireState(artifacts?.total_count === 0 && Array.isArray(artifacts.artifacts) &&
     artifacts.artifacts.length === 0, 'Expected no validation artifacts.');
-  const latest = workflow(read, initial.id);
-  const current = receipt(read, release);
+  const latest = workflow(read, run.id);
+  const current = receipts(read, release, contexts);
   requireState(latest?.run_attempt === run.run_attempt && latest.head_sha === run.head_sha &&
-    current?.statusId === initial.statusId && current.id === initial.id && current.created === initial.created,
+    current?.every((item, i) => item.runId === run.id && item.statusId === initial[i].statusId &&
+      item.created === initial[i].created),
   'Validation evidence changed during verification.');
   return run.id;
 }

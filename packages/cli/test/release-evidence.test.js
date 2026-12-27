@@ -20,9 +20,9 @@ const probeSteps = [
   'Remove synthetic reports'
 ];
 
-function fixture() {
+function fixture(tag = release.tag) {
   const status = {
-    id: 4, state: 'success', context: 'repokeel/coverage-codemap/v0.16.0',
+    id: 4, state: 'success', context: 'repokeel/coverage-codemap/' + tag,
     description: '71@' + release.sha, target_url: 'https://github.com/' + lab + '/' + path,
     creator: { login: 'github-actions[bot]', type: 'Bot', id: 41898282 },
     created_at: '2026-12-24T14:25:53Z'
@@ -32,7 +32,7 @@ function fixture() {
   const run = { ...ok, ...source, id: 42, workflow_id: 464349863, name: 'RepoKeel release coverage',
     path: '.github/workflows/release-coverage.yml', repository, head_repository: { ...repository },
     event: 'schedule', html_url: status.target_url };
-  const prefix = 'validate (v0.16.0, ' + release.sha + ', 71) / ';
+  const prefix = 'validate (' + tag + ', ' + release.sha + ', 71) / ';
   const probe = { ...ok, ...source, id: 8, run_id: 42, name: prefix + 'probe / coverage',
     steps: probeSteps.map(name => ({ ...ok, name })) };
   const record = { ...probe, id: 9, name: prefix + 'record', steps: [
@@ -53,11 +53,21 @@ function fixture() {
     }
     assert.deepEqual(flags, []);
     if (route === base + path) return JSON.stringify(run);
-    if (route === base + path + '/attempts/1/jobs?per_page=100') return JSON.stringify(jobs);
+    if (route === base + path + '/attempts/' + run.run_attempt + '/jobs?per_page=100') return JSON.stringify(jobs);
     if (route === base + path + '/artifacts') return JSON.stringify(artifacts);
     assert.fail('Unexpected read');
   }
-  return { status, run, probe, record, jobs, pages, artifacts, gh, calls };
+  return { target: { ...release, tag }, status, run, probe, record, jobs, pages, artifacts, gh, calls };
+}
+
+function pair(tag = 'v0.18.0') {
+  const f = fixture(tag);
+  const contract = { ...f.status, id: 3, creator: { ...f.status.creator },
+    context: 'repokeel/release-contract-v18/' + tag, created_at: '2026-12-24T14:25:52Z' };
+  const extra = { ...ok, name: 'Verify PowerShell sharing, scanner guidance and native maps' };
+  f.pages.push([contract]);
+  f.probe.steps.push(extra);
+  return { ...f, contract, extra };
 }
 
 test('read only lab metadata, accepting the latest exact status and no artifacts', () => {
@@ -116,8 +126,115 @@ test('reject drift during verification', () => {
   }
 });
 
+test('require both latest exact contexts from v0.18.0, including future major versions', () => {
+  for (const tag of ['v0.16.2', 'v0.17.100']) {
+    const f = fixture(tag);
+    f.pages.push([{ context: 'repokeel/release-contract-v18/' + tag, state: 'failure' }]);
+    assert.equal(verifyEvidence(f.target, f.gh), 42);
+  }
+  for (const tag of ['v0.18.0', 'v0.19.2', 'v0.100.0', 'v1.0.0', 'v12.3.4']) {
+    const f = pair(tag);
+    f.pages[0].unshift({ ...f.contract, context: f.contract.context + '-other', state: 'failure' });
+    f.pages.push([{ ...f.contract, id: 2, state: 'failure' }, { ...f.status, id: 1, state: 'error' }]);
+    assert.equal(verifyEvidence(f.target, f.gh), 42);
+    assert.equal(f.calls.length, 6);
+    f.pages.length = 1;
+    assert.equal(verifyEvidence(f.target, f.gh), null, tag);
+  }
+});
+
+test('a missing or pending receipt keeps the pair pending without falling back', () => {
+  for (const key of ['status', 'contract']) {
+    for (const replace of [
+      item => { item.context += '-other'; },
+      (item, f) => f.pages.unshift([{ ...item, id: 5, state: 'pending' }])
+    ]) {
+      const f = pair();
+      replace(f[key], f);
+      assert.equal(verifyEvidence(f.target, f.gh), null);
+      assert.equal(f.calls.length, 1);
+    }
+  }
+});
+
+test('reject a failed or invalid latest receipt even if its peer is missing or pending', () => {
+  for (const [key, peer] of [['status', 'contract'], ['contract', 'status']]) {
+    for (const change of [
+      item => item.state = 'failure', item => item.state = 'error', item => item.state = 'private',
+      item => item.creator.id++, item => item.creator.type = 'User', item => item.creator.login = 'private',
+      item => item.description = '72@' + release.sha, item => item.description = '71@' + 'b'.repeat(40),
+      item => item.description = '71@' + release.sha.slice(0, 7),
+      item => item.target_url += '/private', item => item.target_url = item.target_url.replace('/42', '/042'),
+      item => item.created_at = 'private', item => item.created_at = [item.created_at], item => item.id = 0
+    ]) {
+      for (const state of ['success', 'pending', 'missing']) {
+        const f = pair();
+        if (state === 'missing') f[peer].context += '-other';
+        else f[peer].state = state;
+        const replacement = { ...f[key], creator: { ...f[key].creator }, id: 5 };
+        change(replacement);
+        f.pages.unshift([replacement]);
+        assert.throws(() => verifyEvidence(f.target, f.gh),
+          e => e instanceof Stop && !e.message.includes('private'), key + ': ' + change);
+        assert.equal(f.calls.length, 1);
+      }
+    }
+  }
+});
+
+test('bind distinct statuses to one canonical run and exactly one successful extended step', () => {
+  for (const change of [
+    f => f.contract.id = f.status.id, f => f.contract.target_url = f.status.target_url.replace('/42', '/43'),
+    f => f.extra.name += ' extra', f => f.extra.conclusion = 'skipped', f => f.extra.status = 'in_progress',
+    f => f.probe.steps.push({ ...f.extra }), f => f.record.steps.push({ ...f.record.steps[0] }),
+    f => f.record.steps[0].started_at = [f.record.steps[0].started_at],
+    f => f.record.steps[0].completed_at = { toString: 'private' },
+    f => f.probe.steps[1].conclusion = 'failure'
+  ]) {
+    const f = pair();
+    change(f);
+    assert.throws(() => verifyEvidence(f.target, f.gh),
+      e => e instanceof Stop && !e.message.includes('Could not read'), String(change));
+  }
+});
+
+test('both receipts must fall within the recording step of the current run attempt', () => {
+  const f = pair();
+  f.run.run_attempt = f.probe.run_attempt = f.record.run_attempt = 2;
+  f.contract.created_at = f.record.steps[0].started_at;
+  f.status.created_at = f.record.steps[0].completed_at;
+  assert.equal(verifyEvidence(f.target, f.gh), 42);
+  for (const item of [f.status, f.contract]) {
+    const original = item.created_at;
+    for (const time of ['2026-12-24T14:25:50Z', '2026-12-24T14:25:55Z']) {
+      item.created_at = time;
+      assert.throws(() => verifyEvidence(f.target, f.gh), Stop);
+    }
+    item.created_at = original;
+  }
+  f.record.run_attempt = 1;
+  assert.throws(() => verifyEvidence(f.target, f.gh), Stop);
+});
+
+test('reread both contexts and reject drift in either receipt', () => {
+  for (const key of ['status', 'contract']) {
+    for (const change of [
+      item => item.id += 10, item => item.created_at = '2026-12-24T14:25:51Z',
+      item => item.context += '-other', item => item.state = 'pending', item => item.state = 'failure'
+    ]) {
+      const f = pair();
+      assert.throws(() => verifyEvidence(f.target, (...args) => {
+        if (f.calls.length === 5) change(f[key]);
+        return f.gh(...args);
+      }), Stop, key + ': ' + change);
+      assert.equal(f.calls.length, 6);
+    }
+  }
+});
+
 test('invalid input and unreadable metadata never echo raw values', () => {
-  for (const tag of ['', 'v0.1', 'v' + '9'.repeat(10000) + '.1.1']) {
+  for (const tag of ['', 'v0.1', 'v0.018.0', 'v0.18.0-rc.1',
+    'v' + '9'.repeat(61) + '.1.1', 'v' + '9'.repeat(10000) + '.1.1']) {
     const f = fixture();
     assert.throws(() => verifyEvidence({ ...release, tag }, f.gh), Stop);
     assert.equal(f.calls.length, 0);
