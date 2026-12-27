@@ -1,15 +1,15 @@
 {
-  "commit": "8f2bb1f7acad162cf1aa7f4177c139b94ebcf32b",
-  "dirty": true,
-  "generated_at": "2026-12-27T01:14:04.036Z",
+  "commit": "37870f689bd2684b86220fd328fdac834c2386c2",
+  "dirty": false,
+  "generated_at": "2026-12-27T02:00:41.545Z",
   "ignored": [
     "docs/codemap"
   ],
   "codemap": {
-    "json_sha256": "e848645f3d807dad52688376805a1f78d56ccd924169e26c969af7fad3ea73e5",
-    "html_sha256": "9bbf5338e872a3b2395467cc4e36ec86328f3ddaa73b515ea444da65db39a03f",
+    "json_sha256": "36cb14c8e673c4613063a600ff4c2fd58fe54cd485f75514bdd318ce018e7356",
+    "html_sha256": "0ed7e1da3a22d3a078fa3c162f7e965f3584228b66ad2cc0e50fc368cbf6214c",
     "node_fingerprints": {
-      "cli": "22526cec3ad395c4dc6c98cfabd156d4fc1bd9524d51fe2f79f1702fe87f1ff7",
+      "cli": "6be227e276afe1106786f2efe1fb2bf1ce49c950c3010d82d6ef7b8e6e1ffe1e",
       "content": "65e655bc5ee7be39dc52e2b12855f8814a55be3301818f3bb465d59a7c048c16",
       "core": "6e970b5dd341c56d07523bfba14097c610c4817ee545d644927590572a34ba8a",
       "governance": "b1169ba578a24681b2c71b0497cc22925f8f22062e29dd22b53cb4a7b3e8be55",

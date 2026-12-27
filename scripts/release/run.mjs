@@ -6,6 +6,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { prepareMetadata, versionAt } from './metadata.mjs';
 import { review } from './review.mjs';
+import { releaseReport } from './report.mjs';
 import { verifyEvidence } from './evidence.mjs';
 import { verifyReleaseMap } from './codemap.mjs';
 import { verifyChecks } from './checks.mjs';
@@ -146,14 +147,11 @@ try {
       if (mode === 'publish') preflight();
       result = await publish({ hub, tag, sha, previous, evidence, checks: s => verifyChecks(s, gh), listed, write: mode === 'publish' });
     }
-    if (result.marketplace === 'pending') {
-      result.editor = 'https://github.com/' + repo + '/releases/edit/' + tag;
-      process.exitCode = 3;
-    } else if (result.validation === 'pending') {
-      process.exitCode = 4;
-    }
   }
-  console.log(JSON.stringify(result));
+  const { json, annotations, exitCode } = releaseReport(result, process.env.GITHUB_ACTIONS);
+  console.log(json);
+  for (const annotation of annotations) console.error(annotation);
+  process.exitCode = exitCode;
 } catch (error) {
   console.error(error instanceof Stop ? error.message : 'Release stopped during ' + phase + '. Check metadata, permissions and workflow results privately.');
   process.exitCode = 1;

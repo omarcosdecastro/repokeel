@@ -46,7 +46,9 @@ The second receipt covers PowerShell download checks, scanner guidance and nativ
 
 Before writing the tag and again before creating the release, the publisher rechecks the previous release's evidence. If the validation run changes, inspect it and restart the publication check. Keep any matching tag in place.
 
-If the listing is ready and a required receipt is pending, the publisher retries after 10, 20 and 40 seconds. Exit 4 means validation is still pending. Check the test run, then use **verify** with publication disabled. Exit 3 takes precedence when the listing also needs attention. A mismatch stops verification. Both preparation and publication of the next version require the previous release's evidence.
+If the listing is ready and a required receipt is pending, the publisher retries after 10, 20 and 40 seconds. Exit 4 means only downstream validation is pending. When both checks are pending, GitHub Actions reports both and exits with code 3.
+
+Confirm the Marketplace checkbox if needed. Wait for **RepoKeel release coverage** to pass in the test repository, then run **RepoKeel release** with **publish** cleared. Do not republish the release. A mismatch stops verification. Both preparation and publication of the next version require the previous release's evidence.
 
 ## Recovery
 
