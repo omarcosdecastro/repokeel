@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.21.0
+
 - `share check` now flags `.dlt/secrets.toml`, `.streamlit/secrets.toml` and `.meltano/meltano.db` with its SQLite sidecars (`-journal`, `-wal`, `-shm`).
 
 ## 0.20.0
