@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.19.1
+
+- The release workflow now reports both pending checks when the Marketplace listing and downstream validation need attention. It keeps exit code 3 and explains how to verify without publishing again.
+
 ## 0.19.0
 
 - The release verifier now requires both downstream checks for v0.18.0 and later. It rejects receipts from different runs and rechecks the preceding release before each publication write.
