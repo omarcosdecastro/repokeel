@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `share check` now flags `.dlt/secrets.toml`, `.streamlit/secrets.toml` and `.meltano/meltano.db` with its SQLite sidecars (`-journal`, `-wal`, `-shm`).
+
 ## 0.20.0
 
 - `share check` and `preflight` now flag Grafana service account tokens, literal SigNoz ingestion keys and Basic or Bearer credentials in OpenTelemetry exporter headers.

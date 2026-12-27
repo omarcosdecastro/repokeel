@@ -13,6 +13,7 @@ import { asText, readRegular, visitSnapshots, workingFile } from './share-snapsh
 
 const LOCAL_PATH = /(?:\/Users|\/home)\/[^\s/\\`"'<>]+|[A-Za-z]:[\\/]Users[\\/][^\s\\/`"'<>]+/i;
 const PRIVATE_STATE = /(?:^|\/)\.repokeel\/(?:preview|preview-history|backup|briefs|\.preview-[^/]+)(?:\/|$)/i;
+const PRIVATE_PIPELINE_FILE = /(?:^|\/)\.(?:(?:dlt|streamlit)\/secrets\.toml|meltano\/meltano\.db(?:-journal|-wal|-shm)?)$/i;
 const PRIVATE_FILE = /(^|\/)(\.env(\.[\w-]+)?|id_rsa|id_ed25519|.*\.pem|.*\.p12|.*\.key|credentials\.json|\.npmrc|\.netrc)$/i;
 // Claude Security documents timestamped result folders, including diagnostics and patches.
 // Match components, not generic report/patch names or mentions in file contents.
@@ -176,7 +177,8 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions, ch
         if (source === 'working tree' && file.present) rawSources.add(source);
       }
       if (privateFiles.has(rel)) { hit('SHARE_PRIVATE_TERMS_TRACKED', rel, source); return; }
-      if (PRIVATE_STATE.test(qualified) || (PRIVATE_FILE.test(qualified) && !/\.env\.example$/i.test(rel))) hit('SHARE_PRIVATE_FILE', rel, source);
+      if (PRIVATE_STATE.test(qualified) || PRIVATE_PIPELINE_FILE.test(qualified) ||
+        (PRIVATE_FILE.test(qualified) && !/\.env\.example$/i.test(rel))) hit('SHARE_PRIVATE_FILE', rel, source);
       const privateName = hasTerm(qualified);
       if (privateName) hit('SHARE_PRIVATE_TERM', rel, source);
       if (credentialMatch(qualified, redactions)) hit('SHARE_SECRET', rel, source);
