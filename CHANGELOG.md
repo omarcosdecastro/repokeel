@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `share check` and `preflight` now flag Grafana service account tokens, literal SigNoz ingestion keys and Basic or Bearer credentials in OpenTelemetry exporter headers.
 - `share check` now warns when it cannot match a Git LFS pointer to the scanned working file by size and SHA-256.
 
 ## 0.19.1

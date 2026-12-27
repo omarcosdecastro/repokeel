@@ -170,6 +170,13 @@ Git resolves the effective push URL, including rewrites and configured push URLs
 
 ## Limits
 
+- The offline credential scan recognizes Grafana service account token shapes and literal
+  `signoz-ingestion-key` assignments. It checks Basic and Bearer credentials in single-line
+  `OTEL_EXPORTER_OTLP_HEADERS` assignments and their traces, metrics and logs variants.
+  Header values must have 16 to 4,096 token characters before optional padding. The scan accepts
+  `%20` after the scheme and `%2B`, `%2F` and `%3D` in credentials. It looks past up to 32 preceding
+  pairs with names up to 128 characters and values up to 2,048 characters. It skips common
+  placeholders and environment references. It does not expand variables or verify credentials.
 - Pattern checks read text. They do not prove an action is safe, only that it cannot change silently.
 - The privacy check starts at the Git root. It checks paths and distinct file versions in the current
   `HEAD` tree, the index, and the working tree. It includes untracked files eligible for addition.

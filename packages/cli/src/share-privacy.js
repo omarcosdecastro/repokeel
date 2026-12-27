@@ -66,13 +66,16 @@ function uncheckedLfs(text, bytes) {
 // A validator can quote a bare password elsewhere after a credential assignment identifies it.
 function credentialMatch(text, redactions) {
   let found = false;
-  for (const { pattern } of SECRET_PATTERNS) {
+  for (const { pattern, additionalValues } of SECRET_PATTERNS) {
     const first = pattern.exec(text);
     if (!first) continue;
     found = true;
     if (first.groups?.value) {
       for (const match of text.matchAll(new RegExp(pattern, pattern.flags + 'g'))) {
         redactions.add(match.groups.value);
+        if (additionalValues) {
+          for (const value of additionalValues(match)) redactions.add(value);
+        }
       }
     }
   }
