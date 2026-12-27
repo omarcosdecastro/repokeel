@@ -192,6 +192,10 @@ Git resolves the effective push URL, including rewrites and configured push URLs
   unless the file is a recognized raw security artifact.
   The privacy check searches their raw bytes for visible text. Review pixels, archives, embedded
   objects and compressed metadata separately.
+- The privacy check scans Git LFS pointer text. It also checks whether the regular file it scanned
+  at the same working-tree path matches the pointer's byte count and SHA-256 digest.
+  An unmatched, malformed or extended pointer triggers `SHARE_SCAN_INCOMPLETE`. Review the
+  corresponding payload separately. RepoKeel does not download files or read the LFS cache.
 - For a first-level submodule, the parent HEAD and index must record the same commit as the
   child HEAD. RepoKeel checks the pinned tree, index and eligible working files with the parent's
   privacy rules and any child list in `info/repokeel-private-terms`. Only unchanged, pinned
@@ -206,5 +210,5 @@ Git resolves the effective push URL, including rewrites and configured push URLs
 - Unknown binary content, unsupported encodings and files larger than 1 MiB produce a
   coverage warning. Warnings exit 1 with `--strict`. The scan reads live files and Git objects.
   Rerun it after changes to the checkout, index or ref.
-- Earlier commits, commit messages, author metadata, other refs, Git LFS payloads and remote state
+- Earlier commits, commit messages, author metadata, other refs and remote state
   require separate review. Rotate exposed credentials and review history before publication.

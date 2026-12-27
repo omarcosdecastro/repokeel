@@ -6,6 +6,7 @@
 // Public findings identify locations and checks. They must never quote private inputs.
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { SECRET_PATTERNS } from '@repokeel/core';
 import { runGit } from '@repokeel/lifecycle';
 import { asText, readRegular, visitSnapshots, workingFile } from './share-snapshots.js';
@@ -46,6 +47,20 @@ function binaryFormat(rel, bytes) {
   if (['.gz', '.tgz'].includes(ext) && hex.startsWith('1f8b')) return 'gzip';
   if (['.woff', '.woff2'].includes(ext) && /^(wOFF|wOF2)/.test(head)) return 'WOFF';
   return null;
+}
+
+const LFS_HEADER = /^version (?:https:\/\/(?:git-lfs|hawser)\.github\.com\/spec\/v1|http:\/\/git-media\.io\/v\/2)\r?\n/;
+
+// Recognize damaged pointers too. Only a plain, complete pointer can prove a match.
+function uncheckedLfs(text, bytes) {
+  const trimmed = text.trimStart();
+  const header = LFS_HEADER.exec(trimmed);
+  if (!header) return false;
+  const fields = trimmed.slice(header[0].length);
+  if (!/^\s*(?:(?:oid|size)\b|ext-)/.test(fields)) return false;
+  if (!bytes || trimmed.length !== text.length) return true;
+  const match = /^oid sha256:([a-f0-9]{64})\r?\nsize (\d+)(?:\r?\n)?$/.exec(fields);
+  return !match || match[2] !== String(bytes.length) || match[1] !== createHash('sha256').update(bytes).digest('hex');
 }
 
 // A validator can quote a bare password elsewhere after a credential assignment identifies it.
@@ -140,6 +155,8 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions, ch
   const groups = new Map();
   const rawPaths = new Set();
   const rawSources = new Set();
+  // visitSnapshots visits a path's working file before its distinct stored versions.
+  let working;
   function hit(id, rel, source, line, detail) {
     const inventoryItem = ['SHARE_BINARY_CONTENT', 'SHARE_SCAN_INCOMPLETE', 'SHARE_CONTENT_UNREADABLE'].includes(id);
     const key = inventoryItem ? [id, rel, detail].join('\0') : id;
@@ -176,6 +193,11 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions, ch
         if (!file.bytes) return;
         text = file.bytes.toString('utf8');
       }
+      if (!file.link && uncheckedLfs(text, working?.rel === rel ? working.bytes : undefined)) {
+        hit('SHARE_SCAN_INCOMPLETE', rel, source, undefined, 'Git LFS');
+      } else if (!file.link && source === 'working tree') {
+        working = { rel, bytes: file.bytes };
+      }
       if (file.link && (path.isAbsolute(text) || path.win32.isAbsolute(text) ||
         path.relative(root, path.resolve(root, path.dirname(rel), text)).split(path.sep)[0] === '..')) hit('SHARE_EXTERNAL_SYMLINK', rel, source);
       let sawTerm = privateName;
@@ -210,7 +232,11 @@ export function privacyFindings(root, snapshots, { terms, used }, redactions, ch
           'Review rendered content, embedded objects and compressed metadata separately.', g.rel),
         format: g.detail, versions: g.count
       };
-      case 'SHARE_SCAN_INCOMPLETE': return finding(id, 'warning', 'Some content needs separate review', `${g.count} file version(s) skipped. ${where}`, 'Inspect skipped material separately before sharing.', g.rel);
+      case 'SHARE_SCAN_INCOMPLETE':
+        if (g.detail === 'Git LFS') return finding(id, 'warning', 'Git LFS content needs separate review',
+          `Unverified payloads for ${g.count} pointer version(s). ${where}`,
+          'Check the Git LFS pointer and review its payload separately, or rerun with the matching file in the working tree.', g.rel);
+        return finding(id, 'warning', 'Some content needs separate review', `${g.count} file version(s) skipped. ${where}`, 'Inspect skipped material separately before sharing.', g.rel);
     }
   });
   if (rawPaths.size) findings.push(finding('SHARE_RAW_SECURITY_REPORT', 'warning', 'Raw security scan artifacts selected by Git',
