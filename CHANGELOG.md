@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The release verifier now requires the Git LFS and telemetry receipt from v0.20.0 and the pipeline privacy receipt from v0.21.0. All required receipts must identify the same validation run and release commit.
+
 ## 0.21.0
 
 - `share check` now flags `.dlt/secrets.toml`, `.streamlit/secrets.toml` and `.meltano/meltano.db` with its SQLite sidecars (`-journal`, `-wal`, `-shm`).
