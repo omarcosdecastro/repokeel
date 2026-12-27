@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `share check` now warns when it cannot match a Git LFS pointer to the scanned working file by size and SHA-256.
+
 ## 0.19.1
 
 - The release workflow now reports both pending checks when the Marketplace listing and downstream validation need attention. It keeps exit code 3 and explains how to verify without publishing again.
