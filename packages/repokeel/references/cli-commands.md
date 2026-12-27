@@ -26,6 +26,7 @@ directory). A `--help` or `-h` flag prints help and never runs a command that wr
 | `identity social [--no-png]` | yes | 1280x640 social preview card (SVG, plus a checked PNG when a rasterizer exists) |
 | `identity social --upload-snippet [--file F]` | no | After the PNG is committed and pushed: a browser snippet for the owner's signed-in Settings page, pinned to the commit and the file's SHA-256, plus the server-side checks |
 | `readme check [--file F] [--lang L] [--strict] [--json]` | no | README clarity, accessibility, formatting and package scripts. Navigation `suggestions` are advisory. From a clean checkout, `node bin/readme-check.mjs --path DIR` runs the same checks without installing dependencies |
+| `map --json [--focus DIR] [--match NAME] [--limit N]` | no | Rank eligible paths at Git HEAD. Match a literal filename fragment before limiting results. Check `coverage.omitted` for more matches. |
 | `map [--write] [--out FILE]` | with `--write` or `--out FILE` | File and configuration signals with open questions for unverified behavior |
 | `geo [--write] [--force]` | with `--write` (keeps an existing `llms.txt` unless `--force`) | `llms.txt` from the repository's own docs, plus recommended GitHub topics |
 | `geo check` | no | `llms.txt` against llmstxt.org: H1, summary, H2 sections that are link lists, links that exist |
