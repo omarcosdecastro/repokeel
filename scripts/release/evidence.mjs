@@ -11,6 +11,12 @@ const timestamp = value => typeof value === 'string' ? Date.parse(value) : NaN;
 const successful = item => item?.status === 'completed' && item.conclusion === 'success';
 const trusted = repo => repo?.id === 1479879961 && repo.full_name === lab;
 
+const extensions = [
+  { since: 18n, context: 'release-contract-v18', step: 'Verify PowerShell sharing, scanner guidance and native maps' },
+  { since: 20n, context: 'sharing-v20', step: 'Verify Git LFS coverage and telemetry privacy' },
+  { since: 21n, context: 'pipeline-v21', step: 'Verify dlt, Streamlit and Meltano file privacy' }
+];
+
 function receipt(status, { sha, releaseId }) {
   const runId = typeof status.target_url === 'string' ? Number(status.target_url.slice(runs.length)) : null;
   const created = timestamp(status.created_at);
@@ -27,14 +33,13 @@ function receipts(read, release, contexts) {
   const pages = read('commits/' + anchor + '/statuses?per_page=100', '--paginate', '--slurp');
   requireState(Array.isArray(pages) && pages.length && pages.every(Array.isArray),
     'Invalid validation status response.');
-  // GitHub returns statuses newest first. Validate each latest match before reporting a partial pair.
+  // GitHub returns statuses newest first. Validate each latest match before reporting missing evidence.
   const statuses = pages.flat();
   const found = contexts.map(context => statuses.find(item => item?.context === context))
     .filter(Boolean).map(status => receipt(status, release));
-  if (found.length === 2) {
-    requireState(found[0].runId === found[1].runId && found[0].statusId !== found[1].statusId,
-      'Validation receipts do not identify one run with distinct statuses.');
-  }
+  requireState(found.every(item => item.runId === found[0].runId) &&
+    new Set(found.map(item => item.statusId)).size === found.length,
+  'Validation receipts do not identify one run with distinct statuses.');
   if (found.length !== contexts.length || found.some(item => item.pending)) return null;
   return found;
 }
@@ -52,7 +57,7 @@ function workflow(read, id) {
   return run;
 }
 
-function checkJobs(read, run, { tag, sha, releaseId }, proof) {
+function checkJobs(read, run, { tag, sha, releaseId }, proof, required) {
   const data = read('actions/runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
   requireState(Array.isArray(data?.jobs) && data.total_count === data.jobs.length,
     'Incomplete validation job list.');
@@ -80,7 +85,7 @@ function checkJobs(read, run, { tag, sha, releaseId }, proof) {
     'Verify enforcement on a clean example', 'Check the release summary and privacy contract',
     'Remove synthetic reports'
   ]) step(probe, name);
-  if (proof.length === 2) step(probe, 'Verify PowerShell sharing, scanner guidance and native maps');
+  for (const extension of required) step(probe, extension.step);
   // The target URL omits the attempt. Bind every receipt to this recording step.
   const writer = step(record, 'Run python3 -IB scripts/releases.py record');
   const start = timestamp(writer.started_at);
@@ -93,8 +98,9 @@ export function verifyEvidence(release, gh) {
   requireState(typeof release?.tag === 'string' && release.tag.length <= 65 && stable.test(release.tag) &&
     validSha(release.sha) && validId(release.releaseId), 'Invalid release identity.');
   const [major, minor] = release.tag.slice(1).split('.').map(BigInt);
-  const contexts = ['repokeel/coverage-codemap/' + release.tag];
-  if (major > 0n || minor >= 18n) contexts.push('repokeel/release-contract-v18/' + release.tag);
+  const required = extensions.filter(extension => major > 0n || minor >= extension.since);
+  const contexts = ['coverage-codemap', ...required.map(extension => extension.context)]
+    .map(name => 'repokeel/' + name + '/' + release.tag);
   function read(path, ...args) {
     try { return JSON.parse(gh('api', 'repos/' + lab + '/' + path, ...args)); }
     catch { throw new Stop('Could not read release validation metadata.'); }
@@ -103,7 +109,7 @@ export function verifyEvidence(release, gh) {
   if (!initial) return null;
   const run = workflow(read, initial[0].runId);
   if (!run) return null;
-  checkJobs(read, run, release, initial);
+  checkJobs(read, run, release, initial, required);
   const artifacts = read('actions/runs/' + run.id + '/artifacts');
   requireState(artifacts?.total_count === 0 && Array.isArray(artifacts.artifacts) &&
     artifacts.artifacts.length === 0, 'Expected no validation artifacts.');

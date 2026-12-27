@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { checkRepository, marketplace, noOverlap, publish, repo, slot } from '../../../scripts/release/state.mjs';
 import { review } from '../../../scripts/release/review.mjs';
+import { verifyEvidence } from '../../../scripts/release/evidence.mjs';
 
 const previous = 'v1.0.0', tag = 'v1.0.1', sha = 'a'.repeat(40);
 const pr = { number: 8, title: 'release', labels: [], base: { ref: 'main' },
@@ -247,6 +248,35 @@ test('combined validation binds both generations and never republishes while wai
   assert.equal(verified.validation, 'verified');
   assert.equal(verified.validationRun, 42);
   assert.deepEqual(writes, ['git/refs', 'releases']);
+});
+
+test('partial downstream evidence blocks the next tag and cannot verify an existing release', async () => {
+  const { opts, writes, tags } = fixture();
+  const waits = [];
+  opts.sleep = async ms => waits.push(ms);
+  opts.listed = async () => true;
+  opts.evidence = target => verifyEvidence(target, (command, route) => {
+    assert.equal(command, 'api');
+    assert.ok(route.endsWith('/statuses?per_page=100'));
+    const partial = ['coverage-codemap', 'release-contract-v18', 'sharing-v20'];
+    return JSON.stringify([partial.map((context, i) => ({
+      context: 'repokeel/' + context + '/' + target.tag, id: 3 - i, state: 'success',
+      creator: { login: 'github-actions[bot]', type: 'Bot', id: 41898282 },
+      description: target.releaseId + '@' + target.sha, created_at: '2026-12-24T14:25:53Z',
+      target_url: 'https://github.com/omarcosdecastro/repokeel-codeql-validation/actions/runs/42'
+    }))]);
+  });
+  await assert.rejects(publish(opts), /Previous release validation is pending/);
+  assert.deepEqual(writes, []);
+  assert.deepEqual(waits, []);
+
+  tags[tag] = sha;
+  opts.hub.latest = () => ({ id: 2, tag_name: tag, target_commitish: sha, prerelease: false, draft: false });
+  const result = await publish({ ...opts, write: false });
+  assert.equal(result.validation, 'pending');
+  assert.equal(result.validationRun, undefined);
+  assert.deepEqual(waits, [10000, 20000, 40000]);
+  assert.deepEqual(writes, []);
 });
 
 test('missing or invalid prior evidence blocks writes and keeps API errors private', async () => {
