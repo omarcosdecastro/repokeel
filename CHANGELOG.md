@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `share check` and `preflight` now flag Grafana service account tokens, literal SigNoz ingestion keys and Basic or Bearer credentials in OpenTelemetry exporter headers.
+
 ## 0.19.1
 
 - The release workflow now reports both pending checks when the Marketplace listing and downstream validation need attention. It keeps exit code 3 and explains how to verify without publishing again.
