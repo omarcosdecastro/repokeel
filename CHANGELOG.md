@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.19.0
+
 - The release verifier now requires both downstream checks for v0.18.0 and later. It rejects receipts from different runs and rechecks the preceding release before each publication write.
 - `map --json --match NAME` finds committed files by part of their filename. Combine it with `--focus` to narrow the search before applying the result limit.
 
