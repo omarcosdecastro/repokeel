@@ -45,8 +45,9 @@ Each row adds one required status to the previous rows. Append the exact release
 | v0.18.0 | `repokeel/release-contract-v18/` | PowerShell downloads, scanner guidance and native build maps |
 | v0.20.0 | `repokeel/sharing-v20/` | Git LFS coverage and telemetry credentials |
 | v0.21.0 | `repokeel/pipeline-v21/` | Private dlt, Streamlit and Meltano files |
+| v0.22.0 | `repokeel/map-snapshot-v22/` | Pinned map snapshots and workflow configuration ranking |
 
-For v0.21.0 and later, all four receipts must come from the GitHub Actions bot and identify the same successful run. The verifier checks the required steps and ties each distinct status to the recording step of the current attempt. A missing or pending receipt keeps validation pending. A conflicting identity or a newer failure blocks verification even if an older run passed.
+The verifier requires four receipts for v0.21.x and five for v0.22.0 and later. Each required receipt must come from the GitHub Actions bot and identify the same successful run. The verifier checks that each required probe step succeeded and ties each distinct status to the recording step of the current attempt. A missing or pending receipt keeps validation pending. A conflicting identity or a newer failure blocks verification even if an older run passed.
 
 Before writing the tag and again before creating the release, the publisher rechecks the previous release's evidence. If the validation run changes, inspect it and restart the publication check. Keep any matching tag in place.
 

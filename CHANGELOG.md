@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- For v0.22.0 and later, the release verifier now requires a fifth receipt and a successful probe step for pinned map snapshots and workflow configuration ranking.
+
 ## 0.22.0
 
 - `map --json --commit ID` repeats a query at a full local commit ID, even after `HEAD` moves.
