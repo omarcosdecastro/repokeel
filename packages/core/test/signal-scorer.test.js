@@ -52,6 +52,23 @@ test('packages/core: CMake and Bazel descriptors use exact normalized names and 
   assert.strictEqual(scoreFilePath('rules.bazel'), 10);
 });
 
+test('packages/core: workflow signals require exact filenames and preserve noise exclusions', () => {
+  for (const name of ['wmill.yaml', 'trigger.config.ts', 'trigger.config.js', 'trigger.config.mjs']) {
+    assert.strictEqual(scoreFilePath(name), 70);
+    assert.strictEqual(scoreFilePath('.github/workflows/' + name), 75);
+    assert.strictEqual(scoreFilePath('src/jobs/' + name), 70);
+    assert.strictEqual(scoreFilePath('packages\\jobs\\' + name), 70);
+    assert.strictEqual(scoreFilePath('jobs/build/' + name), 0);
+    assert.strictEqual(scoreFilePath('node_modules/' + name), 0);
+    assert.strictEqual(scoreFilePath(name.toUpperCase()), 10);
+    assert.strictEqual(scoreFilePath('old-' + name), 10);
+    assert.strictEqual(scoreFilePath('src/' + name + '.bak'), 60);
+  }
+  for (const name of ['wmill.yml', 'trigger.config.cjs', 'trigger.config.mts', 'trigger.config.tsx']) {
+    assert.strictEqual(scoreFilePath(name), 10);
+  }
+});
+
 test('packages/core: pickHighSignalFiles selects top files sorted by significance', () => {
   const paths = [
     'assets/hero.png',

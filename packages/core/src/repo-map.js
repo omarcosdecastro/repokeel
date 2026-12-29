@@ -7,7 +7,7 @@
  */
 
 import path from 'node:path';
-import { nativeBuildRole, pickHighSignalFiles } from './signal-scorer.js';
+import { nativeBuildRole, pickHighSignalFiles, workflowConfigRole } from './signal-scorer.js';
 import { detectTechStack } from './stack-detector.js';
 
 const WORKSPACE_CONFIGS = ['pnpm-workspace.yaml', 'lerna.json', 'nx.json', 'turbo.json'];
@@ -34,9 +34,10 @@ function inDirectory(file, directory) {
 }
 
 function fileRole(file) {
-  const basename = path.posix.basename(file.toLowerCase());
-  const buildRole = nativeBuildRole(basename);
+  const filename = path.posix.basename(file);
+  const buildRole = nativeBuildRole(filename);
   if (buildRole) return buildRole;
+  const basename = filename.toLowerCase();
   if (basename === 'package.json') return 'Node.js package manifest.';
   if (basename === 'pnpm-workspace.yaml') return 'pnpm workspace configuration.';
   if (basename === 'pyproject.toml') return 'Python project configuration.';
@@ -47,6 +48,8 @@ function fileRole(file) {
   if (basename === 'claude.md' || basename === 'gemini.md') return 'Agent context file.';
   if (basename === 'security.md') return 'Security policy file.';
   if (file.startsWith('.github/workflows/')) return 'GitHub Actions workflow definition.';
+  const workflowRole = workflowConfigRole(filename);
+  if (workflowRole) return workflowRole;
   if (TEST_PATH.test(file)) return 'Test file by path convention.';
   return 'Repository file.';
 }

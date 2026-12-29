@@ -58,6 +58,117 @@ test('map --json ranks only HEAD paths, counts immediate directories and bounds 
   assert.equal(fs.existsSync(path.join(root, 'REPO_MAP.md')), false);
 });
 
+test('map --commit replays a nested query after HEAD changes and ignores replacement objects', t => {
+  const { root, git, put } = fixture(t);
+  for (const name of ['app/src/a/main.go', 'app/src/b/main.py', 'app/src/index.js',
+    'app/src/dist/main.go', 'app/src/secrets/main.go', 'app/other/main.go', 'other/src/main.go']) put(name, '');
+  const first = commit(git);
+  const args = ['--json', '--path', 'app', '--focus=src', '--match=main', '--limit', '1'];
+  const original = map(root, args);
+  assert.deepEqual(read(original), {
+    commit: first, focus: 'src',
+    coverage: { total: 5, excluded: 2, eligible: 3, shown: 1, omitted: 1, unmatched: 1 },
+    files: [{ path: 'src/a/main.go', score: 85 }],
+    directories: [{ path: 'src/a', count: 1 }], omittedDirectories: 1
+  });
+
+  put('app/src/main', '');
+  const second = commit(git);
+  git('replace', first, second);
+  const current = read(map(root, args));
+  assert.equal(current.commit, second);
+  assert.equal(current.files[0].path, 'src/main');
+  const replay = map(root, [...args, '--commit', first.toUpperCase()]);
+  assert.equal(read(replay).commit, first);
+  assert.equal(replay.stdout, original.stdout);
+  assert.equal(git('rev-parse', 'HEAD').toString().trim(), second);
+  for (const dir of ['dist', 'secrets']) {
+    const report = read(map(root, ['--json', '--path=app/src/' + dir, '--commit=' + first]));
+    assert.deepEqual(report.coverage, { total: 1, excluded: 1, eligible: 0, shown: 0, omitted: 0 });
+  }
+});
+
+test('map --commit requires the entire local commit ID in a SHA-256 repository', t => {
+  const { root, git, put } = fixture(t);
+  git('init', '-q', '--object-format=sha256', 'project');
+  put('project/main.go', '');
+  const id = commit((...args) => git('-C', 'project', ...args));
+  assert.equal(id.length, 64);
+  const args = ['--json', '--path=project'];
+  assert.equal(read(map(root, [...args, '--commit=' + id])).commit, id);
+  const short = map(root, [...args, '--commit=' + id.slice(0, 40)]);
+  assert.equal(short.status, 1);
+  assert.equal(short.stdout, '');
+  assert.ok(!short.stderr.includes(id.slice(0, 40)));
+});
+
+test('map --commit rejects missing objects, trees, blobs and annotated tags without leaking the selector', t => {
+  const { root, git } = fixture(t);
+  const id = commit(git);
+  git('tag', '-a', 'snapshot', '-m', 'fixture');
+  const oid = ref => git('rev-parse', ref).toString().trim();
+  for (const value of ['f'.repeat(id.length), oid('HEAD^{tree}'), oid('HEAD:README.md'), oid('refs/tags/snapshot')]) {
+    const result = map(root, ['--json', '--commit', value]);
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, '');
+    assert.ok(JSON.parse(result.stderr).error);
+    assert.ok(!result.stderr.includes(value) && !result.stderr.includes(root));
+  }
+});
+
+test('map --commit rejects invalid selectors and Markdown writes before touching output files', async t => {
+  const { root, git } = fixture(t);
+  const id = commit(git);
+  const errors = t.mock.method(console, 'error', () => {});
+  const output = t.mock.method(console, 'log', () => {});
+  const invalid = [
+    ['--commit', id], ['--commit=' + id, '--out=out.md'], ['--write', '--commit', id], ['--write', '-commit'],
+    ['--json', '--commit'], ['--json', '--commit=' + id, '--commit', id],
+    ['--json', '--commit', id, '--write'], ['--json', '--out', 'out.md', '--commit=' + id],
+    ...['', ' ', 'HEAD', 'private-query', '--help', id.slice(0, 12), id + '^', id + '\n',
+      'g'.repeat(40), 'a'.repeat(63), 'a'.repeat(4097)].map(value => ['--json', '--commit=' + value])
+  ];
+  for (const args of invalid) {
+    assert.equal(await runCli(['map', '--path', root, ...args]), 2);
+    const message = errors.mock.calls.at(-1).arguments[0];
+    assert.match(JSON.parse(message).error, /--commit/);
+    assert.match(JSON.parse(message).error, /40 or 64 hex digits/);
+    assert.ok(message.length < 200 && !message.includes('private-query') && !message.includes(id));
+  }
+  assert.equal(output.mock.callCount(), 0);
+  assert.deepEqual(fs.readdirSync(root).sort(), ['.git', 'AGENTS.md', 'LICENSE', 'README.md']);
+});
+
+test('map ranks workflow configurations by filename and labels their roles in Markdown', t => {
+  const { root, git, put } = fixture(t);
+  const configs = ['trigger.config.js', 'trigger.config.mjs', 'trigger.config.ts', 'wmill.yaml'];
+  for (const name of configs) put(name, 'throw new Error("config should not run")');
+  put('src/job.ts', '');
+  put('dist/wmill.yaml', '');
+  put('secrets/trigger.config.ts', '');
+  commit(git);
+
+  const report = read(map(root, ['--json']));
+  assert.equal(report.coverage.excluded, 2);
+  assert.deepEqual(report.files.slice(2), [
+    ...configs.map(path => ({ path, score: 70 })), { path: 'src/job.ts', score: 60 }
+  ]);
+  const markdown = map(root);
+  assert.equal(markdown.status, 0, markdown.stderr);
+  assert.match(markdown.stdout, /\*\*`wmill\.yaml`\*\*: Windmill workspace configuration\./);
+  for (const name of configs.slice(0, 3)) {
+    assert.ok(markdown.stdout.includes('**`' + name + '`**: Trigger.dev project configuration.'));
+  }
+  assert.doesNotMatch(markdown.stdout, /config should not run/);
+});
+
+test('map help describes the optional commit selector and HEAD default', t => {
+  const { root } = fixture(t);
+  const help = map(root, ['--help']);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /--json \[--commit ID\].*HEAD/);
+});
+
 test('map ranks native build files from the target root and preserves path exclusions', t => {
   const { root, git, put } = fixture(t);
   for (const name of ['BUILD.bazel', 'CMakeLists.txt', 'MODULE.bazel']) put(name, 'unused');
@@ -214,6 +325,9 @@ test('map rejects malformed, repeated and write options without changing Markdow
     assert.equal(await runCli(['map', '--path', root, '--json', ...args]), 2);
     const message = errors.mock.calls.at(-1).arguments[0];
     assert.ok(message.length < 200 && !message.includes('private-query'));
+    if (args[0].startsWith('--match')) {
+      assert.match(JSON.parse(message).error, /1-128 bytes.*slashes, controls or padding/);
+    }
   }
   assert.equal(await runCli(['map', '--path', root, '--match', 'main']), 2);
   assert.equal(await runCli(['map', '--path', root, '--match=main', '--out=out.md']), 2);

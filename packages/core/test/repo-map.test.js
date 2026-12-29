@@ -66,6 +66,14 @@ test('packages/core: Markdown describes build files and keeps the README above n
   assert.doesNotMatch(map, /dist\/BUILD|\.\.\/MODULE|No project manifest or workspace configuration/);
 });
 
+test('packages/core: GitHub Actions paths take precedence over workflow configuration names', () => {
+  const names = ['wmill.yaml', 'trigger.config.ts', 'trigger.config.js', 'trigger.config.mjs'];
+  const allPaths = names.map(name => '.github/workflows/' + name);
+  const map = generateRepoMap({ name: 'Example', structure: { rootFiles: [] } }, { allPaths });
+  assert.ok(map.includes('**`.github/workflows/wmill.yaml`**: GitHub Actions workflow definition.'));
+  assert.doesNotMatch(map, /Trigger\.dev project configuration/);
+});
+
 test('packages/core: generateRepoMap marks sparse evidence without inventing files', () => {
   const evidence = {
     name: 'sparse-repo',
