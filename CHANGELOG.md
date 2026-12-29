@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.22.0
+
 - `map --json --commit ID` repeats a query at a full local commit ID, even after `HEAD` moves.
 - Both map formats now rank Windmill and Trigger.dev configuration files above ordinary source files.
 
