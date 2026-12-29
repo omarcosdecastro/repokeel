@@ -42,7 +42,15 @@ test('share checks a pinned submodule locally without running child config or fo
   const result = check();
   assert.equal(result.status, 0, result.stdout);
   assert.deepEqual(JSON.parse(result.stdout).skillResources, {
-    status: 'complete', skillsSelected: 1, referenceDocumentsRead: 1, linksChecked: 2, unavailable: 0, incomplete: 0
+    status: 'complete', skillsSelected: 1, referenceDocumentsRead: 1, linksChecked: 2, unavailable: 0, incomplete: 0,
+    byStatus: { complete: 1, 'no-links': 0, unavailable: 0, incomplete: 0 }
+  });
+  put('demo/SKILL.md', '---\nname: demo\ndescription: Use this skill to check files.\n---\nNo links.\n');
+  const combined = check();
+  assert.equal(combined.status, 0, combined.stdout);
+  assert.deepEqual(JSON.parse(combined.stdout).skillResources, {
+    status: 'complete', skillsSelected: 2, referenceDocumentsRead: 1, linksChecked: 2, unavailable: 0, incomplete: 0,
+    byStatus: { complete: 1, 'no-links': 1, unavailable: 0, incomplete: 0 }
   });
   assert.equal(fs.existsSync(marker), false);
   assert.equal(fs.readFileSync(path.join(moduleRoot, 'data.txt'), 'utf8'), 'public');
@@ -76,7 +84,10 @@ test('share fails closed for divergent gitlinks, uninitialized checkouts and red
     const result = check();
     assert.equal(result.status, 1);
     assert.ok(result.find('SHARE_SCAN_INCOMPLETE'), result.stdout);
-    assert.equal(JSON.parse(result.stdout).skillResources.status, 'incomplete');
+    const { skillResources } = JSON.parse(result.stdout);
+    assert.equal(skillResources.status, 'incomplete');
+    assert.equal(skillResources.skillsSelected, 0);
+    assert.deepEqual(skillResources.byStatus, { complete: 0, 'no-links': 0, unavailable: 0, incomplete: 0 });
   }
   put(rel + '/data.txt', 'another version');
   child('commit', '-qam', 'new child');

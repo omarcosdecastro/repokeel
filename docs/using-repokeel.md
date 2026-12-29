@@ -94,6 +94,10 @@ Read `skillResources.status` in the JSON report before reporting coverage.
 | `unavailable` | At least one linked file was missing, excluded by Git or unsafe to read. |
 | `incomplete` or `unobserved` | A limit or read error interrupted the check, or file selection failed. Inspect the findings before retrying. |
 
+An overall status of `complete` can include skills with no supported links. For example, if one skill has two working links and another has none, both commands report `1 complete` and `1 no-links` under **Skills by status**.
+
+In JSON, `skillResources.byStatus` counts each selected `SKILL.md` once. The four counts add up to `skillsSelected`. The first applicable status wins in this order — `incomplete`, `unavailable`, `complete`, `no-links`. An unreadable skill counts as `incomplete`. A gap in file selection can affect the overall status without adding a skill to the counts. `share check` includes skills from the submodules it inspects.
+
 RepoKeel follows inline links through `.md` guides in `references/` and checks that linked files in `scripts/` and `assets/` exist. It skips examples in code blocks, external URLs and links outside those folders. It never runs a linked script. Test skill selection and behavior separately in the intended assistant.
 
 `linksChecked` counts supported link occurrences. `referenceDocumentsRead` counts each guide once per skill, even in a cycle. Several failures can share one warning. Check `unavailable` for the total. Rerun after each fix to see any remaining failures.

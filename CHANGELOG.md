@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `agents check` and `share check` now show how many skills have each resource status. Read `skillResources.byStatus` in JSON to see how many skills had no supported links, even when the overall status is `complete`.
+
 ## 0.22.1
 
 - For v0.22.0 and later, the release verifier now requires a fifth receipt and a successful probe step for pinned map snapshots and workflow configuration ranking.
