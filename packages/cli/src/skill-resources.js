@@ -13,8 +13,15 @@ const MAX_REFERENCE_BYTES = 4 * MAX_BYTES;
 const MAX_LINKS = 4096;
 const MAX_NESTED_WARNINGS = 8;
 
+function linkCounts() {
+  return { referenceDocumentsRead: 0, linksChecked: 0, unavailable: 0, incomplete: 0 };
+}
+
 export function skillResourceCounts() {
-  return { observed: false, skillsSelected: 0, referenceDocumentsRead: 0, linksChecked: 0, unavailable: 0, incomplete: 0 };
+  return {
+    observed: false, skillsSelected: 0, ...linkCounts(),
+    byStatus: { complete: 0, 'no-links': 0, unavailable: 0, incomplete: 0 }
+  };
 }
 
 export function skillResourceStatus(counts) {
@@ -64,7 +71,17 @@ function location(skill, doc, line) {
   return { evidencePath: skill, line: doc.origin, linkLines: linkLines.reverse() };
 }
 
-export function skillResourceFindings(root, skill, text, selected, counts = skillResourceCounts()) {
+export function skillResourceFindings(root, skill, text, selected, totals = skillResourceCounts()) {
+  // Classify this skill alone, even when a limit ends its scan early.
+  const counts = linkCounts();
+  const findings = scanLinks(root, skill, text, selected, counts);
+  const status = skillResourceStatus({ observed: true, skillsSelected: 1, ...counts });
+  totals.byStatus[status]++;
+  for (const [key, count] of Object.entries(counts)) totals[key] += count;
+  return findings;
+}
+
+function scanLinks(root, skill, text, selected, counts) {
   const findings = [];
   const skillDir = path.posix.dirname(skill);
   const queue = [{ dir: '.', text }];

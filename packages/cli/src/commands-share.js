@@ -36,11 +36,13 @@ function llmsFindings(root, readFile = rel => read(root, rel)) {
 
 function agentReport(parsed, title, findings, counts) {
   const status = skillResourceStatus(counts);
-  const { skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete } = counts;
-  const skillResources = { status, skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete };
+  const { skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete, byStatus } = counts;
+  const skillResources = { status, skillsSelected, referenceDocumentsRead, linksChecked, unavailable, incomplete, byStatus };
   const plural = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
   const summary = `Skill resources (${status}): ${plural(skillsSelected, 'skill')}, ${plural(referenceDocumentsRead, 'reference')} read, ` +
-    `${plural(linksChecked, 'link')} checked, ${unavailable} unavailable, ${incomplete} incomplete`;
+    `${plural(linksChecked, 'link')} checked, ${unavailable} unavailable, ${incomplete} incomplete\n` +
+    `  Skills by status: ${byStatus.complete} complete, ${byStatus['no-links']} no-links, ` +
+    `${byStatus.unavailable} unavailable, ${byStatus.incomplete} incomplete`;
   return report(parsed, title, findings, { skillResources }, summary);
 }
 
@@ -69,6 +71,7 @@ function agentFindings(root, { paths, source, observed, incomplete }, counts, re
     const text = readFile(rel);
     if (text == null) {
       counts.incomplete++;
+      counts.byStatus.incomplete++;
       out.push({
         id: 'SKILL_UNAVAILABLE', layer: 'governance', severity: 'warning', title: 'Skill could not be checked',
         message: 'The selected SKILL.md is unavailable as readable UTF-8 text.',
