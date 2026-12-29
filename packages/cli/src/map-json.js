@@ -23,14 +23,15 @@ function validArgs({ rawArgs, options, flags, subcommand, positionals }) {
   // The shared parser collapses repeated options. Check the original spellings too.
   const keys = rawArgs.filter(arg => arg.startsWith('-')).map(arg => arg.split('=', 1)[0]);
   return flags.json && !subcommand && !positionals.length && keys.includes('--json') &&
-    keys.length === new Set(keys).size && keys.every(k => ['--json', '--path', '--limit', '--focus', '--match'].includes(k)) &&
+    keys.length === new Set(keys).size && keys.every(k => ['--json', '--commit', '--path', '--limit', '--focus', '--match'].includes(k)) &&
     Object.keys(flags).length === 1 && options.json === undefined &&
+    (options.commit === undefined || /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(options.commit)) &&
     (options.match === undefined || validTerm(options.match)) &&
     (options.focus === undefined || options.focus === '.' || safePath(options.focus)) &&
     (options.limit === undefined || /^(?:[1-9]\d?|100)$/.test(options.limit));
 }
 
-function snapshot(cwd, prefix) {
+function snapshot(cwd, prefix, requested) {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key))),
     GIT_CONFIG_GLOBAL: os.devNull, GIT_CONFIG_NOSYSTEM: '1', GIT_NO_LAZY_FETCH: '1',
@@ -41,10 +42,12 @@ function snapshot(cwd, prefix) {
     if (result.error || result.status !== 0 || result.stderr) throw new Error('Git failed');
     return result.stdout;
   }
-  const revision = git('rev-parse', '--is-inside-work-tree', '--show-prefix', '--verify', 'HEAD^{commit}');
+  const revision = git('rev-parse', '--is-inside-work-tree', '--show-prefix', '--verify', (requested ?? 'HEAD') + '^{commit}');
   const match = /^true\r?\n([^\r\n]*)\r?\n([a-f0-9]{40}|[a-f0-9]{64})\r?\n$/.exec(revision);
   if (!match) throw new Error('Missing commit');
   const [, nested, commit] = match;
+  // Git can peel an annotated tag or expand a 40-digit prefix in a SHA-256 repository.
+  if (requested !== undefined && requested !== commit) throw new Error('Not an exact commit ID');
   // Keep Git's cwd-relative paths. --full-tree would include siblings of a nested target.
   const tree = git('ls-tree', '-r', '-z', commit, '--', prefix || '.');
   if (!tree && (nested || prefix)) throw new Error('Missing directory');
@@ -65,9 +68,11 @@ function matchRank(path, term) {
   return name.includes(term) ? 1 : 0;
 }
 
-function report(cwd, focus, limit, term) {
+function report(cwd, { focus = '.', limit: max = 7, match, commit: requested }) {
+  const limit = Number(max);
   const prefix = focus === '.' ? '' : focus + '/';
-  const { commit, tree, excludedRoot } = snapshot(cwd, prefix);
+  const term = match?.toLowerCase();
+  const { commit, tree, excludedRoot } = snapshot(cwd, prefix, requested?.toLowerCase());
   const files = [];
   const counts = new Map();
   let total = 0;
@@ -106,17 +111,17 @@ function report(cwd, focus, limit, term) {
 
 export function cmdMapJson(parsed, cwd) {
   if (!validArgs(parsed)) {
-    const error = 'Use map --json [--focus DIR] [--match TERM] [--limit 1..100] [--path DIR] once per option, without --write or --out. ' +
-      'TERM takes 1-128 bytes without slashes, controls or padding.';
+    const error = 'map --json takes --commit (full ID, 40 or 64 hex digits), ' +
+      '--match (1-128 bytes, no slashes, controls or padding), --focus DIR, --limit 1..100, --path DIR. ' +
+      'Once each. No --write or --out.';
     console.error(JSON.stringify({ error }));
     return 2;
   }
   try {
-    const { focus = '.', limit = 7, match } = parsed.options;
-    console.log(JSON.stringify(report(cwd, focus, Number(limit), match?.toLowerCase())));
+    console.log(JSON.stringify(report(cwd, parsed.options)));
     return 0;
   } catch {
-    console.error(JSON.stringify({ error: 'Cannot list this directory in local Git HEAD within the map limits.' }));
+    console.error(JSON.stringify({ error: 'Cannot list this directory at the selected local Git commit within the map limits.' }));
     return 1;
   }
 }

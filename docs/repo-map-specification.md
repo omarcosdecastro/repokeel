@@ -90,6 +90,14 @@ The scorer ranks paths from the project detector or the Git tree. The first matc
 | **Automated Tests** | 40 | `test/`, `tests/`, `*.test.js`, `*.spec.ts` |
 | **Noise & Ephemera** | 0 | `dist/`, `node_modules/`, `*.png`, `*.lock`, `*.min.js` |
 
+### Find workflow configuration files
+
+Both maps give `wmill.yaml` (Windmill) and `trigger.config.ts`, `trigger.config.js` or `trigger.config.mjs` (Trigger.dev) a score of 70. The names must match exactly, including case. The usual path exclusions still apply.
+
+Under `.github/workflows/`, the directory rule takes precedence for these four names. Both maps score those paths at 75. For example, the Markdown map labels `.github/workflows/wmill.yaml` as a GitHub Actions workflow definition.
+
+The Markdown map labels these files in **Start Here** when they rank in the top seven. RepoKeel does not run the configurations. Check the workflow history to see what ran.
+
 ### Find CMake and Bazel build files
 
 Look for `CMakeLists.txt` to see how CMake configures the project. In a Bazel repository, start with `MODULE.bazel` for module declarations and `BUILD.bazel` for package targets.
@@ -119,24 +127,30 @@ repokeel map --out docs/REPO_MAP.md
 
 ### Explore a committed tree
 
-Start at the repository root. Use a path from `directories` as the next focus. For example, in RepoKeel run the following commands.
+Run `repokeel map --json` to list paths at `HEAD`. The command prints JSON to standard output. It ignores staged and uncommitted changes and never opens the listed source files.
+
+To explore the same tree after `HEAD` moves, copy the first result's `commit` value into `--commit`. For example, in RepoKeel, replace `FULL_COMMIT_ID` below with that value.
 
 ```sh
-repokeel map --json
-repokeel map --json --focus packages/cli --limit 5
+repokeel map --json --commit FULL_COMMIT_ID --focus packages/cli --limit 5
 ```
 
-The command reads the Git tree at `HEAD` and prints JSON to standard output. It skips staged and uncommitted changes. It never opens the listed source files. Compare `commit` across calls before combining results.
+Use the full local commit ID (40 or 64 hexadecimal digits). Git branches, tag names, abbreviated IDs and annotated tag objects are invalid. RepoKeel never fetches a missing commit, checks it out or falls back to `HEAD`.
+
+Use `--path` for an existing working directory and `--focus` for a directory in the selected commit. A path from `directories` can serve as the next focus. Review historical filenames before sharing results.
 
 | Field | How to read it |
 | --- | --- |
+| `commit` | Full Git commit ID for this result. Reuse it with `--commit` to keep the same snapshot. |
 | `focus` | Directory within the target. The default is `.`. |
 | `files` | Paths relative to the target, ranked by descending score unless you specify `--match`. |
 | `directories` | Immediate child directories ranked by eligible file count, including descendants. With `--match`, only matching files count. |
 | `omittedDirectories` | How many child directories did not fit in the list. |
 | `coverage` | Within the focus, `total = excluded + eligible`. Without a filter, `eligible = shown + omitted`. |
 
-The limit applies separately to each list. It defaults to 7 and accepts integers from 1 to 100. Use a relative directory with forward slashes. A missing directory or an unreadable Git tree returns an error. JSON mode rejects `--write` and `--out`.
+The limit applies separately to each list. It defaults to 7 and accepts integers from 1 to 100. Use a relative directory with forward slashes. Only JSON mode accepts `--commit`. It rejects `--write` and `--out`.
+
+Invalid or repeated options return exit code 2. A well-formed ID that does not resolve to that exact commit returns exit code 1. A missing directory or an unreadable Git tree also returns 1.
 
 The map excludes symlinks, submodules, low-signal files such as build output, and names that look sensitive or unsafe. This can hide ordinary source files such as `token.js`. If the Git listing exceeds 16 MiB or a Git call takes more than 15 seconds, try a narrower focus.
 

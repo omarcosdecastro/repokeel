@@ -67,6 +67,16 @@ export function nativeBuildRole(basename) {
   }
 }
 
+/** Match workflow configuration filenames exactly, including case. */
+export function workflowConfigRole(basename) {
+  switch (basename) {
+    case 'wmill.yaml': return 'Windmill workspace configuration.';
+    case 'trigger.config.ts':
+    case 'trigger.config.js':
+    case 'trigger.config.mjs': return 'Trigger.dev project configuration.';
+  }
+}
+
 /**
  * Scores a file path by empirical architectural importance (0 to 100).
  * Manifests, Schemas & Root Build Files: 100
@@ -86,8 +96,10 @@ export function scoreFilePath(filePath) {
   if (!filePath || typeof filePath !== 'string') return 0;
   if (isNoisePath(filePath)) return 0;
 
-  const p = filePath.toLowerCase().replace(/\\/g, '/');
-  const basename = p.split('/').pop() || '';
+  const normalized = filePath.replace(/\\/g, '/');
+  const filename = normalized.slice(normalized.lastIndexOf('/') + 1);
+  const p = normalized.toLowerCase();
+  const basename = filename.toLowerCase();
 
   // Large native workspaces can have a build file in every package.
   if (nativeBuildRole(basename)) return p === basename ? 100 : 75;
@@ -159,6 +171,7 @@ export function scoreFilePath(filePath) {
 
   // 6. Build Configurations & Tooling (Score: 70)
   if (
+    workflowConfigRole(filename) ||
     basename === 'tsconfig.json' ||
     basename === 'vite.config.ts' ||
     basename === 'vite.config.js' ||
