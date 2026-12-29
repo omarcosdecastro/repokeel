@@ -14,7 +14,8 @@ const trusted = repo => repo?.id === 1479879961 && repo.full_name === lab;
 const extensions = [
   { since: 18n, context: 'release-contract-v18', step: 'Verify PowerShell sharing, scanner guidance and native maps' },
   { since: 20n, context: 'sharing-v20', step: 'Verify Git LFS coverage and telemetry privacy' },
-  { since: 21n, context: 'pipeline-v21', step: 'Verify dlt, Streamlit and Meltano file privacy' }
+  { since: 21n, context: 'pipeline-v21', step: 'Verify dlt, Streamlit and Meltano file privacy' },
+  { since: 22n, context: 'map-snapshot-v22', step: 'Verify pinned map snapshots and workflow configuration ranking' }
 ];
 
 function receipt(status, { sha, releaseId }) {

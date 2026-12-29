@@ -22,7 +22,7 @@ const probeSteps = [
 
 function fixture(tag = release.tag) {
   const status = {
-    id: 4, state: 'success', context: 'repokeel/coverage-codemap/' + tag,
+    id: receiptCount, state: 'success', context: 'repokeel/coverage-codemap/' + tag,
     description: '71@' + release.sha, target_url: 'https://github.com/' + lab + '/' + path,
     creator: { login: 'github-actions[bot]', type: 'Bot', id: 41898282 },
     created_at: '2026-12-24T14:25:53Z'
@@ -63,15 +63,18 @@ function fixture(tag = release.tag) {
 const extensions = [
   ['release-contract-v18', 'Verify PowerShell sharing, scanner guidance and native maps'],
   ['sharing-v20', 'Verify Git LFS coverage and telemetry privacy'],
-  ['pipeline-v21', 'Verify dlt, Streamlit and Meltano file privacy']
+  ['pipeline-v21', 'Verify dlt, Streamlit and Meltano file privacy'],
+  ['map-snapshot-v22', 'Verify pinned map snapshots and workflow configuration ranking']
 ];
 
-function evidence(tag = 'v0.21.0', count = 4) {
+const receiptCount = extensions.length + 1;
+
+function evidence(tag = 'v0.22.0', count = receiptCount) {
   const f = fixture(tag);
   const receipts = [f.status];
   const steps = [];
   for (const [context, name] of extensions.slice(0, count - 1)) {
-    const receipt = { ...f.status, id: 4 - receipts.length, creator: { ...f.status.creator },
+    const receipt = { ...f.status, id: f.status.id - receipts.length, creator: { ...f.status.creator },
       context: 'repokeel/' + context + '/' + tag, created_at: '2026-12-24T14:25:52Z' };
     const step = { ...ok, name };
     receipts.push(receipt);
@@ -86,7 +89,7 @@ test('read only lab metadata, accepting the latest exact status and no artifacts
   for (const event of ['schedule', 'workflow_dispatch']) {
     const f = fixture();
     f.run.event = event;
-    f.pages.unshift([{ ...f.status, context: 'repokeel/coverage/v0.16.0' }]);
+    f.pages.unshift([{ ...f.status, id: f.status.id + 1, context: 'repokeel/coverage/v0.16.0' }]);
     f.pages.push([{ ...f.status, id: 2, state: 'failure' }]);
     assert.equal(verifyEvidence(release, f.gh), 42);
     assert.equal(f.calls.length, 6);
@@ -107,7 +110,7 @@ test('missing or in-progress evidence remains pending', () => {
 
 test('no fallback to stale or mismatched evidence', () => {
   for (const change of [
-    f => f.pages[0].unshift({ ...f.status, state: 'failure' }),
+    f => f.pages[0].unshift({ ...f.status, id: f.status.id + 1, state: 'failure' }),
     f => f.status.creator.id++, f => f.status.creator.login = 'other',
     f => f.status.description = '72@' + release.sha,
     f => f.status.description = '71@' + f.run.head_sha,
@@ -141,12 +144,12 @@ test('reject drift during verification', () => {
 test('require the cumulative release contexts and steps at each version boundary', () => {
   for (const [tag, count] of [
     ['v0.16.0', 1], ['v0.17.100', 1], ['v0.18.0', 2], ['v0.19.2', 2],
-    ['v0.20.0', 3], ['v0.20.100', 3], ['v0.21.0', 4], ['v0.100.0', 4],
-    ['v1.0.0', 4], ['v12.3.4', 4]
+    ['v0.20.0', 3], ['v0.20.100', 3], ['v0.21.0', 4], ['v0.21.100', 4],
+    ['v0.22.0', 5], ['v0.22.1', 5], ['v0.100.0', 5], ['v1.0.0', 5], ['v12.3.4', 5]
   ]) {
     const f = evidence(tag, count);
     const last = f.receipts.at(-1);
-    f.pages[0].unshift({ ...last, context: last.context + '-other', state: 'failure' });
+    f.pages[0].unshift({ ...last, id: f.status.id + 1, context: last.context + '-other', state: 'failure' });
     for (const [context] of extensions.slice(count - 1)) {
       f.pages.push([{ context: 'repokeel/' + context + '/' + tag, state: 'failure' }]);
     }
@@ -161,16 +164,16 @@ test('require the cumulative release contexts and steps at each version boundary
 
 test('a missing or pending receipt keeps validation pending without falling back', () => {
   // The lab writes the compatibility status last.
-  for (let remaining = 4; remaining > 0; remaining--) {
+  for (let remaining = receiptCount; remaining > 0; remaining--) {
     const f = evidence();
     f.pages.splice(0, remaining, []);
     assert.equal(verifyEvidence(f.target, f.gh), null);
     assert.equal(f.calls.length, 1);
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < receiptCount; i++) {
     for (const replace of [
       item => { item.context += '-other'; },
-      (item, f) => f.pages.unshift([{ ...item, id: 5, state: 'pending' }])
+      (item, f) => f.pages.unshift([{ ...item, id: f.status.id + 1, state: 'pending' }])
     ]) {
       const f = evidence();
       replace(f.receipts[i], f);
@@ -181,7 +184,7 @@ test('a missing or pending receipt keeps validation pending without falling back
 });
 
 test('reject a failed or invalid latest receipt even if its peer is missing or pending', () => {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < receiptCount; i++) {
     for (const change of [
       item => item.state = 'failure', item => item.state = 'error', item => item.state = 'private',
       item => item.creator.id++, item => item.creator.type = 'User', item => item.creator.login = 'private',
@@ -193,10 +196,10 @@ test('reject a failed or invalid latest receipt even if its peer is missing or p
       for (const state of ['success', 'pending', 'missing']) {
         const f = evidence();
         const item = f.receipts[i];
-        const peer = f.receipts[(i + 1) % 4];
+        const peer = f.receipts[(i + 1) % receiptCount];
         if (state === 'missing') peer.context += '-other';
         else peer.state = state;
-        const replacement = { ...item, creator: { ...item.creator }, id: 5 };
+        const replacement = { ...item, creator: { ...item.creator }, id: f.status.id + 1 };
         change(replacement);
         f.pages.unshift([replacement]);
         assert.throws(() => verifyEvidence(f.target, f.gh),
@@ -208,24 +211,28 @@ test('reject a failed or invalid latest receipt even if its peer is missing or p
 });
 
 test('reject conflicting runs and duplicate status IDs even with partial evidence', () => {
-  for (const count of [2, 3, 4]) {
+  for (const [tag, count] of [['v0.21.0', 4], ['v0.22.0', 5]]) {
     for (const change of [
       (item, peer) => item.id = peer.id,
       item => item.target_url = item.target_url.replace('/42', '/43')
     ]) {
-      const f = evidence('v0.21.0', count);
-      change(f.receipts.at(-1), f.receipts.at(-2));
-      assert.throws(() => verifyEvidence(f.target, f.gh), /one run with distinct statuses/);
-      assert.equal(f.calls.length, 1);
+      for (let missing = 0; missing <= count - 2; missing++) {
+        const f = evidence(tag, count);
+        // Retain the first and last statuses even with missing peers.
+        f.pages.splice(1, missing);
+        change(f.receipts.at(-1), f.status);
+        assert.throws(() => verifyEvidence(f.target, f.gh), /one run with distinct statuses/);
+        assert.equal(f.calls.length, 1);
+      }
     }
   }
 });
 
 test('require exactly one successful step for each applicable extension', () => {
-  for (const [tag, count] of [['v0.18.0', 2], ['v0.20.0', 3], ['v0.21.0', 4]]) {
+  for (const [tag, count] of [['v0.18.0', 2], ['v0.20.0', 3], ['v0.21.0', 4], ['v0.22.0', 5]]) {
     for (let i = 0; i < count - 1; i++) {
       for (const change of [
-        item => item.name += ' extra', item => item.conclusion = 'skipped',
+        item => item.name += ' extra', item => item.conclusion = 'skipped', item => item.conclusion = 'failure',
         item => item.status = 'in_progress', (item, f) => f.probe.steps.push({ ...item })
       ]) {
         const f = evidence(tag, count);
@@ -236,8 +243,10 @@ test('require exactly one successful step for each applicable extension', () => 
   }
 });
 
-test('require a valid recording step and the original probe steps', () => {
+test('require both jobs and their own steps in the current run and attempt', () => {
   for (const change of [
+    f => f.record.steps.push(f.probe.steps.pop()),
+    f => f.probe.run_id++, f => f.probe.run_attempt++,
     f => f.record.steps.push({ ...f.record.steps[0] }),
     f => f.record.steps[0].started_at = [f.record.steps[0].started_at],
     f => f.record.steps[0].completed_at = { toString: 'private' },
@@ -269,7 +278,7 @@ test('all receipts must fall within the recording step of the current run attemp
 });
 
 test('reread every context and reject drift in any receipt', () => {
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < receiptCount; i++) {
     for (const change of [
       item => item.id += 10, item => item.created_at = '2026-12-24T14:25:51Z',
       item => item.context += '-other', item => item.state = 'pending', item => item.state = 'failure'

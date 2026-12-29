@@ -250,33 +250,40 @@ test('combined validation binds both generations and never republishes while wai
   assert.deepEqual(writes, ['git/refs', 'releases']);
 });
 
-test('partial downstream evidence blocks the next tag and cannot verify an existing release', async () => {
-  const { opts, writes, tags } = fixture();
-  const waits = [];
-  opts.sleep = async ms => waits.push(ms);
-  opts.listed = async () => true;
-  opts.evidence = target => verifyEvidence(target, (command, route) => {
-    assert.equal(command, 'api');
-    assert.ok(route.endsWith('/statuses?per_page=100'));
-    const partial = ['coverage-codemap', 'release-contract-v18', 'sharing-v20'];
-    return JSON.stringify([partial.map((context, i) => ({
-      context: 'repokeel/' + context + '/' + target.tag, id: 3 - i, state: 'success',
-      creator: { login: 'github-actions[bot]', type: 'Bot', id: 41898282 },
-      description: target.releaseId + '@' + target.sha, created_at: '2026-12-24T14:25:53Z',
-      target_url: 'https://github.com/omarcosdecastro/repokeel-codeql-validation/actions/runs/42'
-    }))]);
-  });
-  await assert.rejects(publish(opts), /Previous release validation is pending/);
-  assert.deepEqual(writes, []);
-  assert.deepEqual(waits, []);
+test('each missing receipt blocks publication and keeps an existing release pending', async () => {
+  const contexts = ['coverage-codemap', 'release-contract-v18', 'sharing-v20', 'pipeline-v21', 'map-snapshot-v22'];
+  for (const missing of contexts) {
+    const { opts, writes, tags } = fixture();
+    const waits = [];
+    opts.sleep = async ms => waits.push(ms);
+    opts.listed = async () => true;
+    opts.evidence = target => verifyEvidence(target, (command, route) => {
+      assert.equal(command, 'api');
+      assert.ok(route.endsWith('/statuses?per_page=100'));
+      const partial = contexts.filter(context => context !== missing);
+      return JSON.stringify([partial.map((context, i) => ({
+        context: 'repokeel/' + context + '/' + target.tag, id: partial.length - i, state: 'success',
+        creator: { login: 'github-actions[bot]', type: 'Bot', id: 41898282 },
+        description: target.releaseId + '@' + target.sha, created_at: '2026-12-24T14:25:53Z',
+        target_url: 'https://github.com/omarcosdecastro/repokeel-codeql-validation/actions/runs/42'
+      }))]);
+    });
+    await assert.rejects(publish(opts), /Previous release validation is pending/, missing);
+    assert.deepEqual(writes, []);
+    assert.deepEqual(waits, []);
 
-  tags[tag] = sha;
-  opts.hub.latest = () => ({ id: 2, tag_name: tag, target_commitish: sha, prerelease: false, draft: false });
-  const result = await publish({ ...opts, write: false });
-  assert.equal(result.validation, 'pending');
-  assert.equal(result.validationRun, undefined);
-  assert.deepEqual(waits, [10000, 20000, 40000]);
-  assert.deepEqual(writes, []);
+    tags[tag] = sha;
+    await assert.rejects(publish(opts), /Previous release validation is pending/, missing);
+    assert.deepEqual(writes, []);
+    assert.equal(tags[tag], sha);
+
+    opts.hub.latest = () => ({ id: 2, tag_name: tag, target_commitish: sha, prerelease: false, draft: false });
+    const result = await publish({ ...opts, write: false });
+    assert.equal(result.validation, 'pending');
+    assert.equal(result.validationRun, undefined);
+    assert.deepEqual(waits, [10000, 20000, 40000]);
+    assert.deepEqual(writes, []);
+  }
 });
 
 test('missing or invalid prior evidence blocks writes and keeps API errors private', async () => {
